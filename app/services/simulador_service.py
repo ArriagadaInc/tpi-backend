@@ -340,10 +340,16 @@ def generar_pdf(
     story: list[Any] = []
 
     # a) Banda superior: tratamiento + nombre, título y fecha de generación.
+    # Sin nombre (calculadora sin lead), la banda muestra «Cliente» sin un tratamiento colgando.
+    nombre_banda = (
+        f"{_tratamiento(sexo_causante)} {_esc(lead_nombre)}"
+        if lead_nombre and lead_nombre.strip()
+        else "Cliente"
+    )
     banda = Table(
         [
             [
-                Paragraph(f"{_tratamiento(sexo_causante)} {_esc(lead_nombre)}", banda_nombre),
+                Paragraph(nombre_banda, banda_nombre),
                 Paragraph("ESTUDIO DE PENSIÓN", banda_titulo),
                 Paragraph(_esc(fecha_hora.strftime("%d-%m-%Y")), banda_fecha),
             ]
@@ -725,6 +731,18 @@ class SimuladorService:
         if user is None:
             return False
         return is_superuser(user.role) or user.role in {"executive", "coordinator"}
+
+    @staticmethod
+    def can_simulate_sin_lead(user: AuthenticatedUser | None) -> bool:
+        """Regla única de quién puede usar la calculadora sin partir de un lead (AC-1).
+
+        La usan tanto la ruta ``/simulador`` como el enlace de la barra superior. Solo los
+        Socios (``ceo``/``cto``) y el Coordinador (``coordinator``); el ``executive`` conserva
+        el simulador desde un lead exactamente como hoy (``can_simulate``).
+        """
+        if user is None:
+            return False
+        return is_superuser(user.role) or user.role == "coordinator"
 
     def simular(
         self,

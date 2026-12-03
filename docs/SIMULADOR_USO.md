@@ -18,20 +18,28 @@ que siga siendo confiable con el paso del tiempo. Complementa a `docs/SIM_RV_V1_
 
 ## 2. Cómo se usa
 
-**Quién puede:** usuarios con rol `executive` y superusuarios `ceo`/`cto`. El resto recibe 403. Cada usuario solo
-simula leads que puede ver; si no, 404.
+**Dos entradas al mismo simulador** (misma página, mismo motor y mismas validaciones):
 
-**Dónde:** detalle de un lead → «Simulador». El causante es el propio lead: su **sexo y fecha de nacimiento** salen de
-su ficha (sin ellos no se puede simular).
+| Entrada | Quién puede | Cómo se llega | Causante |
+|---|---|---|---|
+| Desde un lead | `executive`, `coordinator` y superusuarios `ceo`/`cto` | Detalle del lead → «Abrir simulador» | El propio lead: su **sexo y fecha de nacimiento** salen de su ficha (sin ellos no se puede simular). |
+| Sin lead (calculadora) | `ceo`/`cto` y `coordinator` | Barra superior → «Simulador» (`/simulador`) | Se ingresan a mano: **sexo y fecha de nacimiento obligatorios** y un **nombre opcional** que solo aparece en la página y en el PDF. |
+
+El resto de roles recibe 403 en ambas rutas. Cada usuario solo simula leads que puede ver; si no, 404. La calculadora
+sin lead no consulta ningún lead. La regla de quién puede abrir la calculadora sin lead vive en un solo lugar
+(`app/services/simulador_service.py::SimuladorService.can_simulate_sin_lead`) y la usan tanto la ruta como el enlace de
+la barra.
 
 **Cómo está organizada (una sola página):** a la izquierda el formulario en dos tarjetas («Datos de la simulación» con
 «Opciones de la renta» plegable, y «Grupo familiar»); a la derecha el panel de resultado, fijo al desplazarse (en celular,
-debajo del formulario). No hay «Continuar» ni «Volver».
+debajo del formulario). No hay «Continuar» ni «Volver». La entrada sin lead agrega una tarjeta «Datos del cliente» (nombre
+opcional, sexo y fecha de nacimiento) al principio y no muestra «Volver al lead».
 
 | Zona | Qué se hace |
 |---|---|
+| Datos del cliente (solo sin lead) | Nombre del cliente (opcional, máximo 120 caracteres), sexo (H/M) y fecha de nacimiento obligatorios. El nombre solo viaja en el POST y solo sale en la página de respuesta y en el PDF. |
 | Datos de la simulación | Fecha (solo lectura: hoy, hora de Chile), tipo de pensión, tasa de venta, saldo AFP en UF, valor UF (opcional), meses garantizados, años de diferimiento, meses y % de aumento temporal. «Opciones de la renta» está plegada y se abre sola solo si algún valor es distinto de cero. |
-| Grupo familiar | El causante aparece fijo en la primera fila. Se agregan, editan o eliminan un cónyuge y hasta 4 hijos (sexo, fecha de nacimiento, invalidez; en hijos, relación común o no común). |
+| Grupo familiar | El causante aparece en la primera fila (fijo desde el lead; editable vía «Datos del cliente» en la calculadora sin lead). Se agregan, editan o eliminan un cónyuge y hasta 4 hijos (sexo, fecha de nacimiento, invalidez; en hijos, relación común o no común). |
 | Panel de resultado | Empieza con «Aún no hay resultado». «Simular» valida y calcula en el servidor y muestra las tarjetas (Pensión mensual estimada, Saldo total, Tasa de venta; con renta temporal, también meses de diferimiento y renta temporal) conservando lo ingresado. «Descargar PDF» aparece solo cuando hay resultado y genera el PDF registrando la auditoría. |
 
 **Lo que el ejecutivo debe aportar y no se calcula solo:**
@@ -54,7 +62,8 @@ debajo del formulario). No hay «Continuar» ni «Volver».
 **Qué queda registrado al descargar el PDF:** un evento append-only en `tpi.auditoria.detalle` (acción
 `simulacion_renta_vitalicia`) con las entradas (incluidas las fechas de nacimiento del grupo familiar), el resultado y
 un código de verificación. Sin nombres, RUT, correo ni teléfono. La retención es indefinida (decisión del humano,
-2026-10-19). Si falla el registro, **no se entrega el PDF**.
+2026-10-19). Si falla el registro, **no se entrega el PDF**. En la calculadora sin lead el evento se registra con
+`id_lead` NULL (la columna es opcional en el esquema) y con el mismo `detalle`, sin el nombre del cliente.
 
 **Dónde se ve después:** la línea de tiempo del detalle del lead muestra cada simulación generada (junto a asignaciones,
 cambios de estado y notas), con el ejecutivo, el escenario, la pensión mensual (UF), el código de verificación y, en un
@@ -64,7 +73,8 @@ versión del modelo y el código de verificación; la línea de tiempo las muest
 anterior al guardado de entradas», sin detalle desplegable. La aplicación lee esa evidencia **solo** a través de la vista
 de solo lectura `tpi.v_historial_simulaciones` (migración `009`, `GRANT SELECT` solo a `tpi_app`), nunca de
 `tpi.auditoria` directamente. La visibilidad sigue las reglas del detalle del lead (un `advisor` solo ve leads de su
-cartera; 404 si no es visible).
+cartera; 404 si no es visible). Las simulaciones de la calculadora sin lead se registran con `id_lead` NULL y, por lo
+tanto, no aparecen en la línea de tiempo de ningún lead.
 
 ## 3. Casos soportados (todos con tipo de pensión «Vejez edad»)
 

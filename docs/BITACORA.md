@@ -22,6 +22,15 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-03 - Implementada: CRM-SIM-2-SIN-LEAD (calculadora sin lead)
+
+- Qué se hizo: nueva ruta `GET`/`POST /simulador` que reutiliza la página única de `CRM-SIM-1` sin lead. La regla de acceso sin lead (`SimuladorService.can_simulate_sin_lead`: `ceo`/`cto`/`coordinator`) vive en un solo lugar y la usan la ruta y el enlace «Simulador» de la barra (template global en `app/web/main.py`). El `executive` conserva el simulador desde un lead exactamente como hoy.
+- Formulario sin lead: tarjeta «Datos del cliente» (nombre opcional ≤120, sexo H/M y fecha de nacimiento obligatorios), mismo motor y mismas validaciones; paridad probada con el flujo desde un lead (pensión, saldo, tasa, renta temporal y código de verificación idénticos). La fila Causante del grupo familiar refleja el sexo, la fecha y la edad ingresados.
+- PDF y auditoría: el PDF efímero muestra «Cliente» sin nombre (sin tratamiento colgando) o tratamiento + nombre; el evento de auditoría se registra con `id_lead` NULL, la misma acción/tabla/estructura de `detalle` (sin claves nuevas) y sin el nombre. Si la auditoría falla no se entrega el PDF. El nombre nunca va en URL, logs, auditoría, nombre de archivo ni base de datos.
+- Cambios: `app/web/routes/simulador.py`, `app/services/simulador_service.py`, `app/web/main.py`, `app/web/templates/base.html`, `app/web/templates/simulador.html`, pruebas nuevas (`tests/unit/test_sim_sin_lead.py`, `tests/integration/test_sim_sin_lead_web.py`) y docs (`SIMULADOR_USO.md`, `CHANGELOG.md`). Sin cambios en `app/simulador_pension/**`, `app/auth/**`, `app/repositories/**` ni en `app/services/simulador_auditoria.py`; sin dependencias nuevas ni migración.
+- Hallazgo a verificar en la aceptación (AC-7 d): `tpi.auditoria.id_lead` admite NULL según `setup_db.py` y el esquema de pruebas; la descarga del PDF desde `/simulador` en DEV lo comprueba contra la base real.
+- Siguiente paso: revisión independiente del PR y, tras el merge y el deploy, aceptación humana en AWS DEV.
+
 ### 2026-12-03 - Tarea definida: CRM-SIM-2-SIN-LEAD (calculadora sin lead)
 
 - Contexto: al simulador de renta vitalicia solo se llega desde un lead. El humano pidió que un Socio o un Coordinador pueda hacer un cálculo rápido con los datos que tenga, exista o no el cliente en la base.

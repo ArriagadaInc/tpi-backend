@@ -18,6 +18,7 @@ from app.components.formatting import format_currency_clp
 from app.config import get_settings
 from app.models.agenda import cita_estado_label
 from app.models.crm_states import crm_state_label, normalize_crm_state_for_display
+from app.services.simulador_service import SimuladorService
 from app.web.dashboard_presentation import format_dias, format_int, format_percentage
 from app.web.dependencies import resolve_web_public_site_url, resolve_web_simulator_url
 from app.web.routes.agenda import router as agenda_router
@@ -66,6 +67,11 @@ def create_web_app() -> FastAPI:
     app.state.templates.env.filters["format_percentage"] = format_percentage
     app.state.templates.env.filters["format_dias"] = format_dias
     app.state.templates.env.filters["cita_estado_label"] = cita_estado_label
+    # Regla única (en SimuladorService) de quién puede abrir la calculadora sin lead: la usa la
+    # barra superior para mostrar el enlace «Simulador». La autorización real sigue siendo la ruta.
+    app.state.templates.env.globals["can_simulate_sin_lead"] = (
+        SimuladorService.can_simulate_sin_lead
+    )
     app.state.web_env_label = "Ambiente DEV"
     app.state.web_cleanup_enabled = settings.is_test_lead_cleanup_enabled
     app.state.web_simulator_url = resolve_web_simulator_url()

@@ -32,6 +32,9 @@
           <nav class="topbar-nav" aria-label="Navegación principal">
             <a href="/leads" {% if active_nav == 'leads' %}aria-current="page"{% endif %}>Leads</a>
             <a href="/agenda" {% if active_nav == 'agenda' %}aria-current="page"{% endif %}>Agenda</a>
+            {% if can_simulate_sin_lead(selected_user) %}
+              <a href="/simulador" {% if active_nav == 'simulador' %}aria-current="page"{% endif %}>Simulador</a>
+            {% endif %}
             {% if can_view_executive_dashboard %}
               <a href="/dashboard" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>Dashboard Ejecutivo</a>
             {% endif %}

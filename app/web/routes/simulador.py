@@ -29,6 +29,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
+from app.auth.models import AuthenticatedUser
 from app.services.simulador_service import (
     CRM_TZ,
     Escenario,
@@ -216,6 +217,63 @@ def _causante_desde_lead(lead: dict[str, Any]) -> Persona:
     return Persona(sexo=sexo, nacimiento=nacimiento)
 
 
+class SinLeadClienteForm(BaseModel):
+    """Datos del cliente de la calculadora sin lead (AC-3): nombre opcional y causante a mano.
+
+    El sexo y la fecha de nacimiento son obligatorios; el nombre es opcional (solo aparece en el
+    PDF y en la página de respuesta, nunca en la auditoría ni en la URL). Los mensajes de error
+    son claros y en español.
+    """
+
+    nombre_cliente: str | None = None
+    causante_sexo: Literal["H", "M"]
+    causante_nacimiento: date
+
+    @field_validator("nombre_cliente", mode="before")
+    @classmethod
+    def _coerce_nombre(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        return str(v).strip() or None
+
+    @field_validator("nombre_cliente")
+    @classmethod
+    def _nombre_valido(cls, v: str | None) -> str | None:
+        if v is not None and len(v) > 120:
+            raise ValueError("El nombre del cliente no puede superar 120 caracteres.")
+        return v
+
+    @field_validator("causante_sexo", mode="before")
+    @classmethod
+    def _sexo_valido(cls, v: Any) -> Any:
+        valor = str(v or "").strip()
+        if valor not in ("H", "M"):
+            raise ValueError("Debes indicar el sexo del cliente (H o M).")
+        return valor
+
+    @field_validator("causante_nacimiento", mode="before")
+    @classmethod
+    def _nacimiento_valido(cls, v: Any) -> date:
+        fecha = _fecha_desde_valor(v)
+        if fecha is None:
+            raise ValueError("Debes indicar la fecha de nacimiento del cliente.")
+        return fecha
+
+
+def _parse_sin_lead_cliente_form(raw: Mapping[str, Any]) -> SinLeadClienteForm:
+    return SinLeadClienteForm.model_validate(
+        {
+            "nombre_cliente": raw.get("nombre_cliente") or None,
+            "causante_sexo": raw.get("causante_sexo") or "",
+            "causante_nacimiento": raw.get("causante_nacimiento") or "",
+        }
+    )
+
+
+def _causante_desde_cliente(cliente: SinLeadClienteForm) -> Persona:
+    return Persona(sexo=cliente.causante_sexo, nacimiento=cliente.causante_nacimiento)
+
+
 def _simulacion_filename(now: datetime) -> str:
     """Nombre de descarga predecible fecha/hora, sin PII (AC-9)."""
     return f"simulacion_rv_{now.strftime('%Y%m%d_%H%M%S')}.pdf"
@@ -266,17 +324,26 @@ def _familia_desde(
     lead: dict[str, Any] | None,
     form_values: Mapping[str, Any] | None,
     fecha_simulacion: date,
+    *,
+    sin_lead: bool = False,
 ) -> list[dict[str, Any]]:
     """Grupo familiar para la tabla (causante primero, luego cónyuge e hijos), leniente.
 
     Se construye desde el lead (causante) y desde los valores crudos del formulario (cónyuge e
     hijos), sin validar: sirve para mostrar la tabla tal como el usuario la
     dejó. El servidor valida por separado con ``SimuladorForm`` y ``SimuladorService.simular``.
+    En el flujo sin lead el causante se toma de los campos ``causante_sexo`` y
+    ``causante_nacimiento`` del formulario (nunca del lead, que no existe).
     """
     filas: list[dict[str, Any]] = []
+    fv = form_values or {}
 
-    causante_sexo = _sexo_desde_genero(lead.get("genero")) if lead else None
-    causante_nacimiento = _fecha_desde_valor(lead.get("fecha_nacimiento")) if lead else None
+    if sin_lead:
+        causante_sexo = _sexo_desde_genero(str(fv.get("causante_sexo") or "").strip())
+        causante_nacimiento = _fecha_desde_valor(fv.get("causante_nacimiento"))
+    else:
+        causante_sexo = _sexo_desde_genero(lead.get("genero")) if lead else None
+        causante_nacimiento = _fecha_desde_valor(lead.get("fecha_nacimiento")) if lead else None
     filas.append(
         {
             "rol": "causante",
@@ -296,7 +363,6 @@ def _familia_desde(
         }
     )
 
-    fv = form_values or {}
     conyuge_sexo = str(fv.get("conyuge_sexo") or "").strip()
     conyuge_nacimiento = _fecha_desde_valor(fv.get("conyuge_nacimiento"))
     if conyuge_sexo or conyuge_nacimiento:
@@ -391,28 +457,30 @@ def _form_context(
     resumen: dict[str, Any] | None = None,
     resultado: dict[str, Any] | None = None,
     escenario: Escenario | None = None,
+    sin_lead: bool = False,
 ) -> dict[str, Any]:
     user = _require_web_user(request)
     fecha = fecha_simulacion or datetime.now(CRM_TZ).date()
     context: dict[str, Any] = {
         "request": request,
         "selected_user": user,
-        "active_nav": "leads",
+        "active_nav": "simulador" if sin_lead else "leads",
         "page_title": "Simulador de pensión mensual",
         "lead_id": lead_id,
         "selected_lead": lead,
+        "sin_lead": sin_lead,
         "can_view_executive_dashboard": bool(user)
         and (user is not None and user.role in {"ceo", "cto"}),
         "web_env_label": getattr(request.app.state, "web_env_label", ""),
         "public_site_url": getattr(request.app.state, "web_public_site_url", None),
         "csrf_token": _get_csrf_token(request),
-        "return_to_url": f"/leads/{lead_id}",
+        "return_to_url": None if sin_lead else f"/leads/{lead_id}",
         "form_values": dict(form_values) if form_values else {},
         "simulador_errores": simulador_errores or [],
         "fecha_simulacion": fecha,
         "fecha_simulacion_label": fecha.strftime("%d/%m/%Y"),
         "tipo_pension_options": _TIPOS_PENSION,
-        "familia": _familia_desde(lead, form_values, fecha),
+        "familia": _familia_desde(lead, form_values, fecha, sin_lead=sin_lead),
         "resumen": resumen,
         "resultado": resultado,
         "escenario_descripcion": escenario.descripcion if escenario else "",
@@ -455,6 +523,7 @@ def _render_simulador(
     resultado: dict[str, Any] | None = None,
     escenario: Escenario | None = None,
     status_code: int = 200,
+    sin_lead: bool = False,
 ):
     context = _form_context(
         request,
@@ -466,6 +535,7 @@ def _render_simulador(
         resumen=resumen,
         resultado=resultado,
         escenario=escenario,
+        sin_lead=sin_lead,
     )
     return request.app.state.templates.TemplateResponse(
         request, "simulador.html", context, status_code=status_code
@@ -494,26 +564,24 @@ def simulador_form(request: Request, lead_id: str):
     )
 
 
-@router.post("/leads/{lead_id}/simulador")
-async def simulador_accion(request: Request, lead_id: str):
-    user = _require_web_user(request)
-    if user is None:
-        return RedirectResponse(url="/login", status_code=307)
-    if not SimuladorService.can_simulate(user):
-        return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+def _simulador_accion(
+    request: Request,
+    user: AuthenticatedUser,
+    *,
+    lead_id: str,
+    lead: dict[str, Any] | None,
+    causante: Persona,
+    nombre_cliente: str,
+    sin_lead: bool,
+    form: Mapping[str, Any],
+):
+    """Despacha un POST del simulador (compartido entre el flujo con lead y el flujo sin lead).
 
-    service = _resolve_service(request)
-    lead = service.get_solicitud_detalle_masked(lead_id, user=user)
-    if lead is None:
-        return PlainTextResponse("No encontramos el lead solicitado.", status_code=404)
-
-    form = await request.form()
-    if not _validate_csrf_token(request, str(form.get("csrf_token") or "")):
-        return PlainTextResponse(
-            "La sesion de seguridad ha expirado. Recarga la pagina e intenta nuevamente.",
-            status_code=403,
-        )
-
+    ``causante`` y ``nombre_cliente`` ya vienen resueltos por el llamador (desde el lead o desde
+    el formulario del cliente). El resto del flujo es idéntico: mismo motor, mismas validaciones,
+    mismo PDF efímero y mismo evento append-only de auditoría (con ``id_lead`` NULL en el flujo
+    sin lead).
+    """
     intent = str(form.get("intent") or "descargar_pdf").strip()
     if intent not in {"simular", "descargar_pdf"}:
         # Un formulario viejo (p. ej. con «continuar») o manipulado nunca genera PDF ni auditoría.
@@ -532,21 +600,10 @@ async def simulador_accion(request: Request, lead_id: str):
             fecha_simulacion=fecha_simulacion,
             errores=_validation_error_messages(exc),
             status_code=422,
+            sin_lead=sin_lead,
         )
 
     sim_service = SimuladorService()
-    try:
-        causante = _causante_desde_lead(lead)
-    except SimulacionInvalidaError as exc:
-        return _render_simulador(
-            request,
-            lead_id,
-            lead,
-            form,
-            fecha_simulacion=fecha_simulacion,
-            errores=[str(exc)],
-            status_code=422,
-        )
 
     conyuge = (
         Persona(sexo=simulador_form.conyuge.sexo, nacimiento=simulador_form.conyuge.nacimiento)
@@ -595,6 +652,7 @@ async def simulador_accion(request: Request, lead_id: str):
             fecha_simulacion=fecha_simulacion,
             errores=[str(exc)],
             status_code=422,
+            sin_lead=sin_lead,
         )
 
     # «Simular»: muestra el resultado en la misma pagina, sin persistir ni auditar (AC-4).
@@ -608,6 +666,7 @@ async def simulador_accion(request: Request, lead_id: str):
             resumen=_resumen_desde(simulador_form, fecha_simulacion),
             resultado=_resultado_desde(resultado, simulador_form),
             escenario=escenario,
+            sin_lead=sin_lead,
         )
 
     # «Descargar PDF»: genera el PDF en memoria y registra el evento append-only de auditoría.
@@ -630,7 +689,7 @@ async def simulador_accion(request: Request, lead_id: str):
         pdf = generar_pdf(
             fecha_hora=now,
             ejecutivo=user.display_name,
-            lead_nombre=str(lead.get("nombre_completo") or ""),
+            lead_nombre=nombre_cliente,
             sexo_causante=causante.sexo,
             causante_nacimiento=causante.nacimiento,
             tiene_conyuge=conyuge is not None,
@@ -652,10 +711,10 @@ async def simulador_accion(request: Request, lead_id: str):
 
     # AC-11: evento append-only tras un PDF generado con éxito (fail-closed: sin auditoría
     # no se entrega el PDF). El detalle guarda las entradas y el resultado como evidencia
-    # de solo escritura (SIM-EVIDENCIA-ENTRADAS).
+    # de solo escritura (SIM-EVIDENCIA-ENTRADAS). En el flujo sin lead, ``id_lead`` es NULL.
     try:
         sim_service.record_event(
-            id_lead=lead_id,
+            id_lead=None if sin_lead else lead_id,
             actor=user,
             tipo_escenario=escenario.tipo,
             codigo=codigo,
@@ -686,4 +745,108 @@ async def simulador_accion(request: Request, lead_id: str):
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
         },
+    )
+
+
+@router.post("/leads/{lead_id}/simulador")
+async def simulador_accion(request: Request, lead_id: str):
+    user = _require_web_user(request)
+    if user is None:
+        return RedirectResponse(url="/login", status_code=307)
+    if not SimuladorService.can_simulate(user):
+        return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+
+    service = _resolve_service(request)
+    lead = service.get_solicitud_detalle_masked(lead_id, user=user)
+    if lead is None:
+        return PlainTextResponse("No encontramos el lead solicitado.", status_code=404)
+
+    form = await request.form()
+    if not _validate_csrf_token(request, str(form.get("csrf_token") or "")):
+        return PlainTextResponse(
+            "La sesion de seguridad ha expirado. Recarga la pagina e intenta nuevamente.",
+            status_code=403,
+        )
+
+    try:
+        causante = _causante_desde_lead(lead)
+    except SimulacionInvalidaError as exc:
+        return _render_simulador(
+            request,
+            lead_id,
+            lead,
+            form,
+            fecha_simulacion=datetime.now(CRM_TZ).date(),
+            errores=[str(exc)],
+            status_code=422,
+        )
+
+    return _simulador_accion(
+        request,
+        user,
+        lead_id=lead_id,
+        lead=lead,
+        causante=causante,
+        nombre_cliente=str(lead.get("nombre_completo") or ""),
+        sin_lead=False,
+        form=form,
+    )
+
+
+@router.get("/simulador", response_class=HTMLResponse)
+def simulador_sin_lead_form(request: Request):
+    user = _require_web_user(request)
+    if user is None:
+        return RedirectResponse(url="/login", status_code=307)
+    if not SimuladorService.can_simulate_sin_lead(user):
+        return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+
+    return _render_simulador(
+        request,
+        "",
+        None,
+        {},
+        fecha_simulacion=datetime.now(CRM_TZ).date(),
+        sin_lead=True,
+    )
+
+
+@router.post("/simulador")
+async def simulador_sin_lead_accion(request: Request):
+    user = _require_web_user(request)
+    if user is None:
+        return RedirectResponse(url="/login", status_code=307)
+    if not SimuladorService.can_simulate_sin_lead(user):
+        return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+
+    form = await request.form()
+    if not _validate_csrf_token(request, str(form.get("csrf_token") or "")):
+        return PlainTextResponse(
+            "La sesion de seguridad ha expirado. Recarga la pagina e intenta nuevamente.",
+            status_code=403,
+        )
+
+    try:
+        cliente = _parse_sin_lead_cliente_form(form)
+    except ValidationError as exc:
+        return _render_simulador(
+            request,
+            "",
+            None,
+            form,
+            fecha_simulacion=datetime.now(CRM_TZ).date(),
+            errores=_validation_error_messages(exc),
+            status_code=422,
+            sin_lead=True,
+        )
+
+    return _simulador_accion(
+        request,
+        user,
+        lead_id="",
+        lead=None,
+        causante=_causante_desde_cliente(cliente),
+        nombre_cliente=cliente.nombre_cliente or "",
+        sin_lead=True,
+        form=form,
     )
