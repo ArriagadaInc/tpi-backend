@@ -22,6 +22,14 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-03 - Tarea definida: CRM-SIM-2-SIN-LEAD (calculadora sin lead)
+
+- Contexto: al simulador de renta vitalicia solo se llega desde un lead. El humano pidió que un Socio o un Coordinador pueda hacer un cálculo rápido con los datos que tenga, exista o no el cliente en la base.
+- Decisiones del humano: PDF disponible con nombre opcional que solo sale en el PDF; la descarga se registra en auditoría como hoy, sin el nombre; la fecha de nacimiento es obligatoria. Sin vista previa local: se reutiliza la página aprobada en `CRM-SIM-1`.
+- Cambios: solo `tasks/backlog.yaml` (tarea clase A, activable) y esta entrada. Sin cambios de código, base de datos ni infraestructura.
+- Hallazgos que la tarea cubre: la ficha PDF sin nombre quedaría con un tratamiento colgando; `tpi.auditoria.id_lead` admite NULL según `setup_db.py` de tpi-data-pipeline y el esquema de pruebas (no verificado contra DEV: lo comprueba la aceptación al descargar el PDF).
+- Siguiente paso: merge del PR, `python scripts/harness/approve.py activate --task CRM-SIM-2-SIN-LEAD` (humano) y lanzar el orquestador.
+
 ### 2026-11-18 - Docs: se retira la referencia visual del simulador
 
 - Contexto: `docs/ui/referencia/simulador/` era la fuente exacta de `CRM-SIM-1-PAGINA-UNICA` y se había comprometido a retirarla de `main` al cerrar la tarea (README de la carpeta). La tarea cerró el 2026-11-18 (DONE, PR 153 release `6a2c46c`, cierre PR 155), igual que se hizo con la referencia de la agenda (PR 146).
