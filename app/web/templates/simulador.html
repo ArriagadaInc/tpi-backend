@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
   <div class="detail-page sim-page">
-    <div class="nav-back-row">
-      <a class="secondary btn-back" href="{{ return_to_url or '/leads' }}">← Volver al lead</a>
-    </div>
+    {% if not sin_lead %}
+      <div class="nav-back-row">
+        <a class="secondary btn-back" href="{{ return_to_url or '/leads' }}">← Volver al lead</a>
+      </div>
+    {% endif %}
 
     {% if lead_not_found %}
       <section class="card empty-detail">
@@ -17,9 +19,13 @@
         <div class="sim-head-copy">
           <p class="section-kicker">Simulador de renta vitalicia</p>
           <h2>Simulador de pensión mensual</h2>
-          {% if selected_lead %}
+          {% if selected_lead or sin_lead %}
             <p class="sim-client">
-              <span class="sim-client-name">{{ selected_lead.nombre_completo }}</span>
+              {% if selected_lead %}
+                <span class="sim-client-name">{{ selected_lead.nombre_completo }}</span>
+              {% elif sin_lead and form_values.get('nombre_cliente') %}
+                <span class="sim-client-name">{{ form_values.get('nombre_cliente') }}</span>
+              {% endif %}
               {% if causante and causante.sexo_label %}<span class="pill pill-muted">{{ causante.sexo_label }}</span>{% endif %}
               {% if causante and causante.edad is not none %}<span class="pill pill-muted">{{ causante.edad }} años</span>{% endif %}
               <span class="pill pill-muted">Simulación al {{ fecha_simulacion_label }}</span>
@@ -40,13 +46,43 @@
         </div>
       {% endif %}
 
-      <form method="post" action="/leads/{{ lead_id }}/simulador" class="wizard-form sim-layout"
+      <form method="post" action="{{ '/simulador' if sin_lead else '/leads/' ~ lead_id ~ '/simulador' }}" class="wizard-form sim-layout"
             data-fecha-simulacion="{{ fecha_simulacion.isoformat() }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="porcentaje_rvd" value="{{ form_values.get('porcentaje_rvd', '100') }}">
 
         {# ------------------------------------------------ Formulario ---------- #}
         <div class="sim-main">
+          {% if sin_lead %}
+            <section class="sim-card" aria-labelledby="sim-cliente-title">
+              <div class="sim-card-head">
+                <div>
+                  <h3 id="sim-cliente-title">Datos del cliente</h3>
+                  <p class="sim-card-hint">Identificación del causante. El nombre solo aparece en el PDF y en esta página.</p>
+                </div>
+              </div>
+
+              <div class="sim-grid">
+                <label class="wizard-field">
+                  <span class="wizard-field-label">Nombre del cliente <span class="optional">opcional</span></span>
+                  <input type="text" name="nombre_cliente" maxlength="120" value="{{ form_values.get('nombre_cliente', '') }}">
+                </label>
+                <label class="wizard-field">
+                  <span class="wizard-field-label">Sexo <b aria-hidden="true">*</b></span>
+                  <select name="causante_sexo" required>
+                    <option value="" {% if not form_values.get('causante_sexo') %}selected{% endif %}>Selecciona</option>
+                    <option value="H" {% if form_values.get('causante_sexo') == 'H' %}selected{% endif %}>Masculino</option>
+                    <option value="M" {% if form_values.get('causante_sexo') == 'M' %}selected{% endif %}>Femenino</option>
+                  </select>
+                </label>
+                <label class="wizard-field">
+                  <span class="wizard-field-label">Fecha de nacimiento <b aria-hidden="true">*</b></span>
+                  <input type="date" name="causante_nacimiento" value="{{ form_values.get('causante_nacimiento', '') }}" required>
+                </label>
+              </div>
+            </section>
+          {% endif %}
+
           <section class="sim-card" aria-labelledby="sim-datos-title">
             <div class="sim-card-head">
               <span class="sim-step" aria-hidden="true">1</span>
@@ -141,8 +177,8 @@
                 <tbody id="familia-causante">
                   <tr class="row-causante">
                     <td>Causante</td>
-                    <td>{{ fecha_nacimiento_precargada.strftime('%d/%m/%Y') if fecha_nacimiento_precargada else '' }}</td>
-                    <td>{{ 'Masculino' if sexo_precargado == 'H' else ('Femenino' if sexo_precargado == 'M' else '') }}</td>
+                    <td>{{ familia[0].nacimiento_label if familia else '' }}</td>
+                    <td>{{ familia[0].sexo_label if familia else '' }}</td>
                     <td>—</td>
                     <td>—</td>
                     <td>{{ familia[0].edad if familia and familia[0].edad is not none else '' }}</td>
