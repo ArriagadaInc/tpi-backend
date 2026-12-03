@@ -8,6 +8,11 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ## [Unreleased]
 
+> **Recorte del release de CRM-SIM-2 (2026-12-03):** la calculadora sin lead de
+> `CRM-SIM-2-SIN-LEAD` (PR #159) no pudo publicarse con el SHA original por
+> vulnerabilidades `HIGH` en las imágenes; este release se recorta para incluir, junto
+> con la funcionalidad, las imágenes corregidas del PR #160.
+
 ### 🐛 Corregido
 
 - **Imágenes con vulnerabilidades `HIGH` en paquetes del sistema** (publicación a ECR detenida el 2026-12-03)
