@@ -53,6 +53,122 @@ items:
   - TPI_Protocolo_Runners_Canal_Web.pdf, paginas 7 y 14 (respeto al no, Ley 21.719 desde el 1 de diciembre
     de 2026; el humano confirmo el 2026-10-27 que rige desde el 1 de octubre de 2027)
   - docs/ADJUNTOS_REVISION_PREPROD.md, punto 4 (retencion y borrado a solicitud del titular)
+- id: CRM-SIM-2-SIN-LEAD
+  title: 'CRM simulador 2: calculadora de pension sin lead para Socios y Coordinadores'
+  priority: P2
+  category: functional
+  status: pending
+  change_class: A
+  summary: 'Hoy al simulador solo se llega desde un lead. Se agrega una entrada propia (/simulador, enlace en la barra
+    superior) para Socios (ceo, cto) y Coordinadores, con sexo y fecha de nacimiento ingresados a mano y nombre del cliente
+    opcional solo para el PDF. El flujo desde un lead no cambia. Sin cambio de base de datos: la auditoria del PDF queda
+    con id_lead vacio. Tarea definida y activable.'
+  evidence:
+  - 'pedido del humano del 2026-12-03: desacoplar la calculadora del lead para que un Socio o un Coordinador haga un calculo
+    rapido con los datos que tenga, exista o no el cliente en la base'
+  - 'decisiones del humano del 2026-12-03: PDF disponible con nombre opcional que solo sale en el PDF; la descarga se
+    registra en auditoria como hoy, sin el nombre; la fecha de nacimiento es obligatoria (no basta la edad)'
+  task:
+    id: CRM-SIM-2-SIN-LEAD
+    title: 'CRM simulador 2: calculadora de pension sin lead para Socios y Coordinadores'
+    objective: 'Permitir que un Socio (ceo, cto) o un Coordinador use el simulador de renta vitalicia sin partir de un lead:
+      nueva ruta /simulador con enlace Simulador en la barra superior, formulario vacio con sexo y fecha de nacimiento del
+      cliente ingresados a mano y nombre opcional que solo aparece en el PDF. Mismo motor, mismas validaciones y misma pagina
+      de CRM-SIM-1. El simulador desde un lead no cambia.'
+    source:
+      type: story
+      ref: Pedido y decisiones del humano del 2026-12-03 (calculadora independiente del lead para Socios y Coordinadores).
+    change_class: A
+    deploy_required: true
+    requires_human_acceptance: true
+    acceptance_criteria:
+    - id: AC-1
+      verification: automated
+      description: 'Acceso, probado en GET y POST de /simulador: ceo, cto y coordinator reciben 200; advisor, executive, tester,
+        admin, operations y readonly reciben 403 real (sin formulario ni PDF); sin sesion, 307 a /login; POST sin CSRF valido,
+        403. La regla de quien usa la calculadora sin lead vive en un solo lugar (app/services/simulador_service.py) y la usan
+        tanto la ruta como el enlace de la barra. executive conserva el simulador desde un lead exactamente como hoy, y quien
+        no podia simular desde un lead sigue sin poder.'
+    - id: AC-2
+      verification: automated
+      description: 'Navegacion. La barra superior muestra el enlace Simulador (href /simulador, con aria-current en esa pagina)
+        solo a ceo, cto y coordinator, en todas las paginas con barra (lista de leads, detalle, agenda, dashboard, simulador
+        desde lead y sin lead). No aparece para los demas roles ni sin sesion.'
+    - id: AC-3
+      verification: automated
+      description: 'Formulario sin lead. GET /simulador muestra la misma pagina unica de CRM-SIM-1 sin Volver al lead y sin
+        datos de ningun lead, con campos vacios y etiquetados: Nombre del cliente (opcional, nombre_cliente, maximo 120 caracteres),
+        Sexo (obligatorio, causante_sexo H o M) y Fecha de nacimiento (obligatoria, causante_nacimiento); el resto del formulario
+        es igual. El formulario envia a /simulador. Ni GET ni POST de /simulador consultan leads (una prueba comprueba que el
+        servicio de solicitudes no se llama).'
+    - id: AC-4
+      verification: automated
+      description: 'Calculo. POST con intent simular valida todo y responde 200 con el resultado en el panel, conservando lo
+        ingresado (incluidos nombre, sexo y fecha), sin auditar ni persistir. Prueba de paridad: con las mismas entradas, la
+        pension, el saldo, la tasa, la renta temporal y el codigo de verificacion son identicos a los del flujo desde un lead.
+        Sexo o fecha ausentes o invalidos, nombre de mas de 120 caracteres o edades fuera de rango responden 422 con mensaje
+        claro en español, valores conservados y sin resultado. Un intent desconocido se trata como simular (nunca PDF ni auditoria).
+        La fila Causante del grupo familiar refleja en la respuesta el sexo, la fecha y la edad ingresados.'
+    - id: AC-5
+      verification: automated
+      description: 'PDF y auditoria. POST con intent descargar_pdf, o sin intent, genera el PDF en memoria y registra el evento
+        de auditoria exactamente una vez, con id_lead NULL, la misma accion, tabla_afectada y estructura de detalle de hoy
+        (sin claves nuevas) y SIN el nombre del cliente. Si la auditoria falla no se entrega el PDF. El nombre del archivo no
+        lleva datos personales. Con nombre, la ficha muestra tratamiento y nombre; sin nombre muestra Cliente, sin un tratamiento
+        colgando; un nombre con <, > o & sale como texto, tanto en el PDF como en la pagina. El nombre no aparece en logs. Una
+        prueba de integracion contra PostgreSQL (tests/integration) comprueba que el INSERT con id_lead NULL funciona y que
+        esa fila no aparece en el historial de simulaciones de ningun lead.'
+    - id: AC-6
+      verification: automated
+      description: 'Nada existente se rompe ni se debilita. Las pruebas actuales del simulador y de la web pasan sin cambios
+        (tests/unit/test_sim_rv_web.py, tests/integration/test_sim_rv_web.py, tests/unit/test_sim_wizard.py, tests/unit/test_sim_rv_regresion_portal.py);
+        app/simulador_pension/** no se toca. Sin dependencias nuevas; scripts/ui_css_audit.py no sube; pasan formato, lint,
+        tipos y auditoria de seguridad; cobertura sin bajar de 85%. Documentacion: docs/SIMULADOR_USO.md describe las dos entradas
+        y quien usa cada una, CHANGELOG.md y docs/BITACORA.md.'
+    - id: AC-7
+      verification: human
+      description: 'Aceptacion en AWS DEV, en escritorio y celular, con tema claro y oscuro, como Socio y como Coordinador:
+        (a) aparece Simulador en la barra, sin desbordar en el celular; (b) abre vacio y calcula un caso; (c) el mismo caso
+        calculado desde un lead con esos datos da el mismo resultado; (d) Descargar PDF con nombre muestra el nombre y sin
+        nombre muestra Cliente; (e) agregar un beneficiario funciona igual que desde un lead; (f) con un Runner no aparece
+        el enlace y la direccion /simulador responde que no esta autorizado; (g) el simulador desde un lead sigue igual.'
+    constraints:
+    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar desde ramas o worktrees
+      antiguos.'
+    - 'change_class A: sin migracion ni cambio de esquema de base de datos, sin tocar scripts/sql/**, deployment/**, IAM ni
+      infraestructura.'
+    - 'No cambies el motor app/simulador_pension/**, los rangos ni las validaciones existentes, app/auth/** ni app/repositories/**.
+      En app/services solo: la regla de acceso sin lead, el encabezado del PDF cuando no hay nombre y, si hiciera falta, los
+      tipos o comentarios de app/services/simulador_auditoria.py.'
+    - 'Reutiliza la pagina, los estilos y el JavaScript aprobados en CRM-SIM-1: no rediseñes. La unica novedad visual son los
+      campos del cliente y el enlace de la barra, con los patrones que ya existen en app.css.'
+    - 'Privacidad: el nombre del cliente es un dato personal. Solo viaja en el cuerpo del POST y solo sale en la pagina de
+      respuesta y en el PDF: nunca en la URL, en logs, en la auditoria, en el nombre del archivo ni en la base de datos.'
+    - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
+    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo en docs/**. (2)
+      El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
+      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4) Ningun
+      comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos sueltos en la raiz del
+      worktree. (5) git commit va solo, sin encadenar otros comandos, y con la ruta literal del worktree (git -C <ruta> o
+      cd <ruta>), sin variables. (6) Si el guard registra mas de un worktree de Developer, retira el viejo con scripts/harness/worktree.py
+      remove antes de commitear. Un DENIED es definitivo: detenerse y reportar.'
+    dependencies: []
+    risk:
+      level: medium
+      notes: 'Agrega una entrada nueva con su propia autorizacion y escribe auditoria sin lead. Riesgos: que un rol no previsto
+        llegue a la calculadora (cubierto probando todos los roles), que el nombre del cliente termine en la auditoria o en
+        logs (cubierto con pruebas), que se rompa el flujo desde un lead al compartir la plantilla (cubierto dejando sus pruebas
+        sin cambios) y que la columna id_lead no admita NULL en DEV: el esquema de origen la declara opcional, y AC-7 (d)
+        lo comprueba al descargar el PDF.'
+    scope:
+      paths:
+      - app/web/**
+      - app/services/simulador_service.py
+      - app/services/simulador_auditoria.py
+      - tests/**
+      - docs/**
+      - CHANGELOG.md
+    status: active
 - id: CRM-AGENDAMIENTO
   title: 'CRM: seguimiento del protocolo (intentos, cadencia, calificacion y panel) y agenda v2'
   priority: P2
