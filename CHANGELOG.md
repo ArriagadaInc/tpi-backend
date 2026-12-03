@@ -10,6 +10,9 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ### 🐛 Corregido
 
+- **Imágenes con vulnerabilidades `HIGH` en paquetes del sistema** (publicación a ECR detenida el 2026-12-03)
+  - El escaneo informó 20 hallazgos en la imagen de la aplicación (`openssl`, `krb5`, `musl`, `busybox`) y 2 en la de Caddy (`musl`, `busybox`). El `Dockerfile` fija las versiones corregidas de Alpine 3.24 (`openssl 3.5.10-r0`, `krb5-libs 1.22.3-r0`, `musl 1.2.6-r3`, `busybox 1.37.0-r32`) y el de Caddy actualiza `musl` y `busybox`. Las imágenes base y el código de la aplicación no cambian.
+  - Se actualizan `tests/security/test_app_image_supply_chain.py` y el control `Verify runtime Alpine package contracts` del CI, que ahora compara los cambios sin depender del orden e imprime lo que encontró.
 - **Build de la imagen de la aplicación: pin de `zlib` desactualizado** (`Docker Build` del CI en rojo desde 2026-11-06)
   - Alpine 3.24 solo publica la versión vigente de cada paquete y `zlib` pasó de `1.3.2-r1` a `1.4-r0`, así que `apk add zlib=1.3.2-r1` dejó de resolverse y la imagen no se construía. El `Dockerfile` fija ahora `zlib=1.4-r0` (`libuuid=2.42.3-r1` sigue vigente). La CVE-2026-85091 afecta a zlib hasta la 1.3.2, por lo que la 1.4-r0 queda fuera del rango afectado.
   - Se actualizan las expectativas del CI (`Verify runtime Alpine package contracts`: diff de paquetes y `apk info -e`) y `EXPECTED_PACKAGES` de `tests/security/test_app_image_supply_chain.py`.
