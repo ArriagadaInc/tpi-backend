@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "kind": "resolution",
+  "task_id": "CRM-SIM-2-SIN-LEAD",
+  "created_at": "2026-12-03T22:33:45Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "from_state": "BLOCKED_HUMAN",
+  "to_state": "PREPARING_DEPLOYMENT",
+  "reason": "DEV pasado a t3.small por memoria al 90 por ciento; el restart-app-server de las 21:57Z lo ejecute yo; environment Ready/Ok"
+}

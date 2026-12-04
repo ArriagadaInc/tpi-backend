@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-SIM-2-SIN-LEAD",
+  "created_at": "2026-12-03T20:19:11Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612032016-reviewer-supb7a7f0",
+  "reviewed_sha": "ddcd2f401f6d86d2f9d898a195afac75b37ac892",
+  "reviewed_tree": "4a00cea620fab79104871eb5dcb5892e99d7be2f",
+  "pr_number": 159,
+  "ci": {
+    "run_id": "47191328394",
+    "conclusion": "success",
+    "head_sha": "ddcd2f401f6d86d2f9d898a195afac75b37ac892",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "app/web/routes/simulador.py",
+      "summary": "En el flujo desde lead, la validacion del causante ahora ocurre antes del chequeo de intent y su 422 usa la fecha de hoy como fecha de simulacion en lugar de la del formulario. Efecto minimo; las pruebas existentes pasan sin cambios.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "app/web/templates/simulador.html",
+      "summary": "La fila Causante ahora se pinta desde familia[0] (misma fuente que la edad) en vez de las variables precargadas; para el flujo desde lead el resultado es equivalente (misma fecha y sexo del lead).",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "exact_sha: PR 159 OPEN, headRefOid == ddcd2f40 == head_sha de developer-01; worktree del reviewer en ese SHA",
+      "result": "PASS"
+    },
+    {
+      "name": "ci_green_exact_sha: run 47191328394 success sobre ddcd2f40; 5 jobs pass",
+      "result": "PASS"
+    },
+    {
+      "name": "branch_up_to_date_with_main: merge-base == origin/main f45e926; MERGEABLE",
+      "result": "PASS"
+    },
+    {
+      "name": "scope: 10 archivos en app/web/**, app/services/simulador_service.py, tests/**, docs/** y CHANGELOG.md; sin cambios en app/simulador_pension, app/auth, app/repositories, simulador_auditoria, scripts, deployment ni requirements; sin migraciones",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1/AC-2: regla unica SimuladorService.can_simulate_sin_lead usada por la ruta y por el global de plantilla de la barra; GET y POST con 403/307/CSRF; executive conserva el flujo desde lead",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3/AC-4: formulario con campos del cliente, validacion pydantic con mensajes en espanol, 422 conservando valores, intent desconocido trata como simular, GET/POST no consultan leads",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5 y privacidad: auditoria con id_lead NULL y mismo detalle, sin nombre; nombre no va a logs (sin logging en ruta ni servicio), ni URL, ni nombre de archivo; escapado por autoescape y _esc en PDF; Cliente sin tratamiento cuando no hay nombre; prueba de integracion PostgreSQL en CI",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: tests locales del simulador 55 passed (sin_lead, web, wizard, regresion portal, ui_css_audit); ruff y black limpios; CI verde con cobertura; docs, CHANGELOG y BITACORA actualizados",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "AC-7 (aceptacion humana en AWS DEV, escritorio y celular, claro y oscuro) pendiente tras el despliegue; incluye confirmar que id_lead NULL se inserta en la base real de DEV.",
+    "El rol coordinator puede ver el enlace Simulador en la barra de todas las paginas: verificar que no desborda en celular (AC-7a)."
+  ]
+}

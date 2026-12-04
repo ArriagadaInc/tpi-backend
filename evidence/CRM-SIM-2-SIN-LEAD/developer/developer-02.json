@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-SIM-2-SIN-LEAD",
+  "created_at": "2026-12-03T23:35:59Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612032324-developer-sup5e61d8",
+  "head_sha": "1a2dbcda9041484c00bdab3dfc0b59d18443a6c2",
+  "branch": "harness/CRM-SIM-2-SIN-LEAD-recorte",
+  "pr_number": 161,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit/test_sim_sin_lead.py tests/unit/test_sim_rv_web.py tests/unit/test_sim_wizard.py tests/unit/test_sim_rv_regresion_portal.py --no-cov (local, 51 passed) + python -m pytest tests/integration/test_sim_sin_lead_web.py tests/integration/test_sim_rv_web.py --no-cov (local, 4 skipped por falta de PostgreSQL) + pytest tests/ --cov=app --cov-fail-under=85 en el CI del PR #161 (verde, incluye integracion PostgreSQL y la nueva tests/integration/test_sim_sin_lead_web.py)",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Codigo ya presente en el arbol (PR #159) y revalidado en la base del recorte (origin/main 9c2981e + nota de CHANGELOG, sin cambios de codigo). tests/unit/test_sim_sin_lead.py: autorizacion de GET/POST /simulador (ceo/cto/coordinator 200; advisor/executive/tester/admin/operations/readonly 403 real), 307 a /login sin sesion, 403 sin CSRF, la regla vive en un solo lugar (SimuladorService.can_simulate_sin_lead) y la usan ruta y barra; executive conserva el simulador desde lead. Suite local de simulador (51 passed) y CI del PR #161 verde."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_sin_lead.py::test_barra_muestra_enlace_simulador_solo_a_socios_y_coordinador: enlace Simulador (href=/simulador, aria-current=page) solo para ceo/cto/coordinator en todas las paginas con barra (base.html compartido), ausente para los demas roles y sin sesion. Revalidado en la base del recorte (suite local 51 passed)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_sin_lead.py::test_formulario_sin_lead_vacio_y_sin_volver (campos nombre_cliente/causante_sexo/causante_nacimiento, action=/simulador, sin 'Volver al lead') y test_post_simulador_no_consulta_leads (repo.calls == [] en GET y POST). Revalidado en la base del recorte."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_sin_lead.py: calculo con intent simular (200, conserva nombre/sexo/fecha, fila Causante con sexo/fecha/edad), validaciones 422 (sexo/fecha ausentes o invalidos, nombre >120, edades fuera de rango) con mensaje claro y sin resultado, intent desconocido tratado como simular, y test_paridad_con_flujo_desde_lead (misma pension, saldo, tasa, renta temporal y codigo de verificacion). Revalidado en la base del recorte."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_sin_lead.py: PDF sin lead audita una vez con id_lead NULL, misma accion/tabla/estructura de detalle y sin el nombre; auditoria fallida no entrega PDF; sin nombre muestra 'Cliente' (sin tratamiento colgando) y con nombre tratamiento+nombre; '<', '>' y '&' salen como texto; el nombre no va en URL/logs/auditoria/nombre de archivo. tests/integration/test_sim_sin_lead_web.py (PostgreSQL) comprueba el INSERT con id_lead NULL y que la fila no aparece en el historial de ningun lead: cubierta por el CI del PR #161 (verde); localmente skipped por falta de PostgreSQL."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_rv_web.py, test_sim_wizard.py y test_sim_rv_regresion_portal.py pasan sin cambios (revalidados: 51 passed). app/simulador_pension/** no se toca (el diff del PR #161 es solo CHANGELOG.md). Sin dependencias nuevas. Gates locales PASS (ruff, black, mypy, bandit) y CI del PR #161 verde (Lint & Format, Tests con cobertura >=85, Security Audit, Docker Build, Release Tooling Validation). Documentacion: docs/SIMULADOR_USO.md ya describe las dos entradas (PR #159); esta ronda agrega en CHANGELOG.md la nota del recorte del release."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_verification",
+      "evidence": "Aceptacion visual del humano en AWS DEV (escritorio y celular, tema claro y oscuro) como Socio y Coordinador: enlace Simulador en la barra sin desbordar, formulario vacio y calculo, paridad con el caso desde un lead, PDF con/sin nombre, agregar beneficiario, 403 para Runner en /simulador y simulador desde lead sin cambios. Requiere Human Gate de despliegue y verificacion autenticada."
+    }
+  ],
+  "files_changed": [
+    "CHANGELOG.md"
+  ],
+  "assumptions": [
+    "Ronda de recorte: la funcionalidad de CRM-SIM-2-SIN-LEAD ya esta mergeada y revisada (PR #159, e83baac) y las imagenes se corrigieron aparte (PR #160, mergeado; origin/main = 9c2981e674a0e4c26878577f1ea1ea51a850d582). e83baac no se puede publicar (scan ECR HIGH); esta ronda solo produce un release SHA nuevo desde origin/main.",
+    "El diff del PR #161 es solo documentacion (CHANGELOG.md) por diseno: no toca app/**, tests/**, Dockerfile, deployment/**, .github/** ni docs/BITACORA.md (la entrada de esta ronda la escribe el cierre del Harness).",
+    "AC-1..AC-6 se cumplen con el codigo ya presente en el arbol (que incluye PR #159 y PR #160); se revalidaron localmente las pruebas unitarias del simulador (51 passed) y los gates de formato/lint/tipos/seguridad.",
+    "Las pruebas de integracion requieren PostgreSQL y corren en el CI del PR #161 (verde); localmente se marcan skipped por falta de base de datos.",
+    "Baseline revalidado al iniciar: origin/main = 9c2981e674a0e4c26878577f1ea1ea51a850d582, coincidente con HEAD del worktree nuevo (worktree creado desde origin/main con rama nueva harness/CRM-SIM-2-SIN-LEAD-recorte). El worktree viejo del Developer se retiro antes de crear el nuevo."
+  ],
+  "migrations_included": false
+}

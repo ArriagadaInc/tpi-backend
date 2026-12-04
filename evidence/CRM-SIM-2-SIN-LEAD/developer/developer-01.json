@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-SIM-2-SIN-LEAD",
+  "created_at": "2026-12-03T20:09:04Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612031939-developer-supe8cd51",
+  "head_sha": "ddcd2f401f6d86d2f9d898a195afac75b37ac892",
+  "branch": "harness/CRM-SIM-2-SIN-LEAD-developer",
+  "pr_number": 159,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit/test_sim_sin_lead.py tests/unit/test_sim_rv_web.py tests/unit/test_sim_wizard.py tests/unit/test_sim_rv_regresion_portal.py tests/unit/test_sim_rv_pdf.py tests/unit/test_sim_rv_auditoria.py tests/unit/test_sim_rv_codigo_verificacion.py tests/unit/test_sim_rv_evidencia_entradas.py tests/unit/test_sim_rv_validacion.py tests/unit/test_sim_rv_ventana.py tests/unit/test_crm_perfiles_rbac.py tests/unit/test_ui_css_audit.py --no-cov (local, 202 passed) + pytest tests/ --cov=app --cov-fail-under=85 (CI del PR #159, verde, incluye integracion PostgreSQL y la nueva tests/integration/test_sim_sin_lead_web.py)",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "docker_compose_config": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_sin_lead.py: test_get_simulador_autorizacion y test_post_simulador_autorizacion (ceo/cto/coordinator 200, advisor/executive/tester/admin/operations/readonly 403 real), test_anonimo_redirige_a_login (307), test_post_sin_csrf_valido_403 (403 sin CSRF) y test_regla_acceso_sin_lead_es_unica_en_servicio (la regla vive en SimuladorService.can_simulate_sin_lead). test_executive_conserva_simulador_desde_lead prueba que executive sigue simulando desde un lead (200) y recibe 403 en /simulador. La ruta y el enlace de la barra usan la misma regla (ruta: can_simulate_sin_lead; barra: template global registrado en app/web/main.py)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_sin_lead.py::test_barra_muestra_enlace_simulador_solo_a_socios_y_coordinador: el enlace href=/simulador con aria-current=page aparece en /simulador para ceo/cto/coordinator y no aparece en la pagina de detalle del lead para advisor/executive/tester/admin/operations/readonly. El enlace se renderiza en base.html (compartido por todas las paginas con barra) condicionado al global can_simulate_sin_lead(selected_user)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_sin_lead.py::test_formulario_sin_lead_vacio_y_sin_volver (campos nombre_cliente/causante_sexo/causante_nacimiento, action=/simulador, sin 'Volver al lead', sin datos del lead) y test_post_simulador_no_consulta_leads (repo.calls == [] en GET y POST: el servicio de solicitudes no se llama). La plantilla simulador.html reusa la pagina unica de CRM-SIM-1 con una tarjeta 'Datos del cliente' y el form apunta a /simulador cuando sin_lead."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_sin_lead.py: test_simular_muestra_resultado_conservando_cliente (200, conserva nombre/sexo/fecha, la fila Causante refleja sexo/fecha/edad), test_simular_sin_sexo_422, test_simular_sin_fecha_422, test_simular_sexo_invalido_422, test_simular_nombre_muy_largo_422 (nombre >120), test_simular_edad_fuera_de_rango_422 (todos 422 con mensaje claro en espanol, valores conservados y sin resultado), test_intent_desconocido_se_trata_como_simular y test_paridad_con_flujo_desde_lead (misma pension, saldo, tasa, renta temporal y codigo de verificacion que el flujo desde un lead)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_sin_lead.py: test_descargar_pdf_sin_lead_audita_con_id_lead_null (PDF valido, audit una vez con id_lead NULL, causante correcto y sin el nombre), test_post_sin_intent_genera_pdf_y_audita (default descargar_pdf), test_auditoria_falla_no_entrega_pdf (500 sin PDF) y test_nombre_con_marcado_sale_como_texto_en_la_pagina (escapado). El PDF sin nombre muestra 'Cliente' y con nombre tratamiento+nombre (banda en app/services/simulador_service.py::generar_pdf). tests/integration/test_sim_sin_lead_web.py (CI, PostgreSQL) comprueba el INSERT con id_lead NULL y que la fila no aparece en get_lead_simulation_events de ningun lead, con la misma accion/tabla/estructura de detalle (sin claves nuevas) y sin el nombre."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "test_sim_rv_web.py (unitaria e integracion), test_sim_wizard.py y test_sim_rv_regresion_portal.py pasan sin cambios. app/simulador_pension/** no se toca (git diff vacio en ese path). Sin dependencias nuevas (requirements/** y pyproject.toml no se tocan). scripts/ui_css_audit.py no sube (tests/unit/test_ui_css_audit.py PASS). Gates locales PASS (ruff, black, mypy, bandit) y CI del PR #159 verde (Lint & Format, Tests con cobertura >=85, Security Audit, Docker Build, Release Tooling Validation). Documentacion: docs/SIMULADOR_USO.md (dos entradas y quien usa cada una), CHANGELOG.md y docs/BITACORA.md. Nota ambiental: localmente fallan 12 pruebas preexistentes ajenas a la tarea (test_executive_dashboard_* por falta de DATABASE_* y test_web_app::test_typography... por mimetype woff2 en Windows); en CI (Linux + PostgreSQL) pasan."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_verification",
+      "evidence": "Aceptacion visual del humano en AWS DEV (escritorio y celular, tema claro y oscuro) como Socio y Coordinador: enlace Simulador en la barra sin desbordar, formulario vacio y calculo, paridad con el caso desde un lead, PDF con/sin nombre, agregar beneficiario, 403 para Runner en /simulador y simulador desde lead sin cambios. Requiere Human Gate de despliegue y verificacion autenticada."
+    }
+  ],
+  "files_changed": [
+    "app/web/routes/simulador.py",
+    "app/services/simulador_service.py",
+    "app/web/main.py",
+    "app/web/templates/base.html",
+    "app/web/templates/simulador.html",
+    "tests/unit/test_sim_sin_lead.py",
+    "tests/integration/test_sim_sin_lead_web.py",
+    "docs/SIMULADOR_USO.md",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "change_class A: sin migracion ni cambio de esquema, sin tocar scripts/sql/**, deployment/**, IAM ni infraestructura. app/simulador_pension/**, app/auth/**, app/repositories/** y app/services/simulador_auditoria.py no se tocan.",
+    "tpi.auditoria.id_lead es opcional segun el esquema de origen; la prueba de integracion (CI, PostgreSQL) verifica el INSERT con id_lead NULL. La aceptacion humana (AC-7 d) lo confirma contra la base real de DEV.",
+    "Las pruebas de integracion requieren PostgreSQL y corren en el CI (verde en el PR #159); localmente solo se corrieron las unitarias del simulador y relacionadas con --no-cov.",
+    "El PDF y la auditoria comparten el mismo flujo (motor, codigo de verificacion y evento append-only) entre la entrada desde lead y la entrada sin lead; la paridad queda probada por test_paridad_con_flujo_desde_lead.",
+    "La regla de acceso sin lead (ceo/cto/coordinator) y la regla de acceso desde lead (executive/coordinator/ceo/cto) son distintas y ambas viven en SimuladorService (can_simulate_sin_lead y can_simulate, respectivamente)."
+  ],
+  "migrations_included": false
+}

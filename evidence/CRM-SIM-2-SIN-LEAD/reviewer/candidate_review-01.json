@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-SIM-2-SIN-LEAD",
+  "created_at": "2026-12-03T23:57:49Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612032355-reviewer-supcdc815",
+  "release_sha": "e09cc5e98a4b8bfa85974d1ef268c854f9ca44f2",
+  "reviewed_tree": "046a86b00d8065c75fe5c6d1519bb268918d3536",
+  "release_tree": "046a86b00d8065c75fe5c6d1519bb268918d3536",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse e09cc5e^{tree} = 046a86b0 = reviewed_tree de review-02 y merge-02"
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "git fetch origin main: origin/main = e09cc5e; merge-base --is-ancestor exit 0"
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 47229588354: conclusion success, headSha = release_sha"
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ecr describe-images: app 2becd6a6 y caddy 0f963bfb ACTIVE, tag = release_sha, manifest Docker v2"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "describe-image-scan-findings: COMPLETE, findings vacio y findingSeverityCounts vacio en ambos digests"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "reconstruccion independiente con build_domain_locked_bundle (template y constructor identicos al release por git diff --quiet): sha256 f8e7c303957e9a9baefd0631e1914b26c6287f9b2dd70f09b6dadc178c023b62, 4917 bytes"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "zip con una sola entrada docker-compose.yml; sin build:; sin genialabs; imagenes por digest; dominios literales dev.tupensioninteligente.cl y backoffice.dev.tupensioninteligente.cl"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object: ChecksumSHA256 +OfDA5V+mpuu/QYx4ZFLJsYof5st1w8JttrcF4wCO2I= (base64 del sha256 del bundle), FULL_OBJECT, ContentLength 4917, key content-addressed"
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions: SourceBundle bucket y key = s3 del candidate, UNPROCESSED"
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "commit e09cc5e -> publish run -> digests ECR -> bundle sha256 -> key S3 -> AV h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments: VersionLabel h3-crm-sim-1-pagina-unica-6a2c46c-domainlocked-r1, Ready/Green/Ok, sin operacion abortable"
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV del LKG existe, SourceBundle con la key registrada en el candidate"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "app 41314c9e y caddy cefbeef4 ACTIVE en ECR"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "inspeccion estructural: el compose solo tiene referencias a imagenes por digest y dominios publicos; candidate-01 sin valores sensibles; esta evidencia no los incluye. No se leyeron archivos de credenciales ni se corrieron busquedas por shell de secretos"
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "smoke_plan con 10 pasos, incluidos publico, login, catalogos, rutas con auth, estatico, dominio legado, cadena de identidad, conteo de logs y AC-7 humano"
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "un solo update-environment con --version-label; type version-only; option_settings_used false"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "policies.yaml aws.modes: cutover y rollback permiten solo update-environment mas lecturas, y DEPLOYING mapea al modo cutover para el deployer. No se ejecuto dry-run"
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "un solo comando de cutover en el plan; sin bucles de reintento"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "rollback_plan: un update-environment a la version LKG nombrada, max_attempts 1, sujeto a rollback_authorization"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "change_class A; database_changes ninguna; sin IAM, DNS, secretos ni migraciones"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "el plan usa aws_guard.py y el candidate solo registra identificadores y hashes"
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "candidate-01 clasifica residuos: imagenes ECR, objeto S3 y AV inertes hasta el cutover; environment no mutado"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "rollback_plan.conditions: un defecto funcional o visual no autoriza rollback"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "evidence/CRM-SIM-2-SIN-LEAD/deployment/candidate-01.json",
+      "summary": "DateUpdated del environment (2026-12-03T22:29:09Z) es posterior al ultimo deploy y no corresponde a una transicion de deploy del Harness; el VersionLabel sigue siendo el LKG y el environment esta Ready/Green/Ok. El Deployer lo atribuye al cambio de DEV a t3.small segun el orquestador; no verificado por el Reviewer.",
+      "required_action": "Ninguna; el preflight inmediato previo al cutover revalida el estado."
+    },
+    {
+      "id": "C2",
+      "severity": "info",
+      "file": "evidence/CRM-SIM-2-SIN-LEAD/deployment/candidate-01.json",
+      "summary": "El bundle embebido en el artifact del publish run (sha256 49870b92...) es no domain-locked y no es el desplegable; el desplegable es el domain-locked reconstruido por el Reviewer con el mismo hash.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "C3",
+      "severity": "info",
+      "file": "evidence/CRM-SIM-2-SIN-LEAD/deployment/candidate-01.json",
+      "summary": "AC-7 (aceptacion humana en AWS DEV, incluida la insercion con id_lead NULL) queda pendiente tras el cutover.",
+      "required_action": "Humano: approve.py accept tras el despliegue."
+    }
+  ],
+  "risks": [
+    "AC-7 pendiente de aceptacion humana tras el cutover.",
+    "El plan de logs puede dar un falso positivo del indicador fuerte de secretos por lineas de acceso de Caddy (riesgo ya conocido)."
+  ]
+}

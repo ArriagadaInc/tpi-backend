@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "kind": "failure",
+  "task_id": "CRM-SIM-2-SIN-LEAD",
+  "created_at": "2026-12-03T23:06:19Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612032304-deployer-supe2521b",
+  "state": "PREPARING_DEPLOYMENT",
+  "action": "publish a ECR del release SHA e83baac4d6544085184d33136b45355076feb41e (workflow publish-dev-ecr-images.yml); verificacion del resultado de los runs existentes",
+  "resource": "GitHub Actions runs 47219779059 y 47208660084 (ambos sobre e83baac); repositorio ECR tpi-dev-app",
+  "principal": "gh (solo lectura) por sesion claude-202612032304-deployer-supe2521b; no se lanzo ningun run nuevo ni se escribio en AWS/GitHub",
+  "error": "El paso 'Wait for ECR scans and fail closed on findings' del run 47219779059 (22:40Z-22:51Z) termino en failure: imagen tpi-dev-app con CRITICAL=0 y HIGH=20 segun el contexto registrado por el orquestador. El run previo 47208660084 tambien termino en failure. El SHA de origin/main sigue siendo e83baac, asi que relanzar el publish reproduciria el mismo escaneo. El arreglo de imagenes esta en el PR 160, abierto y sin mergear, fuera del alcance de esta tarea.",
+  "failure_class": "release_candidate",
+  "classification": "Scan HIGH/CRITICAL distinto de 0 en la imagen de la app: STOP segun tpi-release-candidate seccion 7 (preparation_failed). No es AccessDenied ni defecto del codigo revisado. No se evaluo el preflight de AWS ni se construyo bundle: no hay candidate.",
+  "recommendation": "El humano decide: mergear/resolver el PR 160 (actualizacion de paquetes de las imagenes) y luego rebasar o rehacer la entrega sobre un nuevo release SHA con revision, o aceptar el riesgo por una via formal del Harness. No relanzar el publish sobre e83baac sin cambiar las imagenes.",
+  "residues": [],
+  "access_denied": false,
+  "rollback_executed": false,
+  "environment_mutated": false,
+  "aws_writes": [],
+  "github_writes": []
+}
