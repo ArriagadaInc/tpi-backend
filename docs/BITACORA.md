@@ -22,6 +22,14 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-09 - Migración 012 aplicada en AWS DEV (CRM-SIM-3-ESTUDIO-MIGRACION, AC-6)
+
+- Qué se hizo: el humano aplicó la migración `012` (tabla `tpi.estudios_pension`) en AWS RDS DEV desde `08ed7ec`, con `tpi_admin` por el túnel y el script humano `C:	cplicar_012_dev.py`. El script comprueba la huella SHA-256 de los dos SQL (`5cc2ff749e58...` y `a6885d76ed27...`), simula primero con `ROLLBACK` (inserta y rechaza filas de prueba para cada restricción y prueba los privilegios de `tpi_app`: insertar, leer, actualizar y borrar), pide la frase `APLICAR 012`, hace `COMMIT` y verifica en una conexión nueva.
+- Resultado: simulación sin problemas; `COMMIT` hecho; verificación en conexión nueva «todo en orden». Antes de aplicar: tabla inexistente, `tpi.auditoria` con `INSERT` para `tpi_app` y `tpi.leads` con `SELECT/INSERT/UPDATE/DELETE` (sin cambios después). La tabla quedó vacía.
+- Con esto se cumple el AC-6 de `CRM-SIM-3-ESTUDIO-MIGRACION` y queda habilitada la activación de `CRM-SIM-3-ESTUDIO-PENSION` (después de `CRM-CALIDAD-1` y `CRM-CALIDAD-3`, orden recomendado).
+- Documentación: `docs/database/02_PHYSICAL_SCHEMA.md`, `04_MIGRATIONS.md`, `05_SECURITY_ACCESS.md` y `08_DEV_DATA_INVENTORY.md` pasan de «no aplicada» a «aplicada el 2026-12-09». Además se corrige una frase inexacta: la 012 no es el «primer `DELETE` concedido por diseño» a `tpi_app`; `tpi.api_idempotency` (migración `003`) ya lo tenía y `tpi.leads` lo tiene por deriva histórica (fila ya documentada en `05_SECURITY_ACCESS.md`).
+- Rollback: `scripts/sql/012_drop_estudios_pension.sql` con el mismo script (`--reversa --aplicar`, frase `REVERTIR 012`); se niega si la tabla tiene filas.
+
 ### 2026-12-09 - Calidad del código: cinco tareas definidas (CRM-CALIDAD-1 a 5)
 
 - Qué se hizo: a pedido del humano («arma las tareas de calidad») se definieron en `tasks/backlog.yaml` cinco tareas pendientes, sin tocar código. La revisión de origen (el humano preguntó si el código del Harness es profesional, escalable y seguro) midió 22 funciones de `app/` con más de 80 líneas (la peor, `generar_pdf`, 466) y un CI sin reglas de complejidad ni de seguridad de ruff ni escaneo de secretos.

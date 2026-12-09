@@ -31,7 +31,7 @@ scripts versionados, debe tratarse como drift.
 | `scripts/sql/010_drop_citas_agenda.sql` | Revertir la ampliacion de `tpi.citas` y `tpi.asesores` (columnas, restricciones, indices y privilegios nuevos) | `tpi.citas`, `tpi.asesores` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
 | `scripts/sql/011_create_historial_agenda.sql` | Crear la trusted view `tpi.v_historial_agenda` (read model sanitizado de los eventos de la agenda) con `security_barrier`, filtro fijo sobre las cinco acciones de agenda, columnas tipadas (`id_cita` y `responsable_id` como UUID, fechas como TIMESTAMPTZ) y `GRANT SELECT` solo a `tpi_app`; sin indice nuevo (reutiliza el de 008) | `tpi.auditoria`, `tpi_app` | Versionado; **NO aplicado en AWS RDS DEV al cierre de la etapa de desarrollo** (change_class D requiere Human Gate explicito) | AWS DEV (post-merge, Human Gate) | `scripts/sql/011_drop_historial_agenda.sql` |
 | `scripts/sql/011_drop_historial_agenda.sql` | Revertir la vista `tpi.v_historial_agenda` (REVOKE SELECT + DROP VIEW idempotente) | `tpi.v_historial_agenda` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
-| `scripts/sql/012_create_estudios_pension.sql` | Crear la tabla `tpi.estudios_pension` (estudio de pension guardado: lead opcional con FK `ON DELETE CASCADE`, autor, `nombre_cliente` solo sin lead, `datos_fijos` y `simulaciones` JSONB con CHECK de forma y tamano, version de esquema y fechas) con sus indices parciales, `COMMENT` de datos personales y `tpi_app` con `SELECT, INSERT, UPDATE, DELETE` solo sobre esta tabla | `tpi.leads`, `tpi_app`, `pgcrypto` | Versionado; **NO aplicado en AWS RDS DEV al cierre de la etapa de desarrollo** (change_class D requiere Human Gate explicito) | AWS DEV (post-merge, Human Gate) | `scripts/sql/012_drop_estudios_pension.sql` |
+| `scripts/sql/012_create_estudios_pension.sql` | Crear la tabla `tpi.estudios_pension` (estudio de pension guardado: lead opcional con FK `ON DELETE CASCADE`, autor, `nombre_cliente` solo sin lead, `datos_fijos` y `simulaciones` JSONB con CHECK de forma y tamano, version de esquema y fechas) con sus indices parciales, `COMMENT` de datos personales y `tpi_app` con `SELECT, INSERT, UPDATE, DELETE` solo sobre esta tabla | `tpi.leads`, `tpi_app`, `pgcrypto` | Versionado; **aplicado en AWS RDS DEV el 2026-12-09** por el humano desde `08ed7ec` (change_class D, Human Gate) | AWS DEV (post-merge, Human Gate) | `scripts/sql/012_drop_estudios_pension.sql` |
 | `scripts/sql/012_drop_estudios_pension.sql` | Revertir la tabla `tpi.estudios_pension` (revoca privilegios, elimina indices y tabla; aborta si tiene filas) | `tpi.estudios_pension` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
 | `scripts/sql/dev/002_enable_test_cleanup.sql` | Conceder DELETE solo para limpieza controlada en DEV | `tpi.leads`, `tpi.consentimientos` | Ayuda DEV-only | AWS DEV solamente | `scripts/sql/dev/002_disable_test_cleanup.sql` |
 | `scripts/sql/dev/002_disable_test_cleanup.sql` | Revocar el DELETE DEV-only | Script de habilitacion previo | Ayuda DEV-only | AWS DEV solamente | Revocar DELETE |
@@ -308,8 +308,8 @@ Estado de aplicacion:
 ## Notas sobre `012`
 
 La migracion `012` crea la tabla `tpi.estudios_pension` para guardar estudios de pension de
-forma indefinida (`CRM-SIM-3-ESTUDIO-MIGRACION`). Es la primera tabla nueva del esquema sobre
-la que `tpi_app` recibe `DELETE` por diseno.
+forma indefinida (`CRM-SIM-3-ESTUDIO-MIGRACION`). Es una tabla nueva sobre la que `tpi_app`
+recibe `DELETE` por diseno (como ya ocurre con `tpi.api_idempotency`, migracion `003`).
 
 Contrato versionado:
 
@@ -325,7 +325,8 @@ Contrato versionado:
   DESC)` donde `id_lead IS NULL`.
 - `COMMENT ON TABLE` que declara que contiene datos personales.
 - Privilegios: `REVOKE ALL ... FROM PUBLIC` y `GRANT SELECT, INSERT, UPDATE, DELETE` a `tpi_app` solo
-  sobre esta tabla (primer `DELETE` concedido por diseno: el estudio dura hasta que alguien lo elimine).
+  sobre esta tabla (el estudio dura hasta que alguien lo elimine; `tpi_app` ya tenia `DELETE` sobre
+  `tpi.api_idempotency` y, por deriva historica, sobre `tpi.leads`: ver `05_SECURITY_ACCESS.md`).
   No toca los privilegios de `tpi_app` sobre `tpi.auditoria`, `tpi.leads` ni ninguna otra tabla.
 - Preflight (aborta con mensaje claro): falta el esquema `tpi`, falta `tpi.leads`, falta el rol
   `tpi_app` o `tpi.estudios_pension` ya existe.
@@ -346,8 +347,12 @@ Procedimiento de aplicacion y reversa en AWS DEV (para el humano):
 
 Estado de aplicacion:
 
-- **No aplicada en AWS RDS DEV** al cierre de la etapa de desarrollo. La aplicacion
-  en AWS DEV es `change_class D` (db_path) y requiere Human Gate explicito.
+- **Aplicada en AWS RDS DEV el 2026-12-09** por el humano, desde `08ed7ec` (merge de `CRM-SIM-3-ESTUDIO-MIGRACION`),
+  con `tpi_admin` por el tunel y el script humano `C:	cplicar_012_dev.py`: comprueba la huella SHA-256 del SQL,
+  simula primero con `ROLLBACK` (restricciones, privilegios de `tpi_app` y filas de prueba) y confirma con la frase
+  `APLICAR 012`. La verificacion en una conexion nueva termino en orden. La tabla quedo vacia; `tpi.auditoria` y
+  `tpi.leads` conservan los privilegios de `tpi_app` que tenian. La aplicacion en AWS DEV es `change_class D`
+  (db_path) y requirio Human Gate explicito.
 - El forward/rollback se probaron en PostgreSQL local/integracion
   (`tests/integration/test_estudios_pension_migration.py`), incluidas las restricciones de forma y
   tamano de los JSONB, `nombre_cliente` solo sin lead, la FK inexistente, el `CASCADE` al borrar el
