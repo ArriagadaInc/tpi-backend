@@ -22,6 +22,19 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-09 - Calidad del código: cinco tareas definidas (CRM-CALIDAD-1 a 5)
+
+- Qué se hizo: a pedido del humano («arma las tareas de calidad») se definieron en `tasks/backlog.yaml` cinco tareas pendientes, sin tocar código. La revisión de origen (el humano preguntó si el código del Harness es profesional, escalable y seguro) midió 22 funciones de `app/` con más de 80 líneas (la peor, `generar_pdf`, 466) y un CI sin reglas de complejidad ni de seguridad de ruff ni escaneo de secretos.
+  - `CRM-CALIDAD-1-REGLAS-LINT` (A, sin despliegue, `allow_lockfile_update` solo para `[tool.ruff*]`): reglas B, S (solo `app/`), C901, PLR0912 y PLR0915 con umbrales 15, 60 y 15; resuelve 26 hallazgos medidos (3 B008 por configuración, 2 S110, 4 S608 a revisar, 1 B905, y en pruebas y scripts 6 B017, 1 B905 y 1 B007); deja la deuda de 4 funciones anotada con la tarea que la paga y agrega `tests/unit/test_quality_gates.py`, que impide subir umbrales, anotar deuda sin tarea y agrandar funciones (baseline que solo baja).
+  - `CRM-CALIDAD-2-SECRETOS-CI` (C, sin despliegue): job de escaneo de secretos en el CI y en la publicación, con herramienta fijada en `requirements/dev.lock` y un baseline revisado; si aparece una sospecha real la tarea se detiene y avisa al humano (rotar es del humano).
+  - `CRM-CALIDAD-3-REFACTOR-SIMULADOR` (A, con despliegue y comprobación humana): parte `generar_pdf` y `_simulador_accion` con pruebas de caracterización previas. Va antes de `CRM-SIM-3-ESTUDIO-PENSION`, que las haría crecer.
+  - `CRM-CALIDAD-4-REFACTOR-LEADS` (A, P3): `lead_comment_append` (303 líneas, notas y adjuntos), `_resolve_board_data` y `build_timeline_items`, una prueba por control de seguridad antes de tocar.
+  - `CRM-CALIDAD-5-REFACTOR-DATOS` (A, P3): `assign_lead`, `_build_crm_query_filters`, `_build_snapshot` y `executive_dashboard`, conservando transacciones, bloqueos y filtros.
+- Cambios en tareas existentes: `CRM-SIM-3-ESTUDIO-PENSION` ahora depende también de `CRM-CALIDAD-3-REFACTOR-SIMULADOR`, suma `app/services/simulador_pdf.py` a su alcance y una restricción (funciones nuevas con nombre, sin superar los umbrales ni agregar `noqa`); `SEG-LIMPIEZA-RESIDUOS-STREAMLIT` anota los 12 archivos sueltos de la raíz, que el Developer no puede borrar (su política no incluye la raíz) y se retiran en un pull request aparte.
+- Orden recomendado: `CRM-CALIDAD-1` y después `CRM-CALIDAD-3`, antes de `CRM-SIM-3-ESTUDIO-PENSION`; `CRM-CALIDAD-2`, `4` y `5` en cualquier momento posterior. El Harness no impone dependencias: el orden lo decide el humano al activar. La migración 012 debe estar aplicada en DEV antes de activar `CRM-SIM-3-ESTUDIO-PENSION`.
+- Pendiente (no es de esta definición): reglas de revisión y habilidades de los agentes sobre tamaño y claridad (`agents/**` es zona protegida del Harness: se hace por mantenimiento con el humano, sin tarea activa).
+- Impacto: ninguno en ejecución (solo se definen tareas). Rollback: revertir el pull request.
+
 ### 2026-12-09 - Harness: tarea CRM-SIM-3-ESTUDIO-MIGRACION cerrada (DONE)
 
 - Titulo: CRM simulador 3a: tabla tpi.estudios_pension (migracion 012) para guardar estudios de pension
