@@ -46,6 +46,7 @@ Medido con `scripts/dev_reset_leads.py --inspeccionar` y con su simulacion (solo
 | `tpi.api_idempotency` | 2 | `lead_id` | **SET NULL** |
 | `tpi.citas` | 0 | `id_lead` -> `leads`, `id_asesor` (obligatorio tras 010) -> `asesores` | NO ACTION |
 | `tpi.fichas_diagnosticas` | 0 | `id_lead` -> `leads`, `id_asesor` (opcional) | NO ACTION |
+| `tpi.estudios_pension` | 0 (tabla nueva; la migracion 012 aun no aplicada en DEV, la crea vacia) | `id_lead` -> `leads` (opcional) | **CASCADE** |
 | `tpi.asesores` | 4 activos con rol `asesor` (los Socios CEO/CTO entran con rol `socio` tras 010) | referenciada por `asignaciones`, `citas` y `fichas_diagnosticas`; `atiende_reuniones` (010) marca a los responsables de reuniones | - |
 | Bucket de adjuntos `leads/` | 7 objetos | clave `leads/{id_lead}/{id_adjunto}` | no es una FK (ver abajo) |
 
@@ -55,19 +56,20 @@ Notas de lectura:
   `leads` (y a `asesores`). Por eso basta vaciar los hijos de `leads` y despues `leads` y `personas`.
 - Las 146 filas de `auditoria` incluyen unas 5 sin lead ni persona (deducido: 146 en total menos 141 con alguno de los dos); la
   herramienta de reinicio **no** las toca.
-- Las claves foraneas son todas `NO ACTION` (bloquean el borrado del padre) salvo `api_idempotency.lead_id`, que es `SET NULL`.
+- Las claves foraneas son todas `NO ACTION` (bloquean el borrado del padre) salvo `api_idempotency.lead_id`, que es `SET NULL`, y
+  `estudios_pension.id_lead`, que es `CASCADE` (borrar un lead borra sus estudios; los estudios sin lead no se tocan).
 - No se verificaron en DEV los privilegios de `tpi_app` sobre `campanas_atribucion`, `eventos_lead`, `citas`, `fichas_diagnosticas` ni
   `ingesta_google_sheets`; `docs/AWS_RDS_CONNECTION.md` indica que el script de privilegios de la app no se los concede.
 
 ## Orden de dependencias
 
 Para **insertar** (padres primero): `personas` -> `leads` -> (`consentimientos`, `asignaciones`, `auditoria`, `campanas_atribucion`,
-`eventos_lead`, `citas`, `fichas_diagnosticas`, `ingesta_google_sheets`). `asesores` y los catalogos deben existir antes.
+`eventos_lead`, `citas`, `fichas_diagnosticas`, `ingesta_google_sheets`, `estudios_pension`). `asesores` y los catalogos deben existir antes.
 
 Para **borrar** (hijos primero): `api_idempotency`, `consentimientos`, `asignaciones`, `fichas_diagnosticas`, `citas`, `eventos_lead`,
-`campanas_atribucion`, `ingesta_google_sheets` (solo las ligadas a un lead), `auditoria` (solo las que tienen lead o persona), `leads` y
-al final `personas`. Es el orden que usa `scripts/dev_reset_leads.py` y lo que verifican sus pruebas
-(`tests/unit/test_dev_reset_leads.py`).
+`campanas_atribucion`, `ingesta_google_sheets` (solo las ligadas a un lead), `estudios_pension` (solo los ligados a un lead; los estudios
+sin lead no se tocan), `auditoria` (solo las que tienen lead o persona), `leads` y al final `personas`. Es el orden que usa
+`scripts/dev_reset_leads.py` y lo que verifican sus pruebas (`tests/unit/test_dev_reset_leads.py`).
 
 El diagrama de relaciones esta en [02_PHYSICAL_SCHEMA.md](02_PHYSICAL_SCHEMA.md#mapa-de-relaciones-y-orden-de-dependencias).
 
@@ -158,7 +160,7 @@ Antes de borrar nada, el script exige que los catalogos tengan los valores que n
 ### Que conserva
 
 `tpi.asesores`, los catalogos, los eventos de `auditoria` sin lead ni persona, las filas de `ingesta_google_sheets` que no generaron un
-lead, los roles y los privilegios. No cambia el esquema.
+lead, los estudios de pension sin lead (`tpi.estudios_pension` con `id_lead IS NULL`), los roles y los privilegios. No cambia el esquema.
 
 ### Barreras de seguridad
 

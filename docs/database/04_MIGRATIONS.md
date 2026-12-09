@@ -31,6 +31,8 @@ scripts versionados, debe tratarse como drift.
 | `scripts/sql/010_drop_citas_agenda.sql` | Revertir la ampliacion de `tpi.citas` y `tpi.asesores` (columnas, restricciones, indices y privilegios nuevos) | `tpi.citas`, `tpi.asesores` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
 | `scripts/sql/011_create_historial_agenda.sql` | Crear la trusted view `tpi.v_historial_agenda` (read model sanitizado de los eventos de la agenda) con `security_barrier`, filtro fijo sobre las cinco acciones de agenda, columnas tipadas (`id_cita` y `responsable_id` como UUID, fechas como TIMESTAMPTZ) y `GRANT SELECT` solo a `tpi_app`; sin indice nuevo (reutiliza el de 008) | `tpi.auditoria`, `tpi_app` | Versionado; **NO aplicado en AWS RDS DEV al cierre de la etapa de desarrollo** (change_class D requiere Human Gate explicito) | AWS DEV (post-merge, Human Gate) | `scripts/sql/011_drop_historial_agenda.sql` |
 | `scripts/sql/011_drop_historial_agenda.sql` | Revertir la vista `tpi.v_historial_agenda` (REVOKE SELECT + DROP VIEW idempotente) | `tpi.v_historial_agenda` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
+| `scripts/sql/012_create_estudios_pension.sql` | Crear la tabla `tpi.estudios_pension` (estudio de pension guardado: lead opcional con FK `ON DELETE CASCADE`, autor, `nombre_cliente` solo sin lead, `datos_fijos` y `simulaciones` JSONB con CHECK de forma y tamano, version de esquema y fechas) con sus indices parciales, `COMMENT` de datos personales y `tpi_app` con `SELECT, INSERT, UPDATE, DELETE` solo sobre esta tabla | `tpi.leads`, `tpi_app`, `pgcrypto` | Versionado; **NO aplicado en AWS RDS DEV al cierre de la etapa de desarrollo** (change_class D requiere Human Gate explicito) | AWS DEV (post-merge, Human Gate) | `scripts/sql/012_drop_estudios_pension.sql` |
+| `scripts/sql/012_drop_estudios_pension.sql` | Revertir la tabla `tpi.estudios_pension` (revoca privilegios, elimina indices y tabla; aborta si tiene filas) | `tpi.estudios_pension` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
 | `scripts/sql/dev/002_enable_test_cleanup.sql` | Conceder DELETE solo para limpieza controlada en DEV | `tpi.leads`, `tpi.consentimientos` | Ayuda DEV-only | AWS DEV solamente | `scripts/sql/dev/002_disable_test_cleanup.sql` |
 | `scripts/sql/dev/002_disable_test_cleanup.sql` | Revocar el DELETE DEV-only | Script de habilitacion previo | Ayuda DEV-only | AWS DEV solamente | Revocar DELETE |
 
@@ -302,6 +304,54 @@ Estado de aplicacion:
 - El forward/rollback se probaron en PostgreSQL local/integracion
   (`tests/integration/test_agenda_historial_view.py`), con las filas de auditoria producidas
   por el flujo real de la agenda (`AgendaRepository`).
+
+## Notas sobre `012`
+
+La migracion `012` crea la tabla `tpi.estudios_pension` para guardar estudios de pension de
+forma indefinida (`CRM-SIM-3-ESTUDIO-MIGRACION`). Es la primera tabla nueva del esquema sobre
+la que `tpi_app` recibe `DELETE` por diseno.
+
+Contrato versionado:
+
+- Tabla `tpi.estudios_pension` con `id_estudio UUID PK DEFAULT gen_random_uuid()`, `id_lead UUID
+  NULL` con FK a `tpi.leads(id_lead) ON DELETE CASCADE` (unica FK del esquema con `CASCADE`), autor
+  (`creado_por_subject TEXT NOT NULL` con CHECK de 1 a 150, `creado_por_nombre TEXT` hasta 150 y
+  `actualizado_por_subject TEXT`), `nombre_cliente VARCHAR(120)` solo sin lead, `datos_fijos JSONB
+  NOT NULL` (CHECK de objeto y tamano de texto <= 8192 bytes), `simulaciones JSONB NOT NULL` (CHECK
+  de arreglo de 1 a 10 elementos y tamano de texto <= 8192 bytes), `version_esquema SMALLINT NOT NULL
+  DEFAULT 1` y `created_at`/`updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`.
+- Indices parciales: `estudios_pension_id_lead_updated_at_idx (id_lead, updated_at DESC)` donde
+  `id_lead IS NOT NULL` y `estudios_pension_creado_por_sin_lead_idx (creado_por_subject, updated_at
+  DESC)` donde `id_lead IS NULL`.
+- `COMMENT ON TABLE` que declara que contiene datos personales.
+- Privilegios: `REVOKE ALL ... FROM PUBLIC` y `GRANT SELECT, INSERT, UPDATE, DELETE` a `tpi_app` solo
+  sobre esta tabla (primer `DELETE` concedido por diseno: el estudio dura hasta que alguien lo elimine).
+  No toca los privilegios de `tpi_app` sobre `tpi.auditoria`, `tpi.leads` ni ninguna otra tabla.
+- Preflight (aborta con mensaje claro): falta el esquema `tpi`, falta `tpi.leads`, falta el rol
+  `tpi_app` o `tpi.estudios_pension` ya existe.
+
+Procedimiento de aplicacion y reversa en AWS DEV (para el humano):
+
+1. Con el migration candidate congelado (SHA exacto de `main`), verificar que `012` esta libre y
+   que no se han reejecutado `005`/`006`.
+2. Preflight (tpi_admin): `psql ... -f scripts/sql/012_create_estudios_pension.sql`. Aborta si falta
+   el esquema `tpi`, `tpi.leads` o el rol `tpi_app`, o si `tpi.estudios_pension` ya existe.
+3. Postflight: confirmar columnas, restricciones e indices, la FK con `ON DELETE CASCADE`, `tpi_app`
+   con `SELECT`, `INSERT`, `UPDATE` y `DELETE` solo sobre esta tabla, `PUBLIC` sin privilegios,
+   `tpi.auditoria` y demas tablas intactas, y 0 filas.
+4. Reversa (solo tras evaluar el rollback conforme al Harness):
+   `psql ... -f scripts/sql/012_drop_estudios_pension.sql` (idempotente: revoca los privilegios,
+   elimina los indices y la tabla; aborta si `tpi.estudios_pension` tiene filas). No toca ninguna
+   otra tabla.
+
+Estado de aplicacion:
+
+- **No aplicada en AWS RDS DEV** al cierre de la etapa de desarrollo. La aplicacion
+  en AWS DEV es `change_class D` (db_path) y requiere Human Gate explicito.
+- El forward/rollback se probaron en PostgreSQL local/integracion
+  (`tests/integration/test_estudios_pension_migration.py`), incluidas las restricciones de forma y
+  tamano de los JSONB, `nombre_cliente` solo sin lead, la FK inexistente, el `CASCADE` al borrar el
+  lead, el preflight contra doble aplicacion y la reversa con/sin filas.
 
 ## Bootstrap vs migracion incremental
 

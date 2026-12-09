@@ -294,6 +294,52 @@ CREATE TABLE IF NOT EXISTS tpi.api_idempotency (
 CREATE INDEX IF NOT EXISTS api_idempotency_expires_at_idx
     ON tpi.api_idempotency (expires_at);
 
+-- CRM-SIM-3-ESTUDIO-MIGRACION: tpi.estudios_pension en su forma final (mirrors migration
+-- 012, without the AWS-DEV preflight and without the app-role grant, which the real
+-- migration grants to tpi_app and the integration tests exercise via the forward script).
+-- Guarda estudios de pension (lead opcional, autor, datos fijos y simulaciones).
+CREATE TABLE IF NOT EXISTS tpi.estudios_pension (
+    id_estudio UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id_lead UUID REFERENCES tpi.leads(id_lead) ON DELETE CASCADE,
+    creado_por_subject TEXT NOT NULL,
+    creado_por_nombre TEXT,
+    actualizado_por_subject TEXT,
+    nombre_cliente VARCHAR(120),
+    datos_fijos JSONB NOT NULL,
+    simulaciones JSONB NOT NULL,
+    version_esquema SMALLINT NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT estudios_pension_creado_por_subject_chk
+        CHECK (char_length(creado_por_subject) BETWEEN 1 AND 150),
+    CONSTRAINT estudios_pension_creado_por_nombre_chk
+        CHECK (creado_por_nombre IS NULL OR char_length(creado_por_nombre) <= 150),
+    CONSTRAINT estudios_pension_nombre_solo_sin_lead_chk
+        CHECK (id_lead IS NULL OR nombre_cliente IS NULL),
+    CONSTRAINT estudios_pension_datos_fijos_chk
+        CHECK (
+            jsonb_typeof(datos_fijos) = 'object'
+            AND octet_length(datos_fijos::text) <= 8192
+        ),
+    CONSTRAINT estudios_pension_simulaciones_chk
+        CHECK (
+            CASE
+                WHEN jsonb_typeof(simulaciones) = 'array'
+                    THEN jsonb_array_length(simulaciones) BETWEEN 1 AND 10
+                         AND octet_length(simulaciones::text) <= 8192
+                ELSE FALSE
+            END
+        )
+);
+
+CREATE INDEX IF NOT EXISTS estudios_pension_id_lead_updated_at_idx
+    ON tpi.estudios_pension (id_lead, updated_at DESC)
+    WHERE id_lead IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS estudios_pension_creado_por_sin_lead_idx
+    ON tpi.estudios_pension (creado_por_subject, updated_at DESC)
+    WHERE id_lead IS NULL;
+
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tpi_assignment_runtime') THEN
