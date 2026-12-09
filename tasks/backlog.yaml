@@ -53,6 +53,207 @@ items:
   - TPI_Protocolo_Runners_Canal_Web.pdf, paginas 7 y 14 (respeto al no, Ley 21.719 desde el 1 de diciembre
     de 2026; el humano confirmo el 2026-10-27 que rige desde el 1 de octubre de 2027)
   - docs/ADJUNTOS_REVISION_PREPROD.md, punto 4 (retencion y borrado a solicitud del titular)
+- id: CRM-SIM-3-ESTUDIO-PENSION
+  title: 'CRM simulador 3: estudio de pension con varias simulaciones en una sola ficha PDF'
+  priority: P2
+  category: functional
+  status: pending
+  change_class: A
+  summary: 'Hoy cada PDF lleva una sola simulacion. Se agrega el Estudio de pension: el ejecutivo suma hasta 10 simulaciones
+    (otros anos de garantia, de aumento temporal u otra tasa) sobre los mismos datos del cliente y el mismo saldo, elimina o
+    limpia, e imprime una sola ficha con todas, como la que la oficina arma a mano en Excel. Incluye corregir el Valor Futuro
+    de la Opcion II (el Excel lo calcula sobre la pension base; el PDF actual, sobre la aumentada) y llamar Estudio de pension
+    a la herramienta. Sin cambio de base de datos. Tarea definida y activable.'
+  evidence:
+  - 'pedido del humano del 2026-12-09: acumular varias simulaciones (otros anos, otras tasas) y que la ficha PDF muestre todas
+    las de la sesion'
+  - 'decisiones del humano del 2026-12-09: boton Agregar al estudio de pension; la herramienta se llama Estudio de pension para
+    que la adopcion sea organica; los datos del cliente y el saldo no cambian, cambian las condiciones; boton Limpiar; poder
+    eliminar una simulacion antes de imprimir; tope de 10 simulaciones por estudio; el humano aprobo las siete propuestas de
+    diseno (estudio solo en la pagina, sin guardar nada en el servidor)'
+  - 'formulas del Excel de la oficina (hoja Tu Pension Inteligente, 308 fichas, 1.240 filas de Opcion II, una sola formula por
+    celda, ingenieria inversa con REA): las pensiones en UF son datos escritos a mano desde el portal; el Excel solo calcula
+    valor actual, rescate de la Opcion I, pension aumentada, valor futuro y rescate de la Opcion II (reglas en AC-5)'
+  - 'hallazgo: docs/specs/SIM_FICHA_PDF_SPEC.md (seccion 4) y generar_pdf calculan el Valor Futuro sobre la pension aumentada;
+    el Excel lo calcula sobre la base. Con aumento de 100% (82% de las filas del Excel) el PDF muestra el doble'
+  - 'forma de las fichas reales: 5 filas en Opcion I (con retiro programado) y 3 en Opcion II es lo tipico; capital igual en
+    ambas opciones en 97% de las fichas; una tasa por opcion y nunca mas de dos por ficha'
+  task:
+    id: CRM-SIM-3-ESTUDIO-PENSION
+    title: 'CRM simulador 3: estudio de pension con varias simulaciones en una sola ficha PDF'
+    objective: 'Permitir acumular hasta 10 simulaciones de renta vitalicia inmediata en un Estudio de pension, sobre los mismos
+      datos del cliente, el mismo grupo familiar y el mismo saldo, y descargar una sola ficha PDF con todas: las simulaciones
+      sin aumento temporal forman la Opcion I y las que tienen aumento temporal forman la Opcion II, con las columnas y las
+      formulas de la ficha de la oficina. La herramienta pasa a llamarse Estudio de pension en lo que ve el usuario. El estudio
+      vive solo en la pagina: el servidor no guarda nada. El flujo de una sola simulacion sigue funcionando.'
+    source:
+      type: story
+      ref: Pedido y decisiones del humano del 2026-12-09 (estudio de pension con varias simulaciones) y formulas verificadas
+        en el Excel de la oficina.
+    change_class: A
+    deploy_required: true
+    requires_human_acceptance: true
+    acceptance_criteria:
+    - id: AC-1
+      verification: automated
+      description: 'Agregar. Junto a Simular hay un boton «Agregar al estudio de pensión» (intent agregar) en las dos entradas
+        (desde un lead y sin lead). POST agregar valida todo igual que Simular, responde 200, deja la simulacion como fila
+        1 del estudio y muestra su resultado en el panel; no genera PDF, no audita y no persiste nada. Cada nueva llamada
+        suma una fila (hasta 10) y la lista muestra por fila: numero, Opción I u Opción II, condiciones (tasa, años garantizados,
+        aumento temporal en años y %) y pension mensual en UF. La 11a responde 422 con «Un estudio de pensión admite hasta 10
+        simulaciones. Elimina una o usa «Limpiar estudio».» y deja el estudio intacto. Una simulacion identica a una ya
+        agregada responde 422 con «Esa simulación ya está en el estudio de pensión.» sin duplicarla. Con años de diferimiento
+        mayores que cero (renta temporal con renta vitalicia diferida) responde 422 con «La renta temporal con renta vitalicia
+        diferida no se puede agregar al estudio de pensión.». Los errores de validacion de siempre (saldo, tasa, edades, etc.)
+        responden 422 como hoy y no alteran el estudio. El estudio viaja solo en el formulario (campo oculto estudio con las
+        condiciones de cada fila: tasa, meses garantizados, meses y % de aumento) y no hay estado en el servidor: sin base
+        de datos, archivos, cache, sesion ni cookies nuevas.'
+    - id: AC-2
+      verification: automated
+      description: 'Eliminar y limpiar. POST eliminar con fila=N quita solo esa fila (N de 1 a la cantidad actual) y renumera;
+        un N inexistente responde 422 con «La simulación que intentas eliminar no existe en el estudio.» y deja el estudio
+        intacto. POST limpiar deja el estudio vacio y conserva lo que el usuario habia escrito en el formulario (incluidos
+        saldo, tasa y beneficiarios). Ambos responden 200, sin PDF ni auditoria. Con el estudio vacio no se muestra la
+        lista y el boton de PDF dice «Descargar PDF» como hoy; con filas dice «Descargar estudio de pensión (PDF)» y la
+        lista tiene un boton «Eliminar» por fila (con aria-label que incluye el numero de la fila) y un boton «Limpiar
+        estudio».'
+    - id: AC-3
+      verification: automated
+      description: 'Datos fijos y estudio valido. Los datos fijos son el sexo y la fecha de nacimiento del causante, el grupo
+        familiar, el saldo y el valor UF (el nombre del cliente NO es fijo: se puede corregir en cualquier momento y el PDF
+        usa el valor vigente). Con el estudio no vacio, un POST (simular, agregar o descargar) cuyos datos fijos difieran
+        de los del estudio responde 422 con «Los datos del cliente, el grupo familiar, el saldo y el valor UF no se pueden
+        cambiar con un estudio en curso. Usa «Limpiar estudio» para empezar uno nuevo.», conserva el estudio y lo escrito
+        en el formulario, y no genera PDF ni auditoria. El servidor detecta el cambio con una huella de los datos fijos que
+        el mismo emite (campo oculto estudio_huella). Un campo estudio mal formado, con mas de 10 filas, con valores fuera
+        de rango (los mismos rangos de hoy), mas grande que 8 KB o con la huella ausente o invalida responde 422 con «El
+        estudio de pensión no es válido. Usa «Limpiar estudio» para empezar uno nuevo.», sin error 500 ni traza. El servidor
+        recalcula todas las filas con el motor y la fecha de hoy (hora de Chile) en cada respuesta y al imprimir: nunca usa
+        cifras enviadas por el cliente (una prueba manipula cifras en el formulario y comprueba que no aparecen).'
+    - id: AC-4
+      verification: automated
+      description: 'Calculo por fila. La pension de cada fila es identica a la de una simulacion individual (Simular) con
+        las mismas entradas: prueba de paridad parametrizada con al menos 6 combinaciones (simple; garantia de 10, 15 y 20
+        años; aumento temporal de 36, 48 y 60 meses al 100% y al 80%), con y sin cónyuge, desde un lead y sin lead. Cada
+        fila se clasifica por sus condiciones: sin aumento temporal es Opción I («Simple» si no hay garantia, «Periodo
+        Garantizado» con los años en otro caso); con aumento temporal es Opción II. app/simulador_pension/** no cambia.'
+    - id: AC-5
+      verification: automated
+      description: 'Formulas de la ficha, copiadas del Excel de la oficina (una prueba por formula con entradas sinteticas).
+        $ Valor Actual = pension UF × valor UF (si hay valor UF). Rescate de la Opción I = pension × meses garantizados.
+        Opción II: pension aumentada = pension base × (1 + % de aumento / 100); $ del aumento = aumentada × valor UF; $
+        Valor Actual de la renta vitalicia = pension base × valor UF; Valor Futuro = pension BASE × valor UF × 1,04 elevado
+        a (meses de aumento / 12); Rescate de la Opción II = aumentada × meses de aumento + base × (meses garantizados −
+        meses de aumento). Ejemplo sintetico: base 10,00 UF, valor UF 20.000, aumento 100% por 36 meses y garantia de 240
+        meses dan aumentada 20,00 UF ($400.000), valor actual de la base $200.000, Valor Futuro $224.973 (no $449.946) y
+        rescate 2.760,00 UF; con garantia de 120 meses y sin aumento, pension 10,00 UF da rescate 1.200,00 UF y $200.000.
+        Se corrige el Valor Futuro tambien en docs/specs/SIM_FICHA_PDF_SPEC.md (seccion 4) y en docs/SIMULADOR_USO.md, y
+        la prueba que fijaba 449.946 pasa a fijar 224.973.'
+    - id: AC-6
+      verification: automated
+      description: 'PDF del estudio (carta apaisada, mismo estilo de hoy). Con N filas el PDF muestra: la banda (nombre
+        o «Cliente», «ESTUDIO DE PENSIÓN» y fecha), la fila de datos, la OPCIÓN I con una fila por cada simulacion sin
+        aumento (orden: Simple primero y luego garantia ascendente) y la OPCIÓN II con una fila por cada simulacion con
+        aumento (orden: meses de aumento ascendentes y, a igualdad, % ascendente). Opción I: Años, [UF], [$]Valor Actual,
+        «>>>>» y Rescate Total [UF]. Opción II, en una sola fila por simulacion como el Excel: Años, Meses, [UF], [$]
+        del aumento, «>>>>», Sin Excedente, Años garantizados, [UF], [$]Valor Actual, [$]Valor Futuro («Inflación Futura
+        4%») y Rescate Total [UF]. Cada bloque lleva su «Capital: X UF» y su «T: y%»; si dentro de una opcion hay tasas
+        distintas, hay un bloque por tasa. Cada opcion lleva la nota «Esta Opción es vitalicia sin recálculo» y solo
+        aparece si tiene filas. El pie de contacto y la leyenda salen una sola vez, al final, y la leyenda lista el codigo
+        de verificacion de cada simulacion del estudio en el orden en que se agregaron. Con 10 filas el PDF es valido, puede
+        continuar en una segunda hoja y ninguna fila queda partida entre dos hojas. El PDF de una sola simulacion (estudio
+        vacio, como hoy) usa el mismo generador con una fila: una simulacion con aumento ya no repite la Opción I. Sin
+        valor UF se omiten las columnas en pesos como hoy. Todo texto de datos va escapado (un nombre con <, > o & sale como
+        texto) y los metadatos del PDF siguen sin datos personales.'
+    - id: AC-7
+      verification: automated
+      description: 'Auditoria. Descargar el PDF de un estudio con N filas registra N eventos append-only, uno por fila, con
+        la misma accion, tabla_afectada y estructura de detalle de hoy (sin claves nuevas y sin el nombre del cliente) y
+        con el codigo de verificacion de esa fila (el mismo que imprime la leyenda); id_lead es el del lead o NULL sin lead.
+        Los N eventos se escriben en una sola transaccion (todo o nada) mediante una funcion nueva de
+        app/services/simulador_auditoria.py: si falla, no se escribe ninguno y no se entrega el PDF (500 con el mensaje de
+        hoy). Con el estudio vacio se registra exactamente un evento como hoy. Una prueba de integracion contra PostgreSQL
+        (tests/integration) comprueba que un estudio de 3 filas inserta 3 filas, visibles en el historial de simulaciones
+        del lead cuando hay lead y en el de ningun lead cuando no lo hay, y que una falla a mitad de camino no deja
+        ninguna. El nombre del cliente no aparece en logs, auditoria, nombre de archivo ni URL.'
+    - id: AC-8
+      verification: automated
+      description: 'Acceso, nombres y navegacion. El control de acceso no cambia (mismos roles que hoy en las dos entradas;
+        403 reales, 307 a /login sin sesion y 403 sin CSRF valido) y se prueba para cada intent nuevo (agregar, eliminar,
+        limpiar). Vocabulario visible: el enlace de la barra pasa de «Simulador» a «Estudio de pensión» (misma ruta
+        /simulador, mismos roles y aria-current), el boton del detalle del lead pasa de «Abrir simulador» a «Abrir estudio
+        de pensión», y el titulo de la pagina y el encabezado dicen «Estudio de pensión» en las dos entradas. Los botones
+        «Simular» y «Descargar PDF» (con estudio vacio) se conservan. Rutas, nombres internos, accion de auditoria y el
+        texto de la linea de tiempo del lead no cambian.'
+    - id: AC-9
+      verification: automated
+      description: 'Nada existente se rompe ni se debilita. Las pruebas actuales pasan sin cambios, salvo las que fijan (a) el
+        rotulo «Simulador» de la barra, del boton del lead o del titulo, (b) el Valor Futuro sobre la pension aumentada y
+        (c) la Opción I repetida en una simulacion con aumento; cada prueba modificada se lista en la evidencia con su
+        motivo. app/simulador_pension/** y app/auth/** no se tocan; sin dependencias nuevas; scripts/ui_css_audit.py no
+        sube; pasan formato, lint, tipos y auditoria de seguridad; cobertura sin bajar de 85%. Documentacion: docs/SIMULADOR_USO.md
+        (nombre, flujo del estudio, formulas, ficha y limites), docs/specs/SIM_FICHA_PDF_SPEC.md, CHANGELOG.md y docs/BITACORA.md.'
+    - id: AC-10
+      verification: human
+      description: 'Aceptacion en AWS DEV, en escritorio y celular, con tema claro y oscuro, como Socio y como Coordinador:
+        (a) desde un lead y sin lead, Simular y «Agregar al estudio de pensión» tres veces con garantia de 10, 15 y 20 años
+        y tres veces con aumento de 3, 4 y 5 años al 100%; (b) la lista muestra 6 filas, eliminar una, limpiar y empezar
+        de nuevo; (c) Descargar el estudio en PDF y compararlo con una ficha de la oficina: Opción I con 3 filas y Opción
+        II con 3 filas, columnas y rotulos como la ficha, y el Valor Futuro coincide con el del Excel; (d) con 10 filas el
+        PDF es legible y no se corta una fila; (e) cambiar el saldo con el estudio en curso muestra el aviso y Limpiar
+        estudio lo resuelve; (f) con filas en el estudio, salir de la pagina hace que el navegador avise antes de perderlas,
+        y Simular, Agregar, Eliminar y Limpiar no disparan ese aviso; (g) el historial del lead muestra una simulacion por
+        cada fila del PDF; (h) una sola simulacion con Descargar PDF sigue funcionando y la linea de tiempo del lead no
+        cambia.'
+    constraints:
+    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar desde ramas o worktrees
+      antiguos.'
+    - 'change_class A: sin migracion ni cambio de esquema de base de datos, sin tocar scripts/sql/**, deployment/**, IAM ni
+      infraestructura.'
+    - 'No cambies el motor app/simulador_pension/**, los rangos ni las validaciones existentes, app/auth/** ni app/repositories/**.
+      En app/services solo: app/services/simulador_service.py (generador del PDF, formulas y reglas del estudio) y
+      app/services/simulador_auditoria.py (escritura de varios eventos en una transaccion).'
+    - 'Reutiliza la pagina, los estilos y el JavaScript aprobados en CRM-SIM-1 y CRM-SIM-2: no rediseñes. La novedad visual es
+      la lista del estudio (en el panel derecho, bajo el resultado; en celular debajo del formulario como hoy) y los botones
+      nuevos, con los patrones que ya existen en app.css, accesibles (tabla con titulo, botones con aria-label) y legibles
+      en tema claro y oscuro. El JavaScript es propio y sin dependencias; solo agrega el aviso del navegador al salir con
+      filas en el estudio. El servidor valida y calcula todo.'
+    - 'Fuera de alcance, no lo agregues: fila de retiro programado (RP AFP), graficos AFP y CSV, bloque PGU/BAC/TOTAL, RUT,
+      AFP, estado civil e hijos en la fila de datos del PDF, y la renta temporal con renta vitalicia diferida dentro del
+      estudio (se sigue pudiendo simular y descargar sola, como hoy).'
+    - 'El Excel de la oficina contiene datos de clientes: no esta en el repositorio ni se copia. Las reglas de calculo que
+      debes implementar estan en AC-5; los ejemplos son sinteticos.'
+    - 'Privacidad: el nombre del cliente es un dato personal. Solo viaja en el cuerpo del POST y solo sale en la pagina de
+      respuesta y en el PDF: nunca en la URL, en logs, en la auditoria, en el nombre del archivo ni en la base de datos. El
+      estudio tampoco se guarda en el servidor (ni en memoria compartida, ni en cache, ni en la sesion).'
+    - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
+    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo en docs/**. (2) El
+      payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control
+      (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json), nunca dentro del worktree.
+      (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4) Ningun comando de shell nombra
+      paquetes o textos denegados por policies.yaml y no se crean archivos sueltos en la raiz del worktree. (5) git commit
+      va solo, sin encadenar otros comandos, y con la ruta literal del worktree (git -C <ruta> o cd <ruta>), sin variables.
+      (6) Si el guard registra mas de un worktree de Developer, retira el viejo con scripts/harness/worktree.py remove antes
+      de commitear. Un DENIED es definitivo: detenerse y reportar.'
+    dependencies: []
+    risk:
+      level: medium
+      notes: 'Cambia una formula visible en el PDF (Valor Futuro) y la estructura de la ficha, escribe varios eventos de auditoria
+        por descarga y renombra textos visibles. Riesgos: que el estudio se pierda o se mezcle entre clientes (cubierto con la
+        huella de datos fijos y con pruebas de cambio de datos), que cifras manipuladas lleguen al PDF (cubierto recalculando
+        todo en el servidor), que la auditoria quede a medias (cubierto con una sola transaccion y una prueba de falla), que se
+        rompan pruebas del flujo actual al compartir el generador (cubierto con la lista explicita de pruebas que cambian) y
+        que el PDF con 10 filas se desborde (cubierto con prueba y con AC-10 d). El aviso al salir de la pagina es JavaScript
+        sin prueba automatica: lo comprueba AC-10 f.'
+    scope:
+      paths:
+      - app/web/**
+      - app/services/simulador_service.py
+      - app/services/simulador_auditoria.py
+      - tests/**
+      - docs/**
+      - CHANGELOG.md
+    status: active
 - id: CRM-AGENDAMIENTO
   title: 'CRM: seguimiento del protocolo (intentos, cadencia, calificacion y panel) y agenda v2'
   priority: P2
