@@ -62,7 +62,7 @@ def _contar_eventos(id_estudio: Any, accion: str) -> int:
             "WHERE accion = %s AND detalle->>'id_estudio' = %s",
             (accion, str(id_estudio)),
         )
-        return int(cur.fetchone()["n"])
+        return int(cur.fetchone()[0])
 
 
 def _limpiar() -> None:
