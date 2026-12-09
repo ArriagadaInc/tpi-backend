@@ -1,0 +1,140 @@
+schema_version: 1
+task:
+  id: CRM-SIM-3-ESTUDIO-MIGRACION
+  title: 'CRM simulador 3a: tabla tpi.estudios_pension (migracion 012) para guardar estudios de pension'
+  objective: 'Preparar la migracion 012 que crea la tabla tpi.estudios_pension (un estudio de pension
+    guardado: lead opcional, autor, nombre del cliente solo sin lead, datos fijos, las simulaciones y
+    fechas), con su indice, sus restricciones de integridad y los privilegios de tpi_app (SELECT, INSERT,
+    UPDATE y DELETE solo sobre esta tabla). Dejar listos el script de reversa, el bootstrap de pruebas,
+    el ajuste de la herramienta de reinicio de DEV y la documentacion de la base. La migracion la aplica
+    el humano en AWS DEV.'
+  source:
+    type: story
+    ref: Pedido y decisiones del humano del 2026-12-09 (estudio de pension guardado de forma indefinida
+      con historial de estudios) y revision de docs/database.
+  change_class: D
+  deploy_required: false
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    verification: automated
+    description: 'Migracion hacia adelante. Existe scripts/sql/012_create_estudios_pension.sql (el numero
+      012 esta libre: inspeccionar todo scripts/sql y la historia git antes de crearlo), transaccional
+      (BEGIN y COMMIT), con preflight que aborta con un mensaje claro si falta el esquema tpi, si falta
+      tpi.leads, si falta el rol tpi_app o si tpi.estudios_pension ya existe. Crea tpi.estudios_pension
+      con: id_estudio UUID PK DEFAULT gen_random_uuid(); id_lead UUID NULL con FK a tpi.leads(id_lead)
+      ON DELETE CASCADE (los datos personales del estudio no sobreviven al lead; es la unica FK del esquema
+      con CASCADE y se documenta como decision); creado_por_subject TEXT NOT NULL (CHECK de 1 a 150 caracteres,
+      sin FK, como agendada_por_subject de citas); creado_por_nombre TEXT NULL (hasta 150); actualizado_por_subject
+      TEXT NULL; nombre_cliente VARCHAR(120) NULL con CHECK que lo exige NULL cuando id_lead no es NULL
+      (el nombre de un lead sale de tpi.personas y no se copia); datos_fijos JSONB NOT NULL con CHECK
+      de objeto y de tamano de texto de hasta 8192 bytes; simulaciones JSONB NOT NULL con CHECK de arreglo,
+      de 1 a 10 elementos y de tamano de texto de hasta 8192 bytes; version_esquema SMALLINT NOT NULL
+      DEFAULT 1; created_at y updated_at TIMESTAMPTZ NOT NULL DEFAULT now(). Indices: (id_lead, updated_at
+      DESC) donde id_lead no es NULL, y (creado_por_subject, updated_at DESC) donde id_lead es NULL. COMMENT
+      ON TABLE que dice que contiene datos personales. Privilegios: REVOKE ALL a PUBLIC y GRANT SELECT,
+      INSERT, UPDATE, DELETE a tpi_app solo sobre esta tabla (es el primer DELETE concedido por diseno
+      a tpi_app sobre una tabla nueva: se documenta el motivo, que el estudio dura hasta que alguien lo
+      elimine). No toca los privilegios de tpi_app sobre tpi.auditoria, tpi.leads ni ninguna otra tabla.'
+  - id: AC-2
+    verification: automated
+    description: 'Reversa y pruebas. Existe scripts/sql/012_drop_estudios_pension.sql, transaccional e
+      idempotente: aborta con un mensaje claro si tpi.estudios_pension tiene filas (para no perder estudios;
+      el humano decide antes), revoca los privilegios de tpi_app y elimina los indices y la tabla; no
+      toca ninguna otra tabla. Pruebas de texto sobre ambos scripts (como las de 010 y 011) y pruebas
+      de integracion contra PostgreSQL que aplican hacia adelante y la reversa y demuestran: un estudio
+      valido se inserta; 0 simulaciones y 11 simulaciones se rechazan; simulaciones que no es arreglo
+      y datos_fijos que no es objeto se rechazan; un JSON de mas de 8192 bytes se rechaza; nombre_cliente
+      con id_lead se rechaza y sin id_lead se acepta; un id_lead inexistente se rechaza; borrar el lead
+      borra sus estudios (CASCADE) y no toca los estudios sin lead; aplicar dos veces hacia adelante aborta
+      por el preflight; la reversa con filas aborta y sin filas funciona; tpi_app tiene SELECT, INSERT,
+      UPDATE y DELETE sobre la tabla y PUBLIC ninguno.'
+  - id: AC-3
+    verification: automated
+    description: Bootstrap de pruebas. scripts/init_test_database.py crea tpi.estudios_pension con la
+      misma forma final de la migracion (columnas, restricciones e indices) para que las pruebas de integracion
+      de CRM-SIM-3-ESTUDIO-PENSION tengan el esquema; el resto del bootstrap no cambia. Las pruebas existentes
+      de la base siguen pasando.
+  - id: AC-4
+    verification: automated
+    description: 'Herramienta de reinicio de DEV. scripts/dev_reset_leads.py (y su prueba tests/unit/test_dev_reset_leads.py)
+      conoce la tabla nueva: la inspeccion la cuenta y el borrado de leads vacia primero los estudios
+      ligados a un lead (DELETE FROM tpi.estudios_pension WHERE id_lead IS NOT NULL) antes de borrar tpi.leads,
+      en el orden de hijos primero que ya usa. Los estudios sin lead no se tocan (como las filas de auditoria
+      sin lead): el reinicio vacia leads, no datos sueltos. Cada prueba existente que cambie por el orden
+      o la lista de tablas se lista en la evidencia con su motivo; ninguna se debilita.'
+  - id: AC-5
+    verification: automated
+    description: 'Documentacion de la base (la tabla nueva debe quedar documentada donde corresponde).
+      docs/database/02_PHYSICAL_SCHEMA.md: seccion de tpi.estudios_pension con la tabla de columnas (tipo,
+      nulo, default, restricciones y proposito), indices, FK con CASCADE y nota de datos personales, una
+      fila nueva en el mapa de relaciones (diagrama y tabla de hijas con su regla al borrar el padre)
+      y la mencion de la divergencia (unica FK con CASCADE). docs/database/04_MIGRATIONS.md: filas del
+      inventario para 012 y su reversa (marcadas versionado y NO aplicado en AWS DEV hasta el Human Gate)
+      y una seccion Notas sobre 012 con el procedimiento de aplicacion y reversa para el humano. docs/database/05_SECURITY_ACCESS.md:
+      fila de la matriz de privilegios y la nota de que es la primera tabla nueva con DELETE para tpi_app
+      y por que. docs/database/01_ARCHITECTURE.md: la tabla en la lista de tablas del sistema y su rol.
+      docs/database/08_DEV_DATA_INVENTORY.md: fila del inventario, el orden de borrado y la nota de que
+      los estudios sin lead no se borran con el reinicio. docs/database/03_BUSINESS_RULES.md: las reglas
+      de negocio de la tabla (1 a 10 simulaciones, nombre solo sin lead, un estudio vive hasta que se
+      elimina) y docs/database/README.md si indexa las tablas. Ademas CHANGELOG.md y docs/BITACORA.md
+      (impacto y rollback). Los datos de ejemplo son ficticios.'
+  - id: AC-6
+    verification: human
+    description: 'Aplicacion en AWS DEV por el humano, con tpi_admin y el migration candidate congelado
+      (SHA exacto de main): comprobacion previa (tpi.estudios_pension no existe), preflight, aplicacion
+      unica y postflight (columnas, restricciones, indices, FK con CASCADE, tpi_app con SELECT, INSERT,
+      UPDATE y DELETE solo sobre esta tabla, PUBLIC sin privilegios, auditoria y demas tablas intactas,
+      0 filas). Prueba de humo dentro de una transaccion con ROLLBACK: insertar un estudio valido y comprobar
+      que 0 y 11 simulaciones son rechazadas. Despues el humano avisa para activar CRM-SIM-3-ESTUDIO-PENSION.'
+  constraints:
+  - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar
+    desde ramas o worktrees antiguos.'
+  - 'change_class D: la migracion 012 y su aplicacion en AWS DEV no siguen ningun fast path; tras el merge
+    la transicion obligatoria es merged_non_fast_path hacia BLOCKED_HUMAN, sin excepcion. El humano aplica
+    la migracion en DEV y resuelve el estado segun el procedimiento de H3.3.4.'
+  - No asumir el numero de migracion. No modificar las migraciones 001 a 011 ni sus scripts de reversa.
+  - 'No modificar app/**: esta tarea no cambia el codigo de la aplicacion (el uso de la tabla es CRM-SIM-3-ESTUDIO-PENSION).
+    Tampoco deployment/**, IAM ni dependencias.'
+  - tpi_app recibe SELECT, INSERT, UPDATE y DELETE solo sobre tpi.estudios_pension y ningun privilegio
+    nuevo sobre tpi.auditoria, tpi.leads ni otra tabla. No des DELETE sobre ninguna otra tabla.
+  - 'La tabla guarda datos personales (sexo y fechas de nacimiento del cliente y su familia, saldo y,
+    sin lead, el nombre). No agregues datos reales a scripts, pruebas ni documentos: los ejemplos son
+    ficticios. El procedimiento de supresion de datos de CRM-NO-CONTACTAR-1 debera incluir esta tabla:
+    dejalo anotado en docs/database/05_SECURITY_ACCESS.md.'
+  - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
+  - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo
+    en docs/**. (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control
+    (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json), nunca dentro
+    del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4) Ningun
+    comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos sueltos
+    en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la ruta literal
+    del worktree (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas de un worktree
+    de Developer, retira el viejo con scripts/harness/worktree.py remove antes de commitear. Un DENIED
+    es definitivo: detenerse y reportar.'
+  dependencies: []
+  risk:
+    level: medium
+    notes: Migracion aditiva de base de datos aplicada por el humano en AWS DEV, con una tabla nueva de
+      datos personales y un DELETE concedido por diseno. Mitigado porque la tabla es nueva y vacia (el
+      preflight exige que no exista), por la reversa transaccional que se niega a borrar con filas, por
+      el grant limitado a esta tabla, por las restricciones de integridad probadas contra PostgreSQL y
+      por el procedimiento de clase D con Human Gate ya probado con 010 y 011.
+  scope:
+    paths:
+    - scripts/sql/**
+    - scripts/init_test_database.py
+    - scripts/dev_reset_leads.py
+    - tests/**
+    - docs/database/**
+    - CHANGELOG.md
+    - docs/BITACORA.md
+  status: closed
+closure:
+  closed_at: '2026-12-09T16:13:54Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-SIM-3-ESTUDIO-MIGRACION
+  release:
+    release_sha: 08ed7ec501fffd861606f9935228f649a5d33bee
+    pr_number: 165
+  rework_rounds: 0

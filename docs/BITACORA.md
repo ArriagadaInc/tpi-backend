@@ -22,6 +22,19 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-09 - Harness: tarea CRM-SIM-3-ESTUDIO-MIGRACION cerrada (DONE)
+
+- Titulo: CRM simulador 3a: tabla tpi.estudios_pension (migracion 012) para guardar estudios de pension
+- Evidencia: `evidence/CRM-SIM-3-ESTUDIO-MIGRACION/` y `tasks/completed/CRM-SIM-3-ESTUDIO-MIGRACION.yaml`.
+- release_sha: `08ed7ec501fffd861606f9935228f649a5d33bee`
+- pr_number: `165`
+
+### 2026-12-09 - Migración 012 mergeada (PR 165); queda por aplicar en DEV (CRM-SIM-3-ESTUDIO-MIGRACION)
+
+- Qué quedó en `main`: `scripts/sql/012_create_estudios_pension.sql` y su reversa, la tabla en `scripts/init_test_database.py`, el ajuste de `scripts/dev_reset_leads.py` y la documentación de `docs/database/**`. Merge `08ed7ec` (PR 165), 1 ronda de Developer y Reviewer, CI 5/5.
+- Cierre automático por `merged_no_deploy` (clase D sin despliegue). Pendiente del humano (AC-6): aplicar la migración 012 en AWS DEV desde `08ed7ec` (script humano con simulación previa: `C:	cplicar_012_dev.py`); después se activa `CRM-SIM-3-ESTUDIO-PENSION`. No activarla antes: usa la tabla.
+- Revisión de Claude del SQL merged: coincide con la definición (columnas, restricciones de forma y tamaño, FK con `ON DELETE CASCADE`, índices parciales, `GRANT` de `SELECT`, `INSERT`, `UPDATE` y `DELETE` solo sobre la tabla, reversa que se niega a borrar con filas). El script humano comprueba la huella SHA-256 de ambos archivos y prueba las restricciones y los privilegios dentro de una transacción que siempre se revierte antes de aplicar.
+
 ### 2026-12-09 - Implementada: CRM-SIM-3-ESTUDIO-MIGRACION (tabla tpi.estudios_pension)
 
 - Qué se hizo: migración de clase D `scripts/sql/012_create_estudios_pension.sql` y su reversa
