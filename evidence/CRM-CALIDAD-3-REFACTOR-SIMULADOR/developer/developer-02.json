@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-CALIDAD-3-REFACTOR-SIMULADOR",
+  "created_at": "2026-12-09T19:19:01Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612091907-developer-supd4899a",
+  "head_sha": "71224464c648ad5436e6450ad88c344e089a6f6d",
+  "branch": "harness/CRM-CALIDAD-3-REFACTOR-SIMULADOR-recorte",
+  "pr_number": 172,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit/test_quality_gates.py tests/unit/test_sim_rv_pdf_caracterizacion.py tests/unit/test_sim_rv_web_caracterizacion.py --no-cov -q (local: 15 passed) + pytest tests/ --cov=app --cov-fail-under=85 en el CI del PR #172 (verde: incluye PostgreSQL y la suite completa)",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "pytest_coverage": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Codigo ya presente en el arbol (PR #170) y revalidado en la base del recorte (origin/main c95e61e + nota de CHANGELOG, sin cambios de codigo). tests/unit/test_sim_rv_pdf_caracterizacion.py (14 combinaciones de PDF: texto por pagina normalizado, paginas y metadatos, con golden tests/unit/fixtures/simulador_pdf_caracterizacion.json) y tests/unit/test_sim_rv_web_caracterizacion.py (intents simular/descargar_pdf desde lead y sin lead: estado HTTP, mensajes 422, fragmentos y auditoria). Commit separado y anterior 03ed426 en el historial. Revalidado local (15 passed) y CI del PR #172 verde."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "app/services/simulador_pdf.py: generar_pdf corta que arma la ficha por secciones (banda, fila de datos, Opcion I, Opcion II, pie, leyenda, estilos comunes y banda inferior), importable desde app/services/simulador_service.py. Ya presente en el arbol (PR #170); revalidado en la base del recorte."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "app/web/routes/simulador.py: _simulador_accion partida en pasos con nombre (_normalizar_intent, _conyuge_e_hijos, _calcular_resultado, _clasificar_escenario_form, _responder_pagina, _responder_pdf y _auditar_descarga); orden de validaciones, 422/500 y auditoria identicos. Ya presente en el arbol (PR #170); revalidado en la base del recorte."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Se elimina el noqa de generar_pdf y las entradas de generar_pdf y _simulador_accion del BASELINE de tests/unit/test_quality_gates.py; sin entradas nuevas ni noqa nuevos. tests/unit/test_quality_gates.py pasa (4 tests, revalidado local)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Sin cambios en app/simulador_pension/**, app/auth/** ni repositorios; sin dependencias nuevas. El diff del PR #172 es solo CHANGELOG.md (nota del recorte). Gates locales PASS (ruff, black, mypy, bandit) y CI del PR #172 verde (Lint & Format, Tests con cobertura >= 85, Security Audit, Docker Build, Release Tooling Validation). CHANGELOG.md actualizado con la nota de recorte."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_verification",
+      "evidence": "Comprobacion humana en AWS DEV tras el deploy: desde un lead y sin lead, descargar un PDF simple y uno con aumento temporal comparandolos con los PDF previos, Simular muestra el mismo resultado, el historial registra la simulacion y la linea de tiempo no cambia. Requiere Human Gate de despliegue y verificacion autenticada."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "tests/unit/test_quality_gates.py identifica cada funcion por ruta:Clase.nombre; BASELINE reescrito con las claves nuevas sin agregar entradas; test_funciones_homonimas_en_clases_distintas_se_miden_por_separado demuestra que dos metodos homonimos en clases distintas se miden por separado. Revalidado local (4 tests PASS)."
+    }
+  ],
+  "files_changed": [
+    "CHANGELOG.md"
+  ],
+  "assumptions": [
+    "Ronda de recorte: la funcionalidad de CRM-CALIDAD-3-REFACTOR-SIMULADOR ya esta mergeada y revisada (PR #170, 1c12319) y la imagen se corrigio aparte (PR #171, mergeado; origin/main = c95e61eaba6630b420a4cddfee05268d07e1000e). 1c12319 no se puede publicar (scan ECR con 3 HIGH en sqlite); esta ronda solo produce un release SHA nuevo desde origin/main.",
+    "El diff del PR #172 es solo documentacion (CHANGELOG.md) por diseno: no toca app/**, tests/**, Dockerfile, deployment/**, .github/** ni docs/BITACORA.md (la entrada de esta ronda la escribe el cierre del Harness).",
+    "AC-1..AC-7 se cumplen con el codigo ya presente en el arbol (que incluye PR #170 y PR #171); se revalidaron localmente las pruebas de caracterizacion y quality gates (15 passed) y los gates de formato/lint/tipos/seguridad (ruff, black, mypy, bandit).",
+    "Las pruebas de integracion requieren PostgreSQL y corren en el CI del PR #172 (verde, Tests con cobertura >= 85); localmente se cubren con el CI.",
+    "Baseline revalidado al iniciar: origin/main = c95e61eaba6630b420a4cddfee05268d07e1000e (tree 812bf8de78aaa6483fa56919e8e622b0cc896011), coincidente con HEAD del worktree nuevo (creado desde origin/main con rama nueva harness/CRM-CALIDAD-3-REFACTOR-SIMULADOR-recorte). El worktree viejo del Developer (CRM-CALIDAD-3-REFACTOR-SIMULADOR-developer-c9f4091) se retiro antes de crear el nuevo."
+  ],
+  "migrations_included": false
+}

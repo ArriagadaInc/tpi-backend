@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-CALIDAD-3-REFACTOR-SIMULADOR",
+  "created_at": "2026-12-09T19:56:30Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612091953-deployer-supd29374",
+  "verification_scope": "VERIFYING de CRM-CALIDAD-3-REFACTOR-SIMULADOR tras deployment-01: estado EB, eventos, smoke HTTP no autenticado y conteos de logs desde el inicio del cutover. Solo lecturas AWS via aws_guard. AC-6 (comparacion humana de PDF en DEV) queda pendiente de approve.py accept.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+  "deployed_commit": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+  "application_version": "h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-09T19:49:08Z",
+    "observed_at": "2026-12-09T19:55Z"
+  },
+  "events": {
+    "observed": 8,
+    "levels": {
+      "INFO": 8
+    },
+    "errors": 0,
+    "note": "Cutover 19:48:32Z-19:49:08Z todo INFO; salud Ok restablecida 19:50:41Z. Sin abortos, rollback ni degradacion."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Cadena verificada en deployment-01 y VersionLabel re-observada en esta sesion con describe-environments."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirige a dominios legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-09T19:48:32Z",
+    "method": "aws_guard logs filter-log-events con --query length(events); solo conteos; no se leyeron lineas; patrones exactos de harness/policies.yaml."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada con CI verde."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada con CI verde."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada con CI verde."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada con CI verde."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada; gates del publish run en verde."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "En AWS DEV, desde un lead y sin lead, descargar un PDF simple y uno con aumento temporal y compararlos con los PDF guardados antes (mismo contenido; solo cambia la fecha); Simular muestra el mismo resultado; el historial del lead registra la simulacion; la linea de tiempo no cambia."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada con CI verde."
+    }
+  ],
+  "warnings": [
+    "La verificacion final (verified) requiere la aceptacion humana de AC-6."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": false,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-CALIDAD-3-REFACTOR-SIMULADOR",
+  "created_at": "2026-12-09T18:23:34Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612091820-reviewer-sup0683ff",
+  "reviewed_sha": "7ddabb0526afd2deed30280de26f473e9b2216d0",
+  "reviewed_tree": "4bc87e0760b2e74f295d6804c8ea0cbc83071965",
+  "pr_number": 170,
+  "ci": {
+    "run_id": "48370733761",
+    "conclusion": "success",
+    "head_sha": "7ddabb0526afd2deed30280de26f473e9b2216d0",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "app/web/routes/simulador.py",
+      "summary": "El refactor instancia SimuladorService() en cada paso en vez de compartir una instancia; no cambia el comportamiento observable (constructor sin estado) y las pruebas de caracterizacion pasan.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "tasks/current.yaml",
+      "summary": "AC-6 (comparacion humana de PDF en AWS DEV) queda pendiente por diseno; corresponde a la aceptacion humana posterior al deploy.",
+      "required_action": "Ninguna en revision de software."
+    }
+  ],
+  "checks": [
+    {
+      "name": "ci_green_exact_sha: run 48370733761 success sobre 7ddabb0; 5 jobs pass",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: commit 03ed426 anterior y separado, solo agrega pruebas y golden (14 combinaciones de PDF y intents de la ruta); no se modifican en el commit del refactor",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2/AC-3: generar_pdf movido a simulador_pdf.py e importable desde simulador_service; _simulador_accion partida en pasos con nombre; orden de validaciones, 422, 500 y auditoria identicos segun el diff; caracterizacion y quality_gates pasan (15 tests) en worktree del SHA",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4/AC-7: noqa y entradas de BASELINE retiradas; gate por ruta:Clase.nombre con prueba de homonimos; sin entradas nuevas",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: app/simulador_pension, app/auth y dependencias sin cambios; ruff limpio; suite unit local (sin pruebas que requieren base de datos) 1134 passed; ninguna prueba existente modificada salvo test_quality_gates segun AC-7",
+      "result": "PASS"
+    },
+    {
+      "name": "scope: 9 archivos dentro de scope.paths; sin secretos",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "AC-6 requiere comprobacion humana en AWS DEV tras el deploy (PDF simple y con aumento temporal, con y sin lead).",
+    "Los fallos locales de pruebas con base de datos son ajenos a la tarea; CI con PostgreSQL pasa."
+  ]
+}

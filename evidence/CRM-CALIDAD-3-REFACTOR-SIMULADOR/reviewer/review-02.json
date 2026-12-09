@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-CALIDAD-3-REFACTOR-SIMULADOR",
+  "created_at": "2026-12-09T19:20:42Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612091919-reviewer-sup46a191",
+  "reviewed_sha": "71224464c648ad5436e6450ad88c344e089a6f6d",
+  "reviewed_tree": "5762bc5f18b9d660e54dfdb983d33d0906504476",
+  "pr_number": 172,
+  "ci": {
+    "run_id": "48383053271",
+    "conclusion": "success",
+    "head_sha": "71224464c648ad5436e6450ad88c344e089a6f6d",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "CHANGELOG.md",
+      "summary": "El diff del PR 172 contra origin/main (c95e61e) es solo 5 lineas de nota en CHANGELOG.md. El codigo del refactor (arbol de 1c12319 = 4bc87e0, identico al arbol revisado y aprobado en review-01 sobre 7ddabb0) y la correccion de imagen del PR 171 ya estan en origin/main.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "tasks/current.yaml",
+      "summary": "AC-6 (comparacion humana de PDF en AWS DEV) sigue pendiente por diseno; corresponde a la aceptacion humana tras el deploy.",
+      "required_action": "Ninguna en revision de software."
+    }
+  ],
+  "checks": [
+    {
+      "name": "ci_green_exact_sha: run 48383053271 success sobre 7122446; 5 jobs pass",
+      "result": "PASS"
+    },
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-02 (7122446) y base origin/main = c95e61e",
+      "result": "PASS"
+    },
+    {
+      "name": "diff_solo_documentacion: solo CHANGELOG.md; sin cambios en app, tests, Dockerfile, deployment ni .github",
+      "result": "PASS"
+    },
+    {
+      "name": "arbol_del_refactor_igual_al_revisado: tree(1c12319) == tree(7ddabb0) == 4bc87e0",
+      "result": "PASS"
+    },
+    {
+      "name": "origin/main_contiene_simulador_pdf.py, pruebas de caracterizacion y sqlite-libs fijado en Dockerfile",
+      "result": "PASS"
+    },
+    {
+      "name": "sin_secretos_ni_dependencias_nuevas",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "AC-6 requiere verificacion humana en AWS DEV tras el deploy.",
+    "La correccion de imagen (PR 171) llega al release junto con el refactor; el scan ECR del candidato debe confirmar HIGH = 0 y CRITICAL = 0 en CANDIDATE_REVIEW."
+  ]
+}

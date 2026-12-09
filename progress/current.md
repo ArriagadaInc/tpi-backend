@@ -6,16 +6,16 @@
 - Tarea: ninguna
 - Proximo paso: Humano elige tarea: python scripts/harness/approve.py activate --task <ID>
 - Ultima transicion: close (DONE -> IDLE)
-- Actualizado: 2026-12-09T17:31:49Z
+- Actualizado: 2026-12-09T21:05:31Z
 <!-- harness:projection:end -->
-- Ultima sesion archivada: progress/sessions/2026-12-09-CRM-CALIDAD-1-REGLAS-LINT-closure.md
+- Ultima sesion archivada: progress/sessions/2026-12-09-CRM-CALIDAD-3-REFACTOR-SIMULADOR-closure.md
 
 ## Estado reciente
-- DECISION (DEPLOYER, 2026-12-09, claude-202612091612-deployer-sup1f73bb): MERGING. PR 165 mergeado con merge_reviewed_pr.py sobre edc2485 (squash); release_sha 08ed7ec, release_tree f4b859dd == reviewed_tree; padre 585586c. Clase D, deploy_required=false: transicion `merged` hacia BLOCKED_HUMAN (aplicacion de la migracion 012 en AWS DEV por el humano, AC-6). Sin operaciones AWS. Evidencia: evidence/CRM-SIM-3-ESTUDIO-MIGRACION/deployment/merge-01.json.
-- DECISION (DEPLOYER, 2026-12-09, claude-202612091730-deployer-sup460450): MERGING. PR 168 mergeado con merge_reviewed_pr.py sobre 86ce989 (squash); release_sha 7d205ab, release_tree c1779f39 == reviewed_tree; padre e24f8c2. Clase A, deploy_required=false: transicion `merged` hacia DONE (el cambio viaja con el proximo despliegue). Sin operaciones AWS. Evidencia: evidence/CRM-CALIDAD-1-REGLAS-LINT/deployment/merge-01.json.
+- (Resuelto) PENDIENTE HUMANO (AC-6): en AWS DEV, desde un lead y sin lead, descargar un PDF simple y uno con aumento temporal y compararlos con los PDF guardados antes (mismo contenido; solo cambia la fecha); Simular muestra el mismo resultado de siempre; el historial del lead registra la simulacion; la linea de tiempo del lead no cambia. Luego el humano ejecuta: python scripts/harness/approve.py accept --decision accept --criteria AC-6. Despues el Deployer registra --kind verification y la transicion verified.
 - 2026-12-04: Tarea CRM-SIM-2-SIN-LEAD cerrada; resumen en tasks/completed/CRM-SIM-2-SIN-LEAD.yaml
 - 2026-12-09: Tarea CRM-SIM-3-ESTUDIO-MIGRACION cerrada; resumen en tasks/completed/CRM-SIM-3-ESTUDIO-MIGRACION.yaml
 - 2026-12-09: Tarea CRM-CALIDAD-1-REGLAS-LINT cerrada; resumen en tasks/completed/CRM-CALIDAD-1-REGLAS-LINT.yaml
+- 2026-12-09: Tarea CRM-CALIDAD-3-REFACTOR-SIMULADOR cerrada; resumen en tasks/completed/CRM-CALIDAD-3-REFACTOR-SIMULADOR.yaml
 
 ## Bloqueos
 - Ninguno.
