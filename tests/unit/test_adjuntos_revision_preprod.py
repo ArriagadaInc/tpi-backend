@@ -63,7 +63,7 @@ def test_run_queries_uses_cursor_and_parameters() -> None:
 
     assert set(resultados.keys()) == {metrica.clave for metrica in queries}
     calls = [call.args for call in cur.execute.call_args_list]
-    for (sql, params), metrica in zip(calls, queries):
+    for (sql, params), metrica in zip(calls, queries, strict=True):
         assert sql == metrica.sql
         assert params == metrica.params
 

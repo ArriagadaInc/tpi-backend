@@ -62,7 +62,7 @@ def ultimo_movimiento_expr(alias: str = "l") -> str:
                 FROM regexp_matches({alias}.comentarios, %s, 'g') AS m
             ), {alias}.fecha_ingreso)
         )
-    """
+    """  # noqa: S608 - {alias} es un identificador interno fijo (nunca input) y NOTE_TS_EXPR es una constante del modulo; el unico valor dinamico (patron de nota) viaja por %s
 
 
 def estancado_predicate(alias: str = "l") -> str:
@@ -86,7 +86,7 @@ def sin_asignar_predicate(alias: str = "l") -> str:
             WHERE a.id_lead = {alias}.id_lead
               AND a.estado_asignacion = %s
         )
-    """
+    """  # noqa: S608 - {alias} es un identificador interno fijo (nunca input); el estado activo viaja por %s
 
 
 def sin_asignar_params() -> list[str]:
