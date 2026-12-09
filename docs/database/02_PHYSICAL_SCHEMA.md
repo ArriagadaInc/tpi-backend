@@ -487,7 +487,7 @@ Estado:
 ### `tpi.estudios_pension` (tabla de la migracion 012)
 
 Tabla nueva que guarda estudios de pension de forma indefinida (lead opcional, autor,
-datos fijos y simulaciones). Contrato versionado (aun no aplicada en AWS DEV):
+datos fijos y simulaciones). Contrato versionado (aplicada en AWS DEV el 2026-12-09):
 
 - `scripts/sql/012_create_estudios_pension.sql`
 - `scripts/init_test_database.py`
@@ -520,10 +520,10 @@ Notas:
 - **`ON DELETE CASCADE`:** es la unica FK del esquema con `CASCADE` (decision documentada): los
   datos personales del estudio no sobreviven al lead. Borrar un lead borra sus estudios; los
   estudios sin lead no se tocan.
-- `tpi_app` recibe `SELECT, INSERT, UPDATE, DELETE` solo sobre esta tabla (primer `DELETE`
-  concedido por diseno a `tpi_app` sobre una tabla nueva): el estudio vive hasta que alguien
-  lo elimine.
-- **No aplicada en AWS RDS DEV al cierre de la etapa de desarrollo** (change_class D, Human Gate).
+- `tpi_app` recibe `SELECT, INSERT, UPDATE, DELETE` solo sobre esta tabla (`DELETE` concedido por
+  diseno, como en `tpi.api_idempotency`): el estudio vive hasta que alguien lo elimine.
+- **Aplicada en AWS RDS DEV el 2026-12-09** (change_class D, Human Gate): tabla creada vacia y
+  verificada (columnas, restricciones, indices y privilegios).
 
 ## Mapa de relaciones y orden de dependencias
 

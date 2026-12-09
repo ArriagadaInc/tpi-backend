@@ -46,7 +46,7 @@ Medido con `scripts/dev_reset_leads.py --inspeccionar` y con su simulacion (solo
 | `tpi.api_idempotency` | 2 | `lead_id` | **SET NULL** |
 | `tpi.citas` | 0 | `id_lead` -> `leads`, `id_asesor` (obligatorio tras 010) -> `asesores` | NO ACTION |
 | `tpi.fichas_diagnosticas` | 0 | `id_lead` -> `leads`, `id_asesor` (opcional) | NO ACTION |
-| `tpi.estudios_pension` | 0 (tabla nueva; la migracion 012 aun no aplicada en DEV, la crea vacia) | `id_lead` -> `leads` (opcional) | **CASCADE** |
+| `tpi.estudios_pension` | 0 (tabla nueva, creada vacia por la migracion 012 aplicada en DEV el 2026-12-09) | `id_lead` -> `leads` (opcional) | **CASCADE** |
 | `tpi.asesores` | 4 activos con rol `asesor` (los Socios CEO/CTO entran con rol `socio` tras 010) | referenciada por `asignaciones`, `citas` y `fichas_diagnosticas`; `atiende_reuniones` (010) marca a los responsables de reuniones | - |
 | Bucket de adjuntos `leads/` | 7 objetos | clave `leads/{id_lead}/{id_adjunto}` | no es una FK (ver abajo) |
 
