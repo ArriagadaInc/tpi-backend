@@ -30,6 +30,13 @@ from app.simulador_pension.modelos import Hijo, Persona, Resultado
 ACCION_SIMULACION = "simulacion_renta_vitalicia"
 TABLA_AFECTADA = "tpi.leads"
 
+# Eventos del estudio de pensión (AC-12). Nunca aparecen en las líneas de tiempo: las vistas
+# de historial filtran por acción y no se tocan.
+ACCION_ESTUDIO_GUARDADO = "estudio_pension_guardado"
+ACCION_ESTUDIO_ACTUALIZADO = "estudio_pension_actualizado"
+ACCION_ESTUDIO_ELIMINADO = "estudio_pension_eliminado"
+TABLA_ESTUDIOS = "tpi.estudios_pension"
+
 # Versión del esquema del ``detalle``. Al cambiar su forma, incrementar y no reinterpretar
 # versiones anteriores como si fueran la actual (el detalle es de solo escritura por hoy).
 DETALLE_SCHEMA_VERSION = 1
@@ -199,3 +206,80 @@ def record_simulacion_event(
         except Exception:
             conn.rollback()
             raise
+
+
+_INSERT_AUDITORIA = """
+    INSERT INTO tpi.auditoria
+        (id_usuario, id_persona, id_lead, accion, tabla_afectada, detalle)
+    VALUES (%s, %s, %s, %s, %s, %s)
+"""
+
+
+def record_simulacion_events_multi(*, id_lead: Any, rows: list[dict[str, Any]]) -> None:
+    """Registra N eventos de simulación (uno por fila del estudio) en una sola transacción.
+
+    AC-7: todo o nada. Cada ``row`` es un diccionario con los mismos argumentos que recibe
+    ``build_detalle`` (entradas + resultado de una fila). La acción y la tabla son las mismas
+    de hoy (``simulacion_renta_vitalicia`` sobre ``tpi.leads``).
+    """
+    with get_db_connection(operation="record_simulacion_events_multi") as conn:
+        try:
+            with conn.cursor() as cur:
+                for row in rows:
+                    detalle = build_detalle(**row)
+                    cur.execute(
+                        _INSERT_AUDITORIA,
+                        (
+                            None,
+                            None,
+                            id_lead,
+                            ACCION_SIMULACION,
+                            TABLA_AFECTADA,
+                            json.dumps(detalle),
+                        ),
+                    )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+
+
+def build_estudio_detalle(
+    *, id_estudio: Any, n_simulaciones: int, sin_lead: bool
+) -> dict[str, Any]:
+    """Detalle del evento de un estudio guardado/actualizado/eliminado, sin datos personales (AC-12)."""
+    return {
+        "schema_version": 1,
+        "id_estudio": str(id_estudio),
+        "n_simulaciones": int(n_simulaciones),
+        "sin_lead": bool(sin_lead),
+    }
+
+
+def record_estudio_event(
+    cur: Any,
+    *,
+    accion: str,
+    id_lead: Any,
+    id_estudio: Any,
+    n_simulaciones: int,
+    sin_lead: bool,
+) -> None:
+    """Escribe un evento del estudio en el cursor dado (sin commit; el llamador transacciona).
+
+    AC-12: se usa dentro de la misma transacción que escribe/borra la fila del estudio.
+    """
+    detalle = build_estudio_detalle(
+        id_estudio=id_estudio, n_simulaciones=n_simulaciones, sin_lead=sin_lead
+    )
+    cur.execute(
+        _INSERT_AUDITORIA,
+        (
+            None,
+            None,
+            str(id_lead) if id_lead is not None else None,
+            accion,
+            TABLA_ESTUDIOS,
+            json.dumps(detalle),
+        ),
+    )

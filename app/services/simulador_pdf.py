@@ -12,7 +12,7 @@ import math
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
@@ -96,7 +96,11 @@ def _valor_actual(pension: float, valor_uf: float | None) -> float | None:
 
 
 def _valor_futuro(valor_actual: float, meses_aumento_temporal: int) -> float:
-    """Valor Futuro = Valor Actual × 1,04 elevado a los años de aumento temporal."""
+    """Valor Futuro = Valor Actual (de la pensión base) × 1,04 elevado a los años de aumento temporal.
+
+    AC-5 de CRM-SIM-3-ESTUDIO-PENSION: el Valor Futuro se calcula sobre la pensión BASE (no sobre
+    la pensión aumentada). El llamador debe pasar el valor actual de la base.
+    """
     return valor_actual * math.pow(1.04, meses_aumento_temporal / 12.0)
 
 
@@ -111,6 +115,32 @@ def _rescate_opcion_ii(
     return aumentada * meses_aumento_temporal + pension * (
         meses_garantizados - meses_aumento_temporal
     )
+
+
+@dataclass(frozen=True)
+class FilaEstudioPDF:
+    """Una fila del estudio de pensión lista para la ficha y para la auditoría.
+
+    Reúne las condiciones de la simulación (tasa, meses garantizados, meses y % de aumento),
+    el resultado recalculado por el motor, el código de verificación de la fila y la
+    clasificación del escenario (para el evento de auditoría). El PDF usa solo ``pension``,
+    ``codigo`` y las condiciones; ``resultado`` y ``escenario_*`` alimentan la auditoría.
+    """
+
+    tasa_venta_pct: float
+    meses_garantizados: int
+    meses_aumento_temporal: int
+    porcentaje_aumento_temporal: float
+    pension: float
+    codigo: str
+    resultado: Resultado
+    escenario_tipo: str
+    escenario_descripcion: str
+
+
+def _es_opcion_i(fila: FilaEstudioPDF) -> bool:
+    """Una fila es Opción I cuando no tiene aumento temporal."""
+    return fila.meses_aumento_temporal == 0
 
 
 @dataclass(frozen=True)
@@ -515,9 +545,10 @@ def _bloque_opcion_ii(
     """d) OPCIÓN II (solo si la simulación incluye aumento temporal)."""
     pension_aumentada = _pension_aumentada(pension, ficha.porcentaje_aumento_temporal)
     valor_actual_aumentada = _valor_actual(pension_aumentada, ficha.valor_uf)
+    # AC-5: el Valor Futuro se calcula sobre la pensión BASE (valor_actual_base), no la aumentada.
     valor_futuro = (
-        _valor_futuro(valor_actual_aumentada, ficha.meses_aumento_temporal)
-        if valor_actual_aumentada is not None
+        _valor_futuro(valor_actual_base, ficha.meses_aumento_temporal)
+        if valor_actual_base is not None
         else None
     )
     rescate_ii = _rescate_opcion_ii(
@@ -715,4 +746,372 @@ def generar_pdf(
     estilos = _estilos_comunes()
     ancho = _PAGE_W - 2 * _MARGEN
     doc.build(_armar_story(estilos, ficha, ancho))
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Ficha del estudio de pensión (varias simulaciones en una sola ficha, AC-6)
+# ---------------------------------------------------------------------------
+
+
+def _ordenar_opcion_i(filas: list[FilaEstudioPDF]) -> list[FilaEstudioPDF]:
+    """Opción I: «Simple» primero y luego garantía ascendente."""
+    return sorted(
+        filas, key=lambda f: (0 if f.meses_garantizados == 0 else 1, f.meses_garantizados)
+    )
+
+
+def _ordenar_opcion_ii(filas: list[FilaEstudioPDF]) -> list[FilaEstudioPDF]:
+    """Opción II: meses de aumento ascendentes y, a igualdad, % ascendente."""
+    return sorted(filas, key=lambda f: (f.meses_aumento_temporal, f.porcentaje_aumento_temporal))
+
+
+def _agrupar_por_tasa(filas: list[FilaEstudioPDF]) -> list[list[FilaEstudioPDF]]:
+    """Agrupa filas por tasa conservando el orden de primera aparición."""
+    grupos: dict[float, list[FilaEstudioPDF]] = {}
+    for fila in filas:
+        grupos.setdefault(fila.tasa_venta_pct, []).append(fila)
+    return list(grupos.values())
+
+
+def _fila_datos_estudio(
+    estilos: dict[str, ParagraphStyle],
+    *,
+    causante_nacimiento: date,
+    tiene_conyuge: bool,
+    valor_uf: float | None,
+    ancho: float,
+) -> Table:
+    """Fila de datos del estudio: FECHA DE NAC, CÓNYUGE y VALOR UF (sin T, que es por bloque)."""
+    celdas = [
+        Paragraph(f"FECHA DE NAC: {causante_nacimiento.strftime('%Y/%m/%d')}", estilos["dato"])
+    ]
+    if tiene_conyuge:
+        celdas.append(Paragraph("CÓNYUGE: Sí", estilos["dato"]))
+    if valor_uf is not None:
+        celdas.append(Paragraph(f"VALOR UF: ${_clp(valor_uf)}", estilos["dato"]))
+
+    fila_datos = Table([celdas], colWidths=[ancho // len(celdas)] * len(celdas), hAlign="LEFT")
+    estilo_datos: list[Any] = [
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]
+    if valor_uf is not None:
+        estilo_datos.append(("BACKGROUND", (len(celdas) - 1, 0), (len(celdas) - 1, 0), _HIGHLIGHT))
+    fila_datos.setStyle(TableStyle(estilo_datos))
+    return fila_datos
+
+
+def _bloque_opcion_i_estudio(
+    estilos: dict[str, ParagraphStyle],
+    *,
+    saldo_uf: float,
+    valor_uf: float | None,
+    filas: list[FilaEstudioPDF],
+) -> list[Any]:
+    """OPCIÓN I con una fila por simulación sin aumento, agrupadas por tasa."""
+    bloques: list[Any] = [Paragraph("OPCIÓN I", estilos["opcion_titulo"])]
+    rows: list[list[Any]] = [
+        [
+            Paragraph("Renta Vitalicia Inmediata", estilos["cabecera"]),
+            "",
+            "",
+            "",
+            Paragraph("Rescate Total", estilos["cabecera"]),
+        ],
+        [
+            Paragraph("Años", estilos["rotulo"]),
+            Paragraph("[UF]", estilos["rotulo"]),
+            Paragraph("[$]Valor Actual", estilos["rotulo"]),
+            "",
+            Paragraph("[UF]", estilos["rotulo"]),
+        ],
+    ]
+    style: list[Any] = [
+        ("SPAN", (0, 0), (2, 0)),
+        ("BACKGROUND", (0, 0), (2, 0), _NAVY),
+        ("BACKGROUND", (4, 0), (4, 0), _NAVY),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]
+    for grupo in _agrupar_por_tasa(filas):
+        capital_idx = len(rows)
+        rows.append(
+            [
+                Paragraph(f"Capital: {_uf(saldo_uf)} UF", estilos["dato"]),
+                "",
+                Paragraph(f"T: {_uf(grupo[0].tasa_venta_pct)}%", estilos["dato"]),
+                "",
+                "",
+            ]
+        )
+        style.append(("SPAN", (0, capital_idx), (1, capital_idx)))
+        for fila in grupo:
+            etiqueta = (
+                "Simple"
+                if fila.meses_garantizados == 0
+                else f"Periodo Garantizado<br/>{_anios(fila.meses_garantizados)} años"
+            )
+            rescate = _rescate_opcion_i(fila.pension, fila.meses_garantizados)
+            valor_actual = _valor_actual(fila.pension, valor_uf)
+            data_idx = len(rows)
+            rows.append(
+                [
+                    Paragraph(etiqueta, estilos["celda_dato"]),
+                    Paragraph(_uf(fila.pension), estilos["celda_dato"]),
+                    Paragraph(
+                        _clp(valor_actual) if valor_actual is not None else "",
+                        estilos["celda_dato"],
+                    ),
+                    Paragraph(">>>>", estilos["celda_dato"]),
+                    Paragraph(_uf(rescate), estilos["celda_dato"]),
+                ]
+            )
+            style.append(("ALIGN", (3, data_idx), (3, data_idx), "CENTER"))
+    tabla = Table(rows, colWidths=[140, 90, 120, 70, 120], hAlign="LEFT")
+    tabla.setStyle(TableStyle(style))
+    bloques.append(tabla)
+    bloques.append(Paragraph("Esta Opción es vitalicia sin recálculo", estilos["nota"]))
+    return bloques
+
+
+def _celdas_capital_tasa_opcion_ii(
+    estilos: dict[str, ParagraphStyle], saldo_uf: float, tasa: float
+) -> list[Any]:
+    """Fila «Capital / T» de un bloque de la OPCIÓN II."""
+    return [
+        Paragraph(f"Capital: {_uf(saldo_uf)} UF", estilos["dato"]),
+        "",
+        "",
+        "",
+        "",
+        Paragraph(f"T: {_uf(tasa)}%", estilos["dato"]),
+        "",
+        "",
+        "",
+        "",
+        "",
+    ]
+
+
+def _celdas_opcion_ii(
+    estilos: dict[str, ParagraphStyle], fila: FilaEstudioPDF, valor_uf: float | None
+) -> list[Any]:
+    """Celdas de una fila de la OPCIÓN II (11 columnas como el Excel)."""
+    aumentada = _pension_aumentada(fila.pension, fila.porcentaje_aumento_temporal)
+    valor_actual_aumentada = _valor_actual(aumentada, valor_uf)
+    valor_actual_base = _valor_actual(fila.pension, valor_uf)
+    valor_futuro = (
+        _valor_futuro(valor_actual_base, fila.meses_aumento_temporal)
+        if valor_actual_base is not None
+        else None
+    )
+    rescate_ii = _rescate_opcion_ii(
+        fila.pension,
+        fila.porcentaje_aumento_temporal,
+        fila.meses_aumento_temporal,
+        fila.meses_garantizados,
+    )
+    return [
+        Paragraph(_anios(fila.meses_aumento_temporal), estilos["celda_dato"]),
+        Paragraph(str(fila.meses_aumento_temporal), estilos["celda_dato"]),
+        Paragraph(_uf(aumentada), estilos["celda_dato"]),
+        Paragraph(
+            _clp(valor_actual_aumentada) if valor_actual_aumentada is not None else "",
+            estilos["celda_dato"],
+        ),
+        Paragraph(">>>>", estilos["celda_dato"]),
+        Paragraph("Sin Excedente", estilos["celda_dato"]),
+        Paragraph(_anios(fila.meses_garantizados), estilos["celda_dato"]),
+        Paragraph(_uf(fila.pension), estilos["celda_dato"]),
+        Paragraph(
+            _clp(valor_actual_base) if valor_actual_base is not None else "",
+            estilos["celda_dato"],
+        ),
+        Paragraph(
+            _clp(valor_futuro) if valor_futuro is not None else "",
+            estilos["celda_dato"],
+        ),
+        Paragraph(_uf(rescate_ii), estilos["celda_dato"]),
+    ]
+
+
+def _bloque_opcion_ii_estudio(
+    estilos: dict[str, ParagraphStyle],
+    *,
+    saldo_uf: float,
+    valor_uf: float | None,
+    filas: list[FilaEstudioPDF],
+) -> list[Any]:
+    """OPCIÓN II con una fila por simulación con aumento (columnas como el Excel)."""
+    bloques: list[Any] = [Spacer(1, 8), Paragraph("OPCIÓN II", estilos["opcion_titulo"])]
+    rows: list[list[Any]] = [
+        [
+            Paragraph("Aumento Temporal de Pensión", estilos["cabecera"]),
+            "",
+            "",
+            "",
+            "",
+            Paragraph("Renta Vitalicia Inmediata", estilos["cabecera"]),
+            "",
+            "",
+            "",
+            "",
+            "",
+        ],
+        [
+            Paragraph("Años", estilos["rotulo"]),
+            Paragraph("Meses", estilos["rotulo"]),
+            Paragraph("[UF]", estilos["rotulo"]),
+            Paragraph("[$]", estilos["rotulo"]),
+            Paragraph(">>>>", estilos["rotulo"]),
+            Paragraph("Sin Excedente", estilos["rotulo"]),
+            Paragraph("Años", estilos["rotulo"]),
+            Paragraph("[UF]", estilos["rotulo"]),
+            Paragraph("[$]Valor Actual", estilos["rotulo"]),
+            Paragraph("Inflación Futura 4%", estilos["rotulo"]),
+            Paragraph("Rescate Total", estilos["rotulo"]),
+        ],
+    ]
+    style: list[Any] = [
+        ("SPAN", (0, 0), (4, 0)),
+        ("SPAN", (5, 0), (10, 0)),
+        ("BACKGROUND", (0, 0), (4, 0), _NAVY),
+        ("BACKGROUND", (5, 0), (10, 0), _NAVY),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]
+    for grupo in _agrupar_por_tasa(filas):
+        capital_idx = len(rows)
+        rows.append(_celdas_capital_tasa_opcion_ii(estilos, saldo_uf, grupo[0].tasa_venta_pct))
+        style.append(("SPAN", (0, capital_idx), (4, capital_idx)))
+        style.append(("SPAN", (5, capital_idx), (10, capital_idx)))
+        for fila in grupo:
+            data_idx = len(rows)
+            rows.append(_celdas_opcion_ii(estilos, fila, valor_uf))
+            style.append(("ALIGN", (4, data_idx), (4, data_idx), "CENTER"))
+    tabla = Table(
+        rows,
+        colWidths=[55, 45, 60, 70, 45, 80, 55, 60, 80, 80, 75],
+        hAlign="LEFT",
+    )
+    tabla.setStyle(TableStyle(style))
+    bloques.append(tabla)
+    bloques.append(Paragraph("Esta Opción es vitalicia sin recálculo", estilos["nota"]))
+    return bloques
+
+
+def _leyenda_estudio(estilos: dict[str, ParagraphStyle], codigos: list[str]) -> list[Any]:
+    """Leyenda con el código de verificación de cada simulación, en orden de agregado."""
+    items: list[Any] = [
+        Paragraph("Supuestos y advertencias", estilos["nota"]),
+        Paragraph(
+            "Los resultados de esta simulación son valores referenciales y no vinculantes.",
+            estilos["leyenda"],
+        ),
+        Paragraph("Estimación referencial no vinculante", estilos["leyenda"]),
+    ]
+    for codigo in codigos:
+        items.append(
+            Paragraph(
+                f"Versión del modelo: {MODELO_VERSION} — Código de verificación: {codigo}",
+                estilos["leyenda"],
+            )
+        )
+    items.append(
+        Paragraph(
+            "Documento referencial no vinculante — Tu Pensión Inteligente", estilos["leyenda"]
+        )
+    )
+    return items
+
+
+def generar_pdf_estudio(
+    *,
+    fecha_hora: datetime,
+    ejecutivo: str,
+    lead_nombre: str,
+    sexo_causante: Literal["H", "M"],
+    causante_nacimiento: date,
+    tiene_conyuge: bool,
+    saldo_uf: float,
+    valor_uf: float | None,
+    filas: list[FilaEstudioPDF],
+) -> bytes:
+    """Genera en memoria la ficha PDF del estudio de pensión (varias simulaciones).
+
+    Carta apaisada, mismo estilo de la ficha individual: banda, fila de datos, OPCIÓN I y
+    OPCIÓN II con una fila por simulación, pie y leyenda con un código por fila.
+    """
+    ficha = _Ficha(
+        fecha_hora=fecha_hora,
+        ejecutivo=ejecutivo,
+        lead_nombre=lead_nombre,
+        sexo_causante=sexo_causante,
+        causante_nacimiento=causante_nacimiento,
+        tiene_conyuge=tiene_conyuge,
+        escenario=cast("Escenario", None),
+        resultado=cast("Resultado", None),
+        tasa_venta_pct=0.0,
+        valor_uf=valor_uf,
+        saldo_uf=saldo_uf,
+        meses_garantizados=0,
+        meses_aumento_temporal=0,
+        porcentaje_aumento_temporal=0.0,
+        anios_diferidos=0,
+        codigo="",
+    )
+    buf = io.BytesIO()
+    doc = _crear_documento(buf)
+    estilos = _estilos_comunes()
+    ancho = _PAGE_W - 2 * _MARGEN
+
+    opcion_i = _ordenar_opcion_i([f for f in filas if _es_opcion_i(f)])
+    opcion_ii = _ordenar_opcion_ii([f for f in filas if not _es_opcion_i(f)])
+
+    story: list[Any] = [
+        _banda(estilos, ficha, ancho),
+        Spacer(1, 8),
+        _fila_datos_estudio(
+            estilos,
+            causante_nacimiento=causante_nacimiento,
+            tiene_conyuge=tiene_conyuge,
+            valor_uf=valor_uf,
+            ancho=ancho,
+        ),
+        Spacer(1, 10),
+    ]
+    if opcion_i:
+        story.extend(
+            _bloque_opcion_i_estudio(estilos, saldo_uf=saldo_uf, valor_uf=valor_uf, filas=opcion_i)
+        )
+    if opcion_ii:
+        story.extend(
+            _bloque_opcion_ii_estudio(
+                estilos, saldo_uf=saldo_uf, valor_uf=valor_uf, filas=opcion_ii
+            )
+        )
+
+    story.append(Spacer(1, 10))
+    story.append(_pie(estilos, ficha, ancho))
+    story.append(Spacer(1, 6))
+    story.extend(_leyenda_estudio(estilos, [f.codigo for f in filas]))
+    story.append(Spacer(1, 6))
+    banda_inferior = _banda_inferior(ancho)
+    if banda_inferior is not None:
+        story.append(banda_inferior)
+
+    doc.build(story)
     return buf.getvalue()

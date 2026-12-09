@@ -32,7 +32,7 @@ from app.models.lead_assignment import (
 )
 from app.services.xlsx_export import ExportLimitExceededError
 from app.web.agenda_presentation import build_lead_agenda_context, resolve_agenda_service
-from app.web.dependencies import build_service_for_web
+from app.web.dependencies import build_service_for_web, resolve_estudio_pension_service
 from app.web.presentation import (
     build_timeline_items,
     parse_lead_comments,
@@ -133,6 +133,18 @@ def _can_cleanup(user: AuthenticatedUser | None) -> bool:
     if not user:
         return False
     return is_superuser(user.role) or user.role in _CLEANUP_ROLES
+
+
+def _estudio_fecha_label(value: Any) -> str:
+    """Fecha/hora de guardado de un estudio en America/Santiago (AC-9)."""
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        try:
+            return value.astimezone(ZoneInfo("America/Santiago")).strftime("%d/%m/%Y %H:%M")
+        except (ValueError, OSError):
+            return value.strftime("%d/%m/%Y %H:%M")
+    return str(value)
 
 
 _ATTACHMENT_EXTENSIONS = {"pdf": "pdf", "pdfe": "pdf", "png": "png", "jpg": "jpg"}
@@ -508,6 +520,26 @@ def _load_agenda_events(service: Any, lead_id: str) -> list[dict[str, Any]]:
         return []
 
 
+def _cargar_estudios_pension(
+    request: Request, lead_id: str, user: AuthenticatedUser | None, selected_lead: Any
+) -> tuple[list[dict[str, Any]], bool]:
+    """Estudios guardados del lead para la tarjeta del detalle (AC-9)."""
+    if selected_lead is None:
+        return [], False
+    estudios: list[dict[str, Any]] = []
+    es_socio = bool(user and is_superuser(user.role))
+    try:
+        for estudio in resolve_estudio_pension_service(request).listar_por_lead(lead_id):
+            estudio["puede_eliminar"] = es_socio or estudio.get("creado_por_subject") == (
+                user.subject if user else None
+            )
+            estudio["fecha_guardado_label"] = _estudio_fecha_label(estudio.get("updated_at"))
+            estudios.append(estudio)
+    except Exception:
+        return estudios, True
+    return estudios, False
+
+
 def _resolve_detail_context(
     request: Request,
     lead_id: str,
@@ -519,8 +551,6 @@ def _resolve_detail_context(
 ) -> tuple[dict[str, Any], int]:
     service = _resolve_service(request)
     user = _require_web_user(request)
-    # PII masking is unconditionally role-based in detail view.
-    # Always use the masked variant which respects can_view_full_pii.
     selected_lead = lead
     if selected_lead is None:
         selected_lead = service.get_solicitud_detalle_masked(lead_id, user=user)
@@ -541,6 +571,10 @@ def _resolve_detail_context(
         )
         if _attachments_enabled(request):
             _attach_attachment_scan_statuses(service, lead_id, timeline_items)
+
+    estudios_pension, estudios_error = _cargar_estudios_pension(
+        request, lead_id, user, selected_lead
+    )
 
     app_settings = getattr(request.app.state, "settings", None)
     cutover = getattr(app_settings, "lead_state_history_cutover", None)
@@ -570,6 +604,8 @@ def _resolve_detail_context(
         ),
         "comment_view": parsed_comments,
         "timeline_items": timeline_items,
+        "estudios_pension": estudios_pension,
+        "estudios_error": estudios_error,
         "state_history_cutover_notice": state_history_cutover_notice(cutover),
         "csrf_token": _get_csrf_token(request),
         "return_to_url": _sanitize_return_to(request.query_params.get("return_to"))
@@ -578,12 +614,11 @@ def _resolve_detail_context(
         "error_message": error_message,
         "lead_not_found": lead_not_found,
     }
-    if selected_lead is not None and user is not None:
-        context["agenda"] = build_lead_agenda_context(
-            resolve_agenda_service(request), lead_id, user
-        )
-    else:
-        context["agenda"] = None
+    context["agenda"] = (
+        build_lead_agenda_context(resolve_agenda_service(request), lead_id, user)
+        if selected_lead is not None and user is not None
+        else None
+    )
     return context, status_code
 
 

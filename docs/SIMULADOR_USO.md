@@ -1,10 +1,11 @@
 # Simulador de renta vitalicia: uso, límites y mantención
 
-**Versión del modelo:** 1.0.0 · **Revisado sobre** `origin/main` en `cddd3be` (página única), 2026-10-28.
+**Versión del modelo:** 1.0.0 · **Revisado sobre** `origin/main` en `ec1d318` (estudio de pensión), 2026-12-09.
 
-Este documento responde tres preguntas: qué casos soporta el simulador, qué casos quedan fuera y qué hay que hacer para
-que siga siendo confiable con el paso del tiempo. Complementa a `docs/SIM_RV_V1_MODELO.md` (las ecuaciones),
-`docs/SIM_RV_V1_PENDIENTES.md` (el trabajo futuro) y `docs/specs/` (las pantallas y la ficha PDF).
+Este documento responde tres preguntas: qué casos soporta el simulador (ahora **Estudio de pensión**), qué casos quedan
+fuera y qué hay que hacer para que siga siendo confiable con el paso del tiempo. Complementa a
+`docs/SIM_RV_V1_MODELO.md` (las ecuaciones), `docs/SIM_RV_V1_PENDIENTES.md` (el trabajo futuro) y `docs/specs/` (las
+pantallas y la ficha PDF).
 
 ## 1. Qué es y qué no es
 
@@ -22,8 +23,8 @@ que siga siendo confiable con el paso del tiempo. Complementa a `docs/SIM_RV_V1_
 
 | Entrada | Quién puede | Cómo se llega | Causante |
 |---|---|---|---|
-| Desde un lead | `executive`, `coordinator` y superusuarios `ceo`/`cto` | Detalle del lead → «Abrir simulador» | El propio lead: su **sexo y fecha de nacimiento** salen de su ficha (sin ellos no se puede simular). |
-| Sin lead (calculadora) | `ceo`/`cto` y `coordinator` | Barra superior → «Simulador» (`/simulador`) | Se ingresan a mano: **sexo y fecha de nacimiento obligatorios** y un **nombre opcional** que solo aparece en la página y en el PDF. |
+| Desde un lead | `executive`, `coordinator` y superusuarios `ceo`/`cto` | Detalle del lead → «Abrir estudio de pensión» | El propio lead: su **sexo y fecha de nacimiento** salen de su ficha (sin ellos no se puede simular). |
+| Sin lead (calculadora) | `ceo`/`cto` y `coordinator` | Barra superior → «Estudio de pensión» (`/simulador`) | Se ingresan a mano: **sexo y fecha de nacimiento obligatorios** y un **nombre opcional** que solo aparece en la página y en el PDF. |
 
 El resto de roles recibe 403 en ambas rutas. Cada usuario solo simula leads que puede ver; si no, 404. La calculadora
 sin lead no consulta ningún lead. La regla de quién puede abrir la calculadora sin lead vive en un solo lugar
@@ -75,6 +76,36 @@ de solo lectura `tpi.v_historial_simulaciones` (migración `009`, `GRANT SELECT`
 `tpi.auditoria` directamente. La visibilidad sigue las reglas del detalle del lead (un `advisor` solo ve leads de su
 cartera; 404 si no es visible). Las simulaciones de la calculadora sin lead se registran con `id_lead` NULL y, por lo
 tanto, no aparecen en la línea de tiempo de ningún lead.
+
+## 2.1 Estudio de pensión (varias simulaciones, guardado e historial)
+
+Desde `CRM-SIM-3-ESTUDIO-PENSION` la herramienta se llama **Estudio de pensión** y permite acumular simulaciones de
+renta vitalicia inmediata sobre los mismos datos fijos del cliente.
+
+**Estudio de trabajo.** Junto a «Simular» está «Agregar al estudio de pensión». Cada agregado suma una fila (hasta 10) y
+la lista muestra por fila el número, la Opción (I sin aumento temporal, II con aumento), la tasa, los años garantizados,
+el aumento temporal (años y %) y la pensión mensual en UF. Cada fila tiene «Eliminar» y la lista un «Limpiar estudio». El
+estudio viaja en el formulario (campos ocultos `estudio`, `estudio_huella` y `estudio_id`): no hay estado de trabajo en el
+servidor. Los **datos fijos** (sexo y fecha de nacimiento del causante, grupo familiar, saldo y valor UF) no se pueden
+cambiar con un estudio en curso: el servidor valida una huella que él mismo emite. El nombre del cliente no es fijo.
+
+**Guardar e historial.** «Guardar estudio» escribe en `tpi.estudios_pension` (el estudio abierto se actualiza si el usuario
+es su autor o un Socio; si no, se guarda una copia propia). Tope: 20 estudios por lead y 50 por autor sin lead. El detalle
+del lead muestra la tarjeta «Estudios de pensión» y sin lead hay una página «Estudios guardados» (`/simulador/estudios`).
+Abrir un estudio (`?estudio=<id>`) lo revalida y recalcula con la fecha de hoy; eliminar pide confirmación y solo lo hace
+el autor o un Socio.
+
+**Ficha PDF.** Con filas, «Descargar estudio de pensión (PDF)» genera una sola ficha apaisada con la OPCIÓN I (una fila por
+simulación sin aumento: «Simple» primero y garantía ascendente) y la OPCIÓN II (una fila por simulación con aumento, con
+las columnas del Excel de la oficina), bloques por tasa, y una leyenda con el código de verificación de cada fila. La
+descarga registra un evento de auditoría por fila en una sola transacción. Con el estudio vacío se conserva el PDF de una
+sola simulación.
+
+**Fórmulas de la ficha** (ver `docs/specs/SIM_FICHA_PDF_SPEC.md` §4): `$ Valor Actual = pensión × valor UF`; rescate de la
+Opción I `= pensión × meses garantizados`; pensión aumentada `= base × (1 + %/100)`; `$ del aumento = aumentada × valor
+UF`; `$ Valor Actual de la renta vitalicia = pensión base × valor UF`; **Valor Futuro `= pensión base × valor UF × 1,04
+elevado a (meses de aumento / 12)`** (sobre la base, no la aumentada); rescate de la Opción II `= aumentada × meses de
+aumento + base × (meses garantizados − meses de aumento)`.
 
 ## 3. Casos soportados (todos con tipo de pensión «Vejez edad»)
 

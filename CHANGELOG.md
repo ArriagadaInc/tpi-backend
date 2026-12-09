@@ -18,6 +18,16 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 > vulnerabilidades `HIGH` en las imágenes; este release se recorta para incluir, junto
 > con la funcionalidad, las imágenes corregidas del PR #160.
 
+### ✨ Añadido
+
+- **Estudio de pensión con varias simulaciones, guardado e historial** (CRM-SIM-3-ESTUDIO-PENSION)
+  - La herramienta pasa a llamarse **Estudio de pensión** en lo que ve el usuario (barra, botón del lead, título y encabezado). Junto a «Simular» aparece «Agregar al estudio de pensión», que acumula hasta 10 simulaciones de renta vitalicia inmediata sobre los mismos datos fijos (sexo y fecha de nacimiento del causante, grupo familiar, saldo y valor UF). La lista del estudio muestra por fila el número, la Opción (I sin aumento temporal, II con aumento), las condiciones y la pensión mensual en UF, con «Eliminar» por fila y «Limpiar estudio».
+  - El estudio de trabajo viaja en el formulario (campos ocultos `estudio`, `estudio_huella` y `estudio_id`), sin estado en el servidor. El servidor recalcula todas las filas con el motor y la fecha de hoy (hora de Chile) y valida una huella de los datos fijos para impedir cambiarlos con un estudio en curso.
+  - **Descargar estudio de pensión (PDF)**: una sola ficha apaisada con la OPCIÓN I (una fila por simulación sin aumento, «Simple» primero y garantía ascendente) y la OPCIÓN II (una fila por simulación con aumento, columnas del Excel de la oficina), bloques por tasa, y una leyenda con el código de verificación de cada fila en el orden en que se agregaron. Con el estudio vacío se conserva el PDF de una sola simulación. Se corrige el Valor Futuro para calcularse sobre la pensión base (no la aumentada).
+  - **Guardar estudio** (botón «Guardar estudio», o «Guardar como copia mía» si el estudio abierto no es editable): escribe en `tpi.estudios_pension` (inserta, actualiza si el usuario es el autor o un Socio, o guarda una copia propia) con topes de 20 estudios por lead y 50 por autor sin lead. La fila y su evento de auditoría van en una sola transacción.
+  - **Historial y abrir**: el detalle del lead muestra la tarjeta «Estudios de pensión» (fecha, autor, cantidad de simulaciones, «Abrir» y «Eliminar estudio» con confirmación) y sin lead hay una página «Estudios guardados» (`/simulador/estudios`). Abrir un estudio (`?estudio=<id>`) revalida y recalcula sus filas y precarga los datos fijos.
+  - La descarga del PDF de un estudio con N filas registra N eventos append-only (uno por fila) en una sola transacción; guardar/actualizar/eliminar registran eventos `estudio_pension_*` con un detalle sin datos personales. Todo falla cerrado con 404/403/422 y CSRF, y los datos del estudio no van a logs, URL, auditoría, nombre de archivo, sesión ni almacenamiento del navegador.
+
 ### ♻️ Refactorizado
 
 - **Partir `generar_pdf` y `_simulador_accion` sin cambiar el comportamiento** (CRM-CALIDAD-3-REFACTOR-SIMULADOR)

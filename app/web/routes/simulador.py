@@ -20,37 +20,76 @@ autorización 403 y 404) y todo cálculo ocurren en el servidor; la interfaz sol
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import date, datetime
 from math import isfinite
-from typing import Any, Literal
+from typing import Any, Literal, cast
+from uuid import UUID
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
-from app.auth.models import AuthenticatedUser
+from app.auth.models import AuthenticatedUser, is_superuser
+from app.services.estudio_pension_service import EstudioPensionError, EstudioPensionService
 from app.services.simulador_service import (
     CRM_TZ,
+    CondicionesEstudio,
     Escenario,
+    EstudioInvalidoError,
+    FilaEstudioPDF,
     SimulacionInvalidaError,
     SimuladorService,
+    _anios,
     _edad_anios,
     clasificar_escenario,
+    clasificar_fila_estudio,
     codigo_verificacion,
+    datos_fijos_desde,
     generar_pdf,
+    generar_pdf_estudio,
+    huella_datos_fijos,
+    parse_estudio,
+    recalcular_estudio,
 )
 from app.simulador_pension import Hijo, Persona, Resultado
+from app.web.dependencies import resolve_estudio_pension_service
 from app.web.routes.leads import (
     _get_csrf_token,
+    _pop_flash,
     _require_web_user,
     _resolve_service,
+    _set_flash,
     _validate_csrf_token,
 )
 
 router = APIRouter()
 
 _NO_AUTORIZADO = "No autorizado"
+
+# Mensajes del estudio de pensión (AC-1..AC-13).
+_ESTUDIO_INVALIDO = (
+    "El estudio de pensión no es válido. Usa «Limpiar estudio» para empezar uno nuevo."
+)
+_ESTUDIO_DATOS_FIJOS = (
+    "Los datos del cliente, el grupo familiar, el saldo y el valor UF no se pueden cambiar "
+    "con un estudio en curso. Usa «Limpiar estudio» para empezar uno nuevo."
+)
+_ESTUDIO_LIMITE = (
+    "Un estudio de pensión admite hasta 10 simulaciones. Elimina una o usa «Limpiar estudio»."
+)
+_ESTUDIO_DUPLICADA = "Esa simulación ya está en el estudio de pensión."
+_ESTUDIO_RVD = (
+    "La renta temporal con renta vitalicia diferida no se puede agregar al estudio de pensión."
+)
+_ESTUDIO_FILA_INEXISTENTE = "La simulación que intentas eliminar no existe en el estudio."
+_ESTUDIO_VACIO_GUARDAR = "Agrega al menos una simulación al estudio de pensión antes de guardarlo."
+_ESTUDIO_NO_ENCONTRADO = "No encontramos el estudio de pensión solicitado."
+_ESTUDIO_INVALIDO_GUARDADO = "Este estudio guardado ya no es válido con las reglas actuales."
+_ESTUDIO_GUARDADO_OK = "Estudio de pensión guardado."
+_ESTUDIO_ELIMINADO_OK = "Estudio de pensión eliminado."
 
 # AC-13: tope razonable para el valor UF opcional (equivalente en pesos en el PDF). La UF ronda
 # los 38.000 CLP; este tope descarta valores absurdos/infinitos sin restringir un uso legítimo.
@@ -446,6 +485,21 @@ def _resultado_desde(resultado: Any, simulador_form: SimuladorForm) -> dict[str,
     }
 
 
+def _estudio_vacio() -> dict[str, Any]:
+    """Contexto de un estudio de trabajo vacío (sin filas ni huella ni id)."""
+    return {
+        "estudio_json": "[]",
+        "estudio_huella": "",
+        "estudio_id": "",
+        "estudio_filas": [],
+        "estudio_aviso": None,
+        "estudio_no_vacio": False,
+        "estudio_no_guardado": False,
+        "estudio_abierto_editable": False,
+        "estudio_no_encontrado": False,
+    }
+
+
 def _form_context(
     request: Request,
     lead_id: str,
@@ -458,6 +512,7 @@ def _form_context(
     resultado: dict[str, Any] | None = None,
     escenario: Escenario | None = None,
     sin_lead: bool = False,
+    estudio: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     user = _require_web_user(request)
     fecha = fecha_simulacion or datetime.now(CRM_TZ).date()
@@ -465,7 +520,7 @@ def _form_context(
         "request": request,
         "selected_user": user,
         "active_nav": "simulador" if sin_lead else "leads",
-        "page_title": "Simulador de pensión mensual",
+        "page_title": "Estudio de pensión",
         "lead_id": lead_id,
         "selected_lead": lead,
         "sin_lead": sin_lead,
@@ -485,6 +540,7 @@ def _form_context(
         "resultado": resultado,
         "escenario_descripcion": escenario.descripcion if escenario else "",
     }
+    context.update(estudio or _estudio_vacio())
     if lead is not None:
         context["sexo_precargado"] = _sexo_desde_genero(lead.get("genero"))
         context["fecha_nacimiento_precargada"] = _fecha_desde_valor(lead.get("fecha_nacimiento"))
@@ -524,6 +580,7 @@ def _render_simulador(
     escenario: Escenario | None = None,
     status_code: int = 200,
     sin_lead: bool = False,
+    estudio: dict[str, Any] | None = None,
 ):
     context = _form_context(
         request,
@@ -536,6 +593,7 @@ def _render_simulador(
         resultado=resultado,
         escenario=escenario,
         sin_lead=sin_lead,
+        estudio=estudio,
     )
     return request.app.state.templates.TemplateResponse(
         request, "simulador.html", context, status_code=status_code
@@ -559,6 +617,9 @@ def simulador_form(request: Request, lead_id: str):
             request, "simulador.html", context, status_code=404
         )
 
+    if request.query_params.get("estudio"):
+        return _abrir_estudio(request, user, lead_id, lead, sin_lead=False)
+
     return _render_simulador(
         request, lead_id, lead, {}, fecha_simulacion=datetime.now(CRM_TZ).date()
     )
@@ -567,7 +628,7 @@ def simulador_form(request: Request, lead_id: str):
 def _normalizar_intent(form: Mapping[str, Any]) -> str:
     """Determina el intent del POST; un valor desconocido se trata como ``simular``."""
     intent = str(form.get("intent") or "descargar_pdf").strip()
-    if intent not in {"simular", "descargar_pdf"}:
+    if intent not in {"simular", "descargar_pdf", "agregar", "eliminar", "limpiar", "guardar"}:
         # Un formulario viejo (p. ej. con «continuar») o manipulado nunca genera PDF ni auditoría.
         return "simular"
     return intent
@@ -628,8 +689,9 @@ def _responder_pagina(
     resultado: Resultado,
     escenario: Escenario,
     sin_lead: bool,
+    estudio: dict[str, Any] | None = None,
 ):
-    """«Simular»: muestra el resultado en la misma pagina, sin persistir ni auditar (AC-4)."""
+    """«Simular»/«Agregar»: muestra el resultado en la misma pagina, sin persistir ni auditar."""
     return _render_simulador(
         request,
         lead_id,
@@ -640,6 +702,7 @@ def _responder_pagina(
         resultado=_resultado_desde(resultado, simulador_form),
         escenario=escenario,
         sin_lead=sin_lead,
+        estudio=estudio,
     )
 
 
@@ -776,6 +839,7 @@ def _render_error(
     fecha_simulacion: date,
     errores: list[str],
     sin_lead: bool,
+    estudio: dict[str, Any] | None = None,
 ):
     """Renderiza el formulario con errores de validación en 422, conservando lo ingresado."""
     return _render_simulador(
@@ -787,6 +851,7 @@ def _render_error(
         errores=errores,
         status_code=422,
         sin_lead=sin_lead,
+        estudio=estudio,
     )
 
 
@@ -804,6 +869,117 @@ def _clasificar_escenario_form(
     )
 
 
+@dataclass
+class _AccionCtx:
+    request: Request
+    user: AuthenticatedUser
+    lead_id: str
+    lead: dict[str, Any] | None
+    form: Mapping[str, Any]
+    fecha_simulacion: date
+    simulador_form: SimuladorForm
+    causante: Persona
+    conyuge: Persona | None
+    hijos: tuple[Hijo, ...]
+    condiciones: list[CondicionesEstudio]
+    huella_actual: str
+    nombre_cliente: str
+    sin_lead: bool
+
+
+def _ctx_estudio_error(ctx: _AccionCtx, errores: list[str]):
+    return _estudio_error_render(
+        ctx.request, ctx.lead_id, ctx.lead, ctx.form, ctx.fecha_simulacion, errores, ctx.sin_lead
+    )
+
+
+def _validar_huella_estudio(ctx: _AccionCtx):
+    """Valida la huella de datos fijos cuando hay estudio en curso (AC-3)."""
+    if not ctx.condiciones:
+        return None
+    huella_enviada = str(ctx.form.get("estudio_huella") or "").strip()
+    if not _huella_valida(huella_enviada):
+        return _ctx_estudio_error(ctx, [_ESTUDIO_INVALIDO])
+    if huella_enviada != ctx.huella_actual:
+        return _ctx_estudio_error(ctx, [_ESTUDIO_DATOS_FIJOS])
+    return None
+
+
+def _simulador_y_descargar(ctx: _AccionCtx, intent: str):
+    """Resuelve «simular» (página) y «descargar_pdf» (individual o estudio)."""
+    escenario = _clasificar_escenario_form(ctx.simulador_form, ctx.conyuge, ctx.hijos)
+    try:
+        resultado = _calcular_resultado(
+            ctx.simulador_form, ctx.causante, ctx.conyuge, ctx.hijos, ctx.fecha_simulacion
+        )
+    except SimulacionInvalidaError as exc:
+        return _render_error(
+            ctx.request,
+            ctx.lead_id,
+            ctx.lead,
+            ctx.form,
+            fecha_simulacion=ctx.fecha_simulacion,
+            errores=[str(exc)],
+            sin_lead=ctx.sin_lead,
+        )
+
+    if intent == "simular":
+        filas = _recalcular_estudio(
+            ctx.condiciones,
+            ctx.fecha_simulacion,
+            ctx.simulador_form,
+            ctx.causante,
+            ctx.conyuge,
+            ctx.hijos,
+        )
+        estudio = _estudio_context(
+            ctx.condiciones,
+            filas,
+            ctx.huella_actual,
+            _estudio_id_desde(ctx.form),
+            abierto_editable=_abierto_editable(ctx),
+        )
+        return _responder_pagina(
+            ctx.request,
+            ctx.lead_id,
+            ctx.lead,
+            ctx.form,
+            fecha_simulacion=ctx.fecha_simulacion,
+            simulador_form=ctx.simulador_form,
+            resultado=resultado,
+            escenario=escenario,
+            sin_lead=ctx.sin_lead,
+            estudio=estudio,
+        )
+
+    if ctx.condiciones:
+        return _responder_pdf_estudio(
+            ctx.user,
+            ctx.lead_id,
+            sin_lead=ctx.sin_lead,
+            nombre_cliente=ctx.nombre_cliente,
+            fecha_simulacion=ctx.fecha_simulacion,
+            simulador_form=ctx.simulador_form,
+            causante=ctx.causante,
+            conyuge=ctx.conyuge,
+            hijos=ctx.hijos,
+            condiciones=ctx.condiciones,
+        )
+    return _responder_pdf(
+        ctx.user,
+        ctx.lead_id,
+        sin_lead=ctx.sin_lead,
+        nombre_cliente=ctx.nombre_cliente,
+        fecha_simulacion=ctx.fecha_simulacion,
+        simulador_form=ctx.simulador_form,
+        resultado=resultado,
+        escenario=escenario,
+        causante=ctx.causante,
+        conyuge=ctx.conyuge,
+        hijos=ctx.hijos,
+    )
+
+
 def _simulador_accion(
     request: Request,
     user: AuthenticatedUser,
@@ -815,11 +991,7 @@ def _simulador_accion(
     sin_lead: bool,
     form: Mapping[str, Any],
 ):
-    """Despacha un POST del simulador (con lead y sin lead): valida, calcula y responde.
-
-    ``causante`` y ``nombre_cliente`` vienen resueltos por el llamador; el resto es idéntico:
-    mismo motor, mismas validaciones, mismo PDF efímero y mismo evento de auditoría.
-    """
+    """Despacha un POST del simulador/estudio (con lead y sin lead): valida y responde."""
     intent = _normalizar_intent(form)
     fecha_simulacion = datetime.now(CRM_TZ).date()
 
@@ -837,47 +1009,678 @@ def _simulador_accion(
         )
 
     conyuge, hijos = _conyuge_e_hijos(simulador_form)
-    escenario = _clasificar_escenario_form(simulador_form, conyuge, hijos)
 
     try:
-        resultado = _calcular_resultado(simulador_form, causante, conyuge, hijos, fecha_simulacion)
-    except SimulacionInvalidaError as exc:
-        return _render_error(
-            request,
-            lead_id,
-            lead,
-            form,
-            fecha_simulacion=fecha_simulacion,
-            errores=[str(exc)],
-            sin_lead=sin_lead,
+        condiciones = parse_estudio(form.get("estudio"))
+    except EstudioInvalidoError:
+        return _estudio_error_render(
+            request, lead_id, lead, form, fecha_simulacion, [_ESTUDIO_INVALIDO], sin_lead
         )
 
-    if intent == "simular":
-        return _responder_pagina(
-            request,
-            lead_id,
-            lead,
-            form,
-            fecha_simulacion=fecha_simulacion,
-            simulador_form=simulador_form,
-            resultado=resultado,
-            escenario=escenario,
-            sin_lead=sin_lead,
-        )
-
-    return _responder_pdf(
-        user,
-        lead_id,
-        sin_lead=sin_lead,
-        nombre_cliente=nombre_cliente,
-        fecha_simulacion=fecha_simulacion,
-        simulador_form=simulador_form,
-        resultado=resultado,
-        escenario=escenario,
+    datos_fijos = datos_fijos_desde(
+        saldo_uf=simulador_form.saldo_uf,
+        valor_uf=simulador_form.valor_uf,
         causante=causante,
         conyuge=conyuge,
         hijos=hijos,
     )
+    ctx = _AccionCtx(
+        request,
+        user,
+        lead_id,
+        lead,
+        form,
+        fecha_simulacion,
+        simulador_form,
+        causante,
+        conyuge,
+        hijos,
+        condiciones,
+        huella_datos_fijos(datos_fijos),
+        nombre_cliente,
+        sin_lead,
+    )
+
+    error = _validar_huella_estudio(ctx)
+    if error is not None:
+        return error
+
+    if intent == "agregar":
+        return _estudio_agregar(ctx)
+    if intent == "eliminar":
+        return _estudio_eliminar(ctx)
+    if intent == "limpiar":
+        return _estudio_limpiar(ctx)
+    if intent == "guardar":
+        return _estudio_guardar(ctx, datos_fijos)
+
+    return _simulador_y_descargar(ctx, intent)
+
+
+def _recalcular_estudio(
+    condiciones: list[CondicionesEstudio],
+    fecha_simulacion: date,
+    simulador_form: SimuladorForm,
+    causante: Persona,
+    conyuge: Persona | None,
+    hijos: tuple[Hijo, ...],
+) -> list[FilaEstudioPDF]:
+    """Recalcula las filas del estudio (solo cuando hay filas)."""
+    if not condiciones:
+        return []
+    return recalcular_estudio(
+        condiciones,
+        fecha_simulacion=fecha_simulacion,
+        saldo_uf=simulador_form.saldo_uf,
+        valor_uf=simulador_form.valor_uf,
+        causante=causante,
+        conyuge=conyuge,
+        hijos=hijos,
+    )
+
+
+def _condiciones_a_dicts(condiciones: list[CondicionesEstudio]) -> list[dict[str, Any]]:
+    return [
+        {
+            "tasa": c.tasa_venta_pct,
+            "meses_garantizados": c.meses_garantizados,
+            "meses_aumento_temporal": c.meses_aumento_temporal,
+            "porcentaje_aumento_temporal": c.porcentaje_aumento_temporal,
+        }
+        for c in condiciones
+    ]
+
+
+def _condiciones_json(condiciones: list[CondicionesEstudio]) -> str:
+    return json.dumps(_condiciones_a_dicts(condiciones))
+
+
+def _huella_valida(huella: str) -> bool:
+    return len(huella) == 64 and all(c in "0123456789abcdef" for c in huella)
+
+
+def _estudio_id_desde(form: Mapping[str, Any]) -> str | None:
+    valor = str(form.get("estudio_id") or "").strip()
+    return valor or None
+
+
+def _abierto_editable(ctx: _AccionCtx) -> bool:
+    """True si el estudio abierto en el formulario lo puede actualizar el usuario (AC-8)."""
+    estudio_id = _estudio_id_desde(ctx.form)
+    if not estudio_id:
+        return False
+    try:
+        estudio = resolve_estudio_pension_service(ctx.request).obtener(estudio_id)
+    except Exception:
+        return False
+    return EstudioPensionService.puede_actualizar(estudio, ctx.user)
+
+
+def _estudio_display(filas: list[FilaEstudioPDF]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for i, f in enumerate(filas, 1):
+        opcion = clasificar_fila_estudio(f)
+        rows.append(
+            {
+                "numero": i,
+                "opcion": "I" if opcion == "opcion_i" else "II",
+                "opcion_label": "Opción I" if opcion == "opcion_i" else "Opción II",
+                "tasa": _fmt_uf(f.tasa_venta_pct),
+                "garantia": _anios(f.meses_garantizados) if f.meses_garantizados else "—",
+                "aumento_anios": (
+                    _anios(f.meses_aumento_temporal) if f.meses_aumento_temporal else "—"
+                ),
+                "aumento_pct": (
+                    _fmt_uf(f.porcentaje_aumento_temporal) if f.meses_aumento_temporal else "—"
+                ),
+                "pension_uf": _fmt_uf(f.pension),
+            }
+        )
+    return rows
+
+
+def _estudio_context(
+    condiciones: list[CondicionesEstudio],
+    filas: list[FilaEstudioPDF],
+    huella: str,
+    estudio_id: str | None,
+    *,
+    aviso: str | None = None,
+    abierto_editable: bool = False,
+) -> dict[str, Any]:
+    return {
+        "estudio_json": _condiciones_json(condiciones),
+        "estudio_huella": huella,
+        "estudio_id": estudio_id or "",
+        "estudio_filas": _estudio_display(filas),
+        "estudio_aviso": aviso,
+        "estudio_no_vacio": bool(condiciones),
+        "estudio_no_guardado": bool(condiciones) and not estudio_id,
+        "estudio_abierto_editable": abierto_editable,
+    }
+
+
+def _estudio_error_render(
+    request: Request,
+    lead_id: str,
+    lead: dict[str, Any] | None,
+    form: Mapping[str, Any],
+    fecha_simulacion: date,
+    errores: list[str],
+    sin_lead: bool,
+):
+    raw = str(form.get("estudio") or "").strip()
+    estudio: dict[str, Any] = {
+        "estudio_json": raw or "[]",
+        "estudio_huella": str(form.get("estudio_huella") or "").strip(),
+        "estudio_id": str(form.get("estudio_id") or "").strip(),
+        "estudio_filas": [],
+        "estudio_aviso": None,
+        "estudio_no_vacio": raw not in ("", "[]"),
+        "estudio_no_guardado": raw not in ("", "[]")
+        and not str(form.get("estudio_id") or "").strip(),
+        "estudio_abierto_editable": False,
+    }
+    return _render_error(
+        request,
+        lead_id,
+        lead,
+        form,
+        fecha_simulacion=fecha_simulacion,
+        errores=errores,
+        sin_lead=sin_lead,
+        estudio=estudio,
+    )
+
+
+def _estudio_agregar(ctx: _AccionCtx):
+    if ctx.simulador_form.anios_diferidos > 0:
+        return _ctx_estudio_error(ctx, [_ESTUDIO_RVD])
+    if len(ctx.condiciones) >= 10:
+        return _ctx_estudio_error(ctx, [_ESTUDIO_LIMITE])
+
+    escenario = _clasificar_escenario_form(ctx.simulador_form, ctx.conyuge, ctx.hijos)
+    try:
+        resultado = _calcular_resultado(
+            ctx.simulador_form, ctx.causante, ctx.conyuge, ctx.hijos, ctx.fecha_simulacion
+        )
+    except SimulacionInvalidaError as exc:
+        return _ctx_estudio_error(ctx, [str(exc)])
+
+    nueva = CondicionesEstudio(
+        tasa_venta_pct=ctx.simulador_form.tasa_venta_pct,
+        meses_garantizados=ctx.simulador_form.meses_garantizados,
+        meses_aumento_temporal=ctx.simulador_form.meses_aumento_temporal,
+        porcentaje_aumento_temporal=ctx.simulador_form.porcentaje_aumento_temporal,
+    )
+    if nueva in ctx.condiciones:
+        return _ctx_estudio_error(ctx, [_ESTUDIO_DUPLICADA])
+
+    nuevas = [*ctx.condiciones, nueva]
+    filas = _recalcular_estudio(
+        nuevas, ctx.fecha_simulacion, ctx.simulador_form, ctx.causante, ctx.conyuge, ctx.hijos
+    )
+    estudio = _estudio_context(
+        nuevas,
+        filas,
+        ctx.huella_actual,
+        _estudio_id_desde(ctx.form),
+        abierto_editable=_abierto_editable(ctx),
+    )
+    return _responder_pagina(
+        ctx.request,
+        ctx.lead_id,
+        ctx.lead,
+        ctx.form,
+        fecha_simulacion=ctx.fecha_simulacion,
+        simulador_form=ctx.simulador_form,
+        resultado=resultado,
+        escenario=escenario,
+        sin_lead=ctx.sin_lead,
+        estudio=estudio,
+    )
+
+
+def _estudio_eliminar(ctx: _AccionCtx):
+    try:
+        n = int(str(ctx.form.get("fila") or "").strip())
+    except ValueError:
+        return _ctx_estudio_error(ctx, [_ESTUDIO_FILA_INEXISTENTE])
+    if n < 1 or n > len(ctx.condiciones):
+        return _ctx_estudio_error(ctx, [_ESTUDIO_FILA_INEXISTENTE])
+    nuevas = [c for i, c in enumerate(ctx.condiciones, 1) if i != n]
+    filas = _recalcular_estudio(
+        nuevas, ctx.fecha_simulacion, ctx.simulador_form, ctx.causante, ctx.conyuge, ctx.hijos
+    )
+    estudio = _estudio_context(
+        nuevas,
+        filas,
+        ctx.huella_actual,
+        _estudio_id_desde(ctx.form),
+        abierto_editable=_abierto_editable(ctx),
+    )
+    return _render_simulador(
+        ctx.request,
+        ctx.lead_id,
+        ctx.lead,
+        ctx.form,
+        fecha_simulacion=ctx.fecha_simulacion,
+        sin_lead=ctx.sin_lead,
+        estudio=estudio,
+    )
+
+
+def _estudio_limpiar(ctx: _AccionCtx):
+    return _render_simulador(
+        ctx.request,
+        ctx.lead_id,
+        ctx.lead,
+        ctx.form,
+        fecha_simulacion=ctx.fecha_simulacion,
+        sin_lead=ctx.sin_lead,
+        estudio=_estudio_vacio(),
+    )
+
+
+def _estudio_guardar(ctx: _AccionCtx, datos_fijos: dict[str, Any]):
+    if not ctx.condiciones:
+        return _ctx_estudio_error(ctx, [_ESTUDIO_VACIO_GUARDAR])
+    try:
+        filas = _recalcular_estudio(
+            ctx.condiciones,
+            ctx.fecha_simulacion,
+            ctx.simulador_form,
+            ctx.causante,
+            ctx.conyuge,
+            ctx.hijos,
+        )
+    except SimulacionInvalidaError:
+        return _ctx_estudio_error(ctx, [_ESTUDIO_INVALIDO])
+
+    servicio = resolve_estudio_pension_service(ctx.request)
+    try:
+        row, aviso = servicio.guardar(
+            id_lead=None if ctx.sin_lead else ctx.lead_id,
+            nombre_cliente=ctx.nombre_cliente if ctx.sin_lead else None,
+            datos_fijos=datos_fijos,
+            simulaciones=_condiciones_a_dicts(ctx.condiciones),
+            actor=ctx.user,
+            estudio_id=_estudio_id_desde(ctx.form),
+        )
+    except EstudioPensionError as exc:
+        return _ctx_estudio_error(ctx, [str(exc)])
+    except Exception:
+        return _ctx_estudio_error(ctx, ["No fue posible guardar el estudio. Intenta nuevamente."])
+
+    estudio = _estudio_context(
+        ctx.condiciones,
+        filas,
+        ctx.huella_actual,
+        str(row["id_estudio"]),
+        aviso=aviso or _ESTUDIO_GUARDADO_OK,
+        abierto_editable=True,
+    )
+    return _render_simulador(
+        ctx.request,
+        ctx.lead_id,
+        ctx.lead,
+        ctx.form,
+        fecha_simulacion=ctx.fecha_simulacion,
+        sin_lead=ctx.sin_lead,
+        estudio=estudio,
+    )
+
+
+def _responder_pdf_estudio(
+    user: AuthenticatedUser,
+    lead_id: str,
+    *,
+    sin_lead: bool,
+    nombre_cliente: str,
+    fecha_simulacion: date,
+    simulador_form: SimuladorForm,
+    causante: Persona,
+    conyuge: Persona | None,
+    hijos: tuple[Hijo, ...],
+    condiciones: list[CondicionesEstudio],
+):
+    """«Descargar estudio de pensión (PDF)»: N filas, N eventos de auditoría (AC-6, AC-7)."""
+    filas = recalcular_estudio(
+        condiciones,
+        fecha_simulacion=fecha_simulacion,
+        saldo_uf=simulador_form.saldo_uf,
+        valor_uf=simulador_form.valor_uf,
+        causante=causante,
+        conyuge=conyuge,
+        hijos=hijos,
+    )
+    now = datetime.now(CRM_TZ)
+    try:
+        pdf = generar_pdf_estudio(
+            fecha_hora=now,
+            ejecutivo=user.display_name,
+            lead_nombre=nombre_cliente,
+            sexo_causante=causante.sexo,
+            causante_nacimiento=causante.nacimiento,
+            tiene_conyuge=conyuge is not None,
+            saldo_uf=simulador_form.saldo_uf,
+            valor_uf=simulador_form.valor_uf,
+            filas=filas,
+        )
+    except Exception:
+        return PlainTextResponse(
+            "No fue posible generar el PDF. Intenta nuevamente.", status_code=500
+        )
+
+    try:
+        SimuladorService().record_estudio_events(
+            id_lead=None if sin_lead else lead_id,
+            actor=user,
+            fecha_simulacion=fecha_simulacion,
+            saldo_uf=simulador_form.saldo_uf,
+            valor_uf=simulador_form.valor_uf,
+            causante=causante,
+            conyuge=conyuge,
+            hijos=hijos,
+            filas=filas,
+        )
+    except Exception:
+        return PlainTextResponse(
+            "No fue posible generar el PDF. Intenta nuevamente.", status_code=500
+        )
+
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{_simulacion_filename(now)}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _persona_desde_dict(d: Any) -> Persona | None:
+    if not d:
+        return None
+    return Persona(sexo=d["sexo"], nacimiento=date.fromisoformat(d["nacimiento"]))
+
+
+def _estudio_fecha_label_sim(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        try:
+            return value.astimezone(CRM_TZ).strftime("%d/%m/%Y %H:%M")
+        except (ValueError, OSError):
+            return value.strftime("%d/%m/%Y %H:%M")
+    return str(value)
+
+
+def _datos_fijos_a_personas(
+    datos_fijos: dict[str, Any],
+) -> tuple[Persona | None, Persona | None, tuple[Hijo, ...]]:
+    causante = _persona_desde_dict(datos_fijos.get("causante"))
+    conyuge = _persona_desde_dict(datos_fijos.get("conyuge"))
+    hijos = tuple(
+        Hijo(
+            sexo=h["sexo"],
+            nacimiento=date.fromisoformat(h["nacimiento"]),
+            comun=bool(h.get("comun")),
+            invalidez=h.get("invalidez", "no"),
+        )
+        for h in (datos_fijos.get("hijos") or [])
+    )
+    return causante, conyuge, hijos
+
+
+def _condiciones_desde_simulaciones(simulaciones: list[dict[str, Any]]) -> list[CondicionesEstudio]:
+    return [
+        CondicionesEstudio(
+            tasa_venta_pct=float(s["tasa"]),
+            meses_garantizados=int(s["meses_garantizados"]),
+            meses_aumento_temporal=int(s["meses_aumento_temporal"]),
+            porcentaje_aumento_temporal=float(s["porcentaje_aumento_temporal"]),
+        )
+        for s in simulaciones
+    ]
+
+
+def _form_values_desde_datos_fijos(
+    datos_fijos: dict[str, Any], *, sin_lead: bool, nombre_cliente: str | None = None
+) -> dict[str, Any]:
+    fv: dict[str, Any] = {
+        "saldo_uf": "" if datos_fijos.get("saldo_uf") is None else str(datos_fijos.get("saldo_uf")),
+        "valor_uf": "" if datos_fijos.get("valor_uf") is None else str(datos_fijos.get("valor_uf")),
+    }
+    conyuge = datos_fijos.get("conyuge")
+    if conyuge:
+        fv["conyuge_sexo"] = conyuge["sexo"]
+        fv["conyuge_nacimiento"] = conyuge["nacimiento"]
+        fv["conyuge_invalidez"] = "no"
+    for i, h in enumerate(datos_fijos.get("hijos") or [], 1):
+        fv[f"hijo_sexo_{i}"] = h["sexo"]
+        fv[f"hijo_nacimiento_{i}"] = h["nacimiento"]
+        fv[f"hijo_comun_{i}"] = "1" if h.get("comun") else ""
+        fv[f"hijo_invalidez_{i}"] = h.get("invalidez", "no")
+    if sin_lead:
+        causante = datos_fijos.get("causante") or {}
+        fv["nombre_cliente"] = nombre_cliente or ""
+        fv["causante_sexo"] = causante.get("sexo", "")
+        fv["causante_nacimiento"] = causante.get("nacimiento", "")
+    return fv
+
+
+def _estudio_404(request: Request, lead_id: str, lead: dict[str, Any] | None, sin_lead: bool):
+    context = _form_context(request, lead_id, lead, sin_lead=sin_lead)
+    context["estudio_no_encontrado"] = True
+    return request.app.state.templates.TemplateResponse(
+        request, "simulador.html", context, status_code=404
+    )
+
+
+def _abrir_estudio(
+    request: Request,
+    user: AuthenticatedUser,
+    lead_id: str,
+    lead: dict[str, Any] | None,
+    *,
+    sin_lead: bool,
+):
+    raw_id = str(request.query_params.get("estudio") or "").strip()
+    try:
+        estudio_id = UUID(raw_id)
+    except ValueError:
+        return _estudio_404(request, lead_id, lead, sin_lead)
+
+    servicio = resolve_estudio_pension_service(request)
+    estudio = servicio.obtener(estudio_id)
+    if estudio is None:
+        return _estudio_404(request, lead_id, lead, sin_lead)
+    if sin_lead:
+        if estudio.get("id_lead") is not None:
+            return _estudio_404(request, lead_id, lead, sin_lead)
+        if not is_superuser(user.role) and estudio.get("creado_por_subject") != user.subject:
+            return _estudio_404(request, lead_id, lead, sin_lead)
+    elif str(estudio.get("id_lead") or "") != str(lead_id):
+        return _estudio_404(request, lead_id, lead, sin_lead)
+
+    datos_fijos = estudio.get("datos_fijos") or {}
+    condiciones = _condiciones_desde_simulaciones(estudio.get("simulaciones") or [])
+    causante, conyuge, hijos = _datos_fijos_a_personas(datos_fijos)
+    if causante is None:
+        return _estudio_404(request, lead_id, lead, sin_lead)
+
+    fecha_simulacion = datetime.now(CRM_TZ).date()
+    try:
+        filas = recalcular_estudio(
+            condiciones,
+            fecha_simulacion=fecha_simulacion,
+            saldo_uf=cast(float, datos_fijos.get("saldo_uf")),
+            valor_uf=cast(float | None, datos_fijos.get("valor_uf")),
+            causante=causante,
+            conyuge=conyuge,
+            hijos=hijos,
+        )
+    except SimulacionInvalidaError:
+        return _estudio_error_render(
+            request, lead_id, lead, {}, fecha_simulacion, [_ESTUDIO_INVALIDO_GUARDADO], sin_lead
+        )
+
+    huella = huella_datos_fijos(datos_fijos)
+    abierto_editable = EstudioPensionService.puede_actualizar(estudio, user)
+    aviso = _estudio_abierto_aviso(estudio)
+    estudio_ctx = _estudio_context(
+        condiciones,
+        filas,
+        huella,
+        str(estudio["id_estudio"]),
+        aviso=aviso,
+        abierto_editable=abierto_editable,
+    )
+    form_values = _form_values_desde_datos_fijos(
+        datos_fijos, sin_lead=sin_lead, nombre_cliente=estudio.get("nombre_cliente")
+    )
+    return _render_simulador(
+        request,
+        lead_id,
+        lead,
+        form_values,
+        fecha_simulacion=fecha_simulacion,
+        sin_lead=sin_lead,
+        estudio=estudio_ctx,
+    )
+
+
+def _estudio_abierto_aviso(estudio: dict[str, Any]) -> str | None:
+    updated = estudio.get("updated_at")
+    if updated is None:
+        return None
+    try:
+        fecha = updated.astimezone(CRM_TZ).strftime("%d/%m/%Y")
+    except (ValueError, AttributeError):
+        return None
+    autor = estudio.get("creado_por_nombre") or estudio.get("creado_por_subject") or ""
+    return (
+        f"Estudio guardado el {fecha} por {autor}. "
+        "Las pensiones se recalcularon con la fecha de hoy; el valor UF es el guardado."
+    )
+
+
+@router.get("/simulador/estudios", response_class=HTMLResponse)
+def estudios_sin_lead_lista(request: Request):
+    user = _require_web_user(request)
+    if user is None:
+        return RedirectResponse(url="/login", status_code=307)
+    if not SimuladorService.can_simulate_sin_lead(user):
+        return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+
+    servicio = resolve_estudio_pension_service(request)
+    es_socio = is_superuser(user.role)
+    estudios = servicio.listar_sin_lead(
+        autor_subject=None if es_socio else user.subject, incluir_todos=es_socio
+    )
+    for estudio in estudios:
+        estudio["fecha_guardado_label"] = _estudio_fecha_label_sim(estudio.get("updated_at"))
+        estudio["puede_eliminar"] = True
+    context = {
+        "request": request,
+        "selected_user": user,
+        "active_nav": "simulador",
+        "page_title": "Estudios guardados",
+        "sin_lead": True,
+        "es_socio": es_socio,
+        "estudios": estudios,
+        "csrf_token": _get_csrf_token(request),
+        "flash_message": _pop_flash(request),
+    }
+    return request.app.state.templates.TemplateResponse(request, "estudios_guardados.html", context)
+
+
+@router.post("/simulador/estudios/{id_estudio}/eliminar")
+async def estudio_sin_lead_eliminar(request: Request, id_estudio: str):
+    return await _eliminar_estudio_guardado(request, id_estudio, lead_id="", sin_lead=True)
+
+
+@router.post("/leads/{lead_id}/simulador/estudios/{id_estudio}/eliminar")
+async def estudio_lead_eliminar(request: Request, lead_id: str, id_estudio: str):
+    return await _eliminar_estudio_guardado(request, id_estudio, lead_id=lead_id, sin_lead=False)
+
+
+def _lead_en_alcance(request: Request, lead_id: str, user: AuthenticatedUser) -> bool:
+    """True si el lead de la ruta está en el alcance del usuario (AC-11)."""
+    return _resolve_service(request).get_solicitud_detalle_masked(lead_id, user=user) is not None
+
+
+def _estudio_visible(
+    estudio: dict[str, Any] | None,
+    user: AuthenticatedUser,
+    *,
+    lead_id: str,
+    sin_lead: bool,
+) -> bool:
+    """True si el estudio es visible para el usuario en esta ruta (AC-9, AC-10)."""
+    if estudio is None:
+        return False
+    if sin_lead:
+        if estudio.get("id_lead") is not None:
+            return False
+        return is_superuser(user.role) or estudio.get("creado_por_subject") == user.subject
+    return str(estudio.get("id_lead") or "") == str(lead_id)
+
+
+async def _eliminar_estudio_guardado(
+    request: Request, id_estudio: str, *, lead_id: str, sin_lead: bool
+):
+    user = _require_web_user(request)
+    if user is None:
+        return RedirectResponse(url="/login", status_code=307)
+
+    if sin_lead:
+        if not SimuladorService.can_simulate_sin_lead(user):
+            return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+    else:
+        if not SimuladorService.can_simulate(user):
+            return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+        # Mismo alcance del lead que abrir/listar/guardar (AC-11): cartera del Runner o del
+        # Coordinador, todas para los Socios. Un lead fuera del alcance no revela su estudio.
+        if not _lead_en_alcance(request, lead_id, user):
+            return PlainTextResponse(_ESTUDIO_NO_ENCONTRADO, status_code=404)
+
+    form = await request.form()
+    if not _validate_csrf_token(request, str(form.get("csrf_token") or "")):
+        return PlainTextResponse(
+            "La sesion de seguridad ha expirado. Recarga la pagina e intenta nuevamente.",
+            status_code=403,
+        )
+
+    try:
+        estudio_id = UUID(str(id_estudio).strip())
+    except ValueError:
+        return PlainTextResponse(_ESTUDIO_NO_ENCONTRADO, status_code=404)
+
+    servicio = resolve_estudio_pension_service(request)
+    estudio = servicio.obtener(estudio_id)
+
+    # Visibilidad primero (404), permiso después (403) (AC-9, AC-10): un estudio que no
+    # pertenece a la ruta o no es visible nunca revela su existencia con un 403.
+    if not _estudio_visible(estudio, user, lead_id=lead_id, sin_lead=sin_lead):
+        return PlainTextResponse(_ESTUDIO_NO_ENCONTRADO, status_code=404)
+
+    if not EstudioPensionService.puede_actualizar(estudio, user):
+        return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+
+    try:
+        servicio.eliminar(estudio_id)
+    except Exception:
+        return PlainTextResponse(
+            "No fue posible eliminar el estudio. Intenta nuevamente.", status_code=500
+        )
+
+    _set_flash(request, _ESTUDIO_ELIMINADO_OK)
+    if sin_lead:
+        return RedirectResponse(url="/simulador/estudios", status_code=303)
+    return RedirectResponse(url=f"/leads/{lead_id}", status_code=303)
 
 
 @router.post("/leads/{lead_id}/simulador")
@@ -932,6 +1735,9 @@ def simulador_sin_lead_form(request: Request):
         return RedirectResponse(url="/login", status_code=307)
     if not SimuladorService.can_simulate_sin_lead(user):
         return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+
+    if request.query_params.get("estudio"):
+        return _abrir_estudio(request, user, "", None, sin_lead=True)
 
     return _render_simulador(
         request,

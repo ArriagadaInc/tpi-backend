@@ -36,6 +36,56 @@
 
     {% include "simulador_panel.html" %}
 
+    {% if can_simulate %}
+      <section class="card estudios-card" aria-label="Estudios de pensión">
+        <div class="card-head-row">
+          <h3>Estudios de pensión</h3>
+        </div>
+        {% if estudios_error %}
+          <p class="empty-inline">No pudimos cargar los estudios guardados.</p>
+        {% elif not estudios_pension %}
+          <p class="empty-inline">Aún no hay estudios guardados.</p>
+        {% else %}
+          <div class="table-wrap">
+            <table class="board-table wizard-table">
+              <thead>
+                <tr>
+                  <th>Guardado</th>
+                  <th>Autor</th>
+                  <th>Simulaciones</th>
+                  <th><span class="sr-only">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for estudio in estudios_pension %}
+                  <tr>
+                    <td>{{ estudio.fecha_guardado_label }}</td>
+                    <td>{{ estudio.creado_por_nombre or estudio.creado_por_subject }}</td>
+                    <td>{{ estudio.n_simulaciones }}</td>
+                    <td class="sim-row-actions">
+                      <a class="sim-row-action" href="/leads/{{ selected_lead_id }}/simulador?estudio={{ estudio.id_estudio }}">Abrir</a>
+                      {% if estudio.puede_eliminar %}
+                        <details class="estudio-delete-confirm">
+                          <summary class="sim-row-action sim-row-action-danger">Eliminar estudio</summary>
+                          <div class="estudio-delete-body">
+                            <p>¿Eliminar este estudio? No se puede deshacer.</p>
+                            <form method="post" action="/leads/{{ selected_lead_id }}/simulador/estudios/{{ estudio.id_estudio }}/eliminar">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                              <button class="sim-row-action sim-row-action-danger" type="submit">Sí, eliminar</button>
+                            </form>
+                          </div>
+                        </details>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
+
     {% include "reunion_card.html" %}
 
     {% if can_write %}

@@ -378,6 +378,32 @@
 
   render();
 
+  /* ---- Estudio de pensión: eliminar fila y aviso al salir ---- */
+
+  const estudioFilaInput = document.getElementById("estudio-fila");
+  document.querySelectorAll("button[data-estudio-fila]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (estudioFilaInput) {
+        estudioFilaInput.value = btn.getAttribute("data-estudio-fila") || "";
+      }
+    });
+  });
+
+  const estudioNoGuardado = form.dataset.estudioNoGuardado === "1";
+  if (estudioNoGuardado) {
+    let enviando = false;
+    form.addEventListener("submit", function () {
+      enviando = true;
+    });
+    window.addEventListener("beforeunload", function (event) {
+      if (enviando) {
+        return;
+      }
+      event.preventDefault();
+      event.returnValue = "";
+    });
+  }
+
   /* En pantallas angostas el resultado queda debajo del formulario: se lleva a la vista. */
   const resultado = document.getElementById("resultado");
   if (resultado && resultado.dataset.hasResult && window.matchMedia("(max-width: 1100px)").matches) {

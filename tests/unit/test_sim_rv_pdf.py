@@ -216,7 +216,7 @@ def test_ficha_opcion_ii_con_aumento_temporal() -> None:
     assert b"Inflaci" in texto  # "Inflación Futura 4%"
     assert b"20,00" in texto  # pensión aumentada
     assert b"400.000" in texto  # $ Valor Actual de la pensión aumentada
-    assert b"449.946" in texto  # $ Valor Futuro (400.000 × 1,04³)
+    assert b"224.973" in texto  # $ Valor Futuro (200.000 × 1,04³, sobre la pensión base)
     assert b"2.760,00" in texto  # rescate Opción II
     assert b"200.000" in texto  # $ Valor Actual de la base
 

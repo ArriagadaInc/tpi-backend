@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="detail-page">
+    <div class="nav-back-row">
+      <a class="secondary btn-back" href="/simulador">← Volver al estudio de pensión</a>
+    </div>
+
+    {% if flash_message %}
+      <div class="notice {% if flash_message.kind == 'error' %}alert-error{% else %}notice-soft{% endif %}">
+        {{ flash_message.message }}
+      </div>
+    {% endif %}
+
+    <header class="sim-head">
+      <div class="sim-head-copy">
+        <p class="section-kicker">Estudios guardados</p>
+        <h2>Estudios de pensión</h2>
+        <p class="sim-disclaimer">Estudios sin lead que guardaste tú (o todos, si eres Socio).</p>
+      </div>
+    </header>
+
+    {% if not estudios %}
+      <section class="card empty-detail">
+        <h3>Aún no hay estudios guardados.</h3>
+      </section>
+    {% else %}
+      <section class="card">
+        <div class="table-wrap">
+          <table class="board-table wizard-table">
+            <thead>
+              <tr>
+                <th>Guardado</th>
+                {% if es_socio %}<th>Autor</th>{% endif %}
+                <th>Cliente</th>
+                <th>Simulaciones</th>
+                <th><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for estudio in estudios %}
+                <tr>
+                  <td>{{ estudio.fecha_guardado_label }}</td>
+                  {% if es_socio %}<td>{{ estudio.creado_por_nombre or estudio.creado_por_subject }}</td>{% endif %}
+                  <td>{{ estudio.nombre_cliente or '—' }}</td>
+                  <td>{{ estudio.n_simulaciones }}</td>
+                  <td class="sim-row-actions">
+                    <a class="sim-row-action" href="/simulador?estudio={{ estudio.id_estudio }}">Abrir</a>
+                    <details class="estudio-delete-confirm">
+                      <summary class="sim-row-action sim-row-action-danger">Eliminar estudio</summary>
+                      <div class="estudio-delete-body">
+                        <p>¿Eliminar este estudio? No se puede deshacer.</p>
+                        <form method="post" action="/simulador/estudios/{{ estudio.id_estudio }}/eliminar">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <button class="sim-row-action sim-row-action-danger" type="submit">Sí, eliminar</button>
+                        </form>
+                      </div>
+                    </details>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}
