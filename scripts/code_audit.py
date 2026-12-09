@@ -186,7 +186,7 @@ def check_dependencies() -> tuple[bool, list[str]]:
 
     content = req_file.read_text()
 
-    for package, (version_spec, description) in vulnerable.items():
+    for package, (_version_spec, description) in vulnerable.items():
         # Búsqueda simple de paquetes
         if re.search(rf"\b{package}\b", content, re.IGNORECASE):
             print_warning(f"{package}: {description}")

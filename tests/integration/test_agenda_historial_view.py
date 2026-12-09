@@ -22,6 +22,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from psycopg import connect
+from psycopg.errors import InsufficientPrivilege
 from psycopg.rows import dict_row
 
 from app.auth.models import AuthenticatedUser, UserRole
@@ -438,7 +439,7 @@ def test_view_privileges_public_and_app_only() -> None:
         with reader_conn.cursor() as cur:
             cur.execute("SELECT COUNT(*) AS total FROM tpi.v_historial_agenda")
             assert cur.fetchone()["total"] >= 0
-            with pytest.raises(Exception):
+            with pytest.raises(InsufficientPrivilege):
                 cur.execute("SELECT COUNT(*) AS total FROM tpi.auditoria")
 
     with get_db_connection(operation="integration.agenda_view.revoke") as conn:

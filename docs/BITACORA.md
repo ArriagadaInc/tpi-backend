@@ -22,6 +22,14 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-09 - Lint de seguridad y complejidad (CRM-CALIDAD-1-REGLAS-LINT)
+
+- Qué se hizo: `ruff` suma las reglas B (bugbear), S (seguridad, solo `app/`) y de complejidad (C901, PLR0912, PLR0915) con umbrales fijos (15, 60 y 15) en `pyproject.toml`. Se resolvieron los 26 hallazgos medidos: 3 B008 por configuración (`extend-immutable-calls` de FastAPI), 2 S110 (los `except Exception: pass` de la limpieza del snapshot ahora registran con `logger.debug`), 4 S608 (fragmentos constantes o identificadores internos, con `# noqa: S608` justificado y una prueba de valor hostil que viaja como parámetro), 1 B905 en `app/` (`zip(..., strict=True)`) y, en pruebas y scripts, 6 B017, 1 B905 y 1 B007.
+- Deuda anotada: las 4 funciones que superan los umbrales llevan `# noqa` de complejidad con una etiqueta `# CALIDAD:` que nombra la tarea que la paga (`CRM-CALIDAD-3-REFACTOR-SIMULADOR`, `CRM-CALIDAD-4-REFACTOR-LEADS`, `CRM-CALIDAD-5-REFACTOR-DATOS` y `motor-validado` para el motor matemático validado).
+- Baseline que solo baja: `tests/unit/test_quality_gates.py` fija los umbrales, exige etiqueta de tarea real en todo `noqa` de complejidad y lista las 22 funciones de `app/` de más de 80 líneas con su largo actual; falla si una crece, si aparece una nueva o si una deja de superar 80 líneas.
+- Impacto: en ejecución solo cambia un `logger.debug` nuevo en la limpieza de la conexión del snapshot y un `strict=True` que no puede fallar (las dos listas se llenan en el mismo ciclo); no cambia el comportamiento en producción.
+- Rollback: revertir el pull request (la configuración de lint y las anotaciones no afectan el runtime; los dos cambios de ejecución vuelven a su forma anterior).
+
 ### 2026-12-09 - Migración 012 aplicada en AWS DEV (CRM-SIM-3-ESTUDIO-MIGRACION, AC-6)
 
 - Qué se hizo: el humano aplicó la migración `012` (tabla `tpi.estudios_pension`) en AWS RDS DEV desde `08ed7ec`, con `tpi_admin` por el túnel y el script humano `C:	cplicar_012_dev.py`. El script comprueba la huella SHA-256 de los dos SQL (`5cc2ff749e58...` y `a6885d76ed27...`), simula primero con `ROLLBACK` (inserta y rechaza filas de prueba para cada restricción y prueba los privilegios de `tpi_app`: insertar, leer, actualizar y borrar), pide la frase `APLICAR 012`, hace `COMMIT` y verifica en una conexión nueva.

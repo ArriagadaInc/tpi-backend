@@ -75,12 +75,35 @@ target-version = "py312"
 exclude = [".git", "__pycache__", ".venv", "build", "dist"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "UP"]
+select = ["E", "F", "W", "I", "N", "UP", "B", "S", "C901", "PLR0912", "PLR0915"]
 ignore = ["E501"]  # Line too long - handled by formatter
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.pylint]
+max-statements = 60
+max-branches = 15
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency-injection and request-parameter callables return immutable
+# defaults, so B008 treats them as safe in default-argument position (AC-1).
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.Header",
+    "fastapi.Form",
+    "fastapi.File",
+    "fastapi.Body",
+    "fastapi.Security",
+]
 
 [tool.ruff.lint.per-file-ignores]
 "app/simulador_pension/*.py" = ["N803", "N806"]  # notación matemática (A, Q, P, N, D, ...)
 "tests/unit/test_adjuntos_s3_infra.py" = ["N803"]  # el doble imita los argumentos de boto3 (Bucket, Key...)
+"tests/**" = ["S", "C901", "PLR0912", "PLR0915"]  # B queda activa en tests (B007/B017/B905)
+"scripts/**" = ["S", "C901", "PLR0912", "PLR0915"]  # B queda activa en scripts (B007)
+"deployment/**" = ["S", "C901", "PLR0912", "PLR0915"]
 
 [tool.black]
 line-length = 100

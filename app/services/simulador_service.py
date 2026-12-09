@@ -255,7 +255,7 @@ def _rescate_opcion_ii(
     )
 
 
-def generar_pdf(
+def generar_pdf(  # noqa: PLR0915  # CALIDAD: CRM-CALIDAD-3-REFACTOR-SIMULADOR
     *,
     fecha_hora: datetime,
     ejecutivo: str,

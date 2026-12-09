@@ -31,7 +31,7 @@ def _validar_persona(p: Persona, rol: str) -> None:
         raise ValueError(f"{rol}: nacimiento debe ser datetime.date")
 
 
-def simular(
+def simular(  # noqa: C901, PLR0912  # CALIDAD: motor-validado
     *,
     fecha_simulacion: date,
     saldo_uf: float,

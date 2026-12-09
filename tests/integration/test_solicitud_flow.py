@@ -5,6 +5,7 @@ from decimal import Decimal
 from uuid import UUID
 
 import pytest
+from pydantic import ValidationError
 
 from app.database.healthcheck import full_health_check
 from app.models.solicitud import (
@@ -232,7 +233,7 @@ class TestValidationRules:
             pytest.skip("Catálogos no disponibles")
 
         # Crear request SIN aceptar términos (debería fallar en Pydantic)
-        with pytest.raises(Exception):  # ValueError de Pydantic
+        with pytest.raises(ValidationError):  # ValueError de Pydantic
             RegistrarSolicitudRequest(
                 persona=PersonaData(
                     rut="18666666-6",

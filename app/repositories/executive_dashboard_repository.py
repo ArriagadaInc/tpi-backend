@@ -18,6 +18,7 @@ safe-query pattern already used by ``SolicitudRepository.get_crm_solicitudes``.
 from __future__ import annotations
 
 import contextvars
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, time
@@ -42,6 +43,8 @@ from app.repositories.lead_activity_sql import (
     estancado_predicate,
     sin_asignar_predicate,
 )
+
+logger = logging.getLogger(__name__)
 
 _CRM_TZ = ZoneInfo("America/Santiago")
 
@@ -95,13 +98,13 @@ def dashboard_read_snapshot(operation: str = "executive_dashboard_snapshot") -> 
             _snapshot_conn.reset(token)
             try:
                 conn.rollback()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("No se pudo hacer rollback de la conexion del snapshot: %s", exc)
             try:
                 conn.isolation_level = previous_isolation
                 conn.read_only = previous_read_only
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("No se pudo restaurar el estado de la conexion del snapshot: %s", exc)
 
 
 class ExecutiveDashboardRepository:
@@ -458,7 +461,7 @@ class ExecutiveDashboardRepository:
                     ) AS primera_gestion
                     WHERE l.fecha_ingreso >= %s
                 ) pg ON TRUE
-            """
+            """  # noqa: S608 - _NOTE_TS_EXPR es una constante del modulo; el patron y el cutover viajan por %s
             gestion_params = [
                 _NOTE_TS_PATTERN,
                 datetime.combine(cutover, time.min, tzinfo=_CRM_TZ),

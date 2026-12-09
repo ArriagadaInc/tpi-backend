@@ -910,7 +910,9 @@ async def lead_status_update(request: Request, lead_id: str):
 
 
 @router.post("/leads/{lead_id}/comments", response_class=HTMLResponse)
-async def lead_comment_append(request: Request, lead_id: str):
+async def lead_comment_append(  # noqa: C901, PLR0912, PLR0915
+    request: Request, lead_id: str
+):  # CALIDAD: CRM-CALIDAD-4-REFACTOR-LEADS
     if not _require_web_user(request):
         return RedirectResponse(url="/login", status_code=307)
     user = _require_web_user(request)

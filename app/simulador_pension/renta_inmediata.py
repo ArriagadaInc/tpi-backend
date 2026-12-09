@@ -70,7 +70,7 @@ def calcular(
         elegible.append(np.ones(n) if h.invalidez != "no" else por_edad)
 
     if ss is not None:
-        con_derecho_comun = [e for e, h in zip(elegible, hijos) if h.comun]
+        con_derecho_comun = [e for e, h in zip(elegible, hijos, strict=True) if h.comun]
         hay_comun = np.maximum.reduce(con_derecho_comun) if con_derecho_comun else np.zeros(n)
         sobrevivencia = ss[:n] * (
             PCT_CONYUGE - (PCT_CONYUGE - PCT_CONYUGE_CON_HIJO_COMUN) * hay_comun

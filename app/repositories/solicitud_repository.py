@@ -103,7 +103,7 @@ class SolicitudRepository:
     """
 
     @staticmethod
-    def _build_crm_query_filters(
+    def _build_crm_query_filters(  # noqa: C901, PLR0912  # CALIDAD: CRM-CALIDAD-5-REFACTOR-DATOS
         *,
         search: str | None = None,
         estado_lead: str | None = None,
@@ -1460,7 +1460,7 @@ class SolicitudRepository:
                 END
             WHERE id_lead = %s{ownership_sql}
             RETURNING id_lead
-        """
+        """  # noqa: S608 - {ownership_sql} es una constante fija (vacia o con marcadores %s); el texto del usuario viaja por %s
         with get_db_connection(operation="append_lead_comment") as conn:
             with conn.cursor() as cur:
                 cur.execute(query, params)
