@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-SIM-3-ESTUDIO-MIGRACION",
+  "created_at": "2026-12-09T16:13:31Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612091612-deployer-sup1f73bb",
+  "pr_number": 165,
+  "reviewed_sha": "edc2485bdc45ea06e8701fe89c498a5fe1669a6c",
+  "reviewed_tree": "f4b859ddf86bab10085a911d4688eb4a40be9f0d",
+  "release_sha": "08ed7ec501fffd861606f9935228f649a5d33bee",
+  "release_tree": "f4b859ddf86bab10085a911d4688eb4a40be9f0d",
+  "main_parent_sha": "585586ce19e83c25f46c3c398f805faa5b5d9873",
+  "method": "squash",
+  "match_head_commit_used": true
+}

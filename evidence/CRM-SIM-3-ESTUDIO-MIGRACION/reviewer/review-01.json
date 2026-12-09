@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-SIM-3-ESTUDIO-MIGRACION",
+  "created_at": "2026-12-09T16:11:34Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612091608-reviewer-sup36c3a7",
+  "reviewed_sha": "edc2485bdc45ea06e8701fe89c498a5fe1669a6c",
+  "reviewed_tree": "f4b859ddf86bab10085a911d4688eb4a40be9f0d",
+  "pr_number": 165,
+  "ci": {
+    "run_id": "48342946766",
+    "conclusion": "success",
+    "head_sha": "edc2485bdc45ea06e8701fe89c498a5fe1669a6c",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "tests/integration/test_estudios_pension_migration.py",
+      "summary": "En CI tpi_app es propietario o superusuario, por lo que la prueba de integracion no puede fijar el conjunto exacto de privilegios; queda cubierto por la prueba de texto del SQL y por el postflight humano (AC-6).",
+      "required_action": "Ninguna; verificar privilegios en el postflight del Human Gate."
+    }
+  ],
+  "checks": [
+    {
+      "name": "ci_green_exact_sha: run 48342946766 success sobre edc2485; 5 jobs pass",
+      "result": "PASS"
+    },
+    {
+      "name": "scope: 16 archivos del PR dentro de scope.paths; sin cambios en app, deployment ni migraciones 001-011",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: 012 forward transaccional, preflight de 4 condiciones, columnas, CHECK, FK CASCADE, indices parciales, COMMENT de datos personales, REVOKE PUBLIC y GRANT de 4 privilegios solo sobre la tabla nueva",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: 012 reversa transaccional, idempotente, aborta con filas, toca solo objetos propios; pruebas de texto e integracion presentes",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3/AC-4: bootstrap de pruebas con la forma final; reinicio DEV borra estudios ligados a lead antes de leads y no toca los sin lead",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: documentacion de docs/database, CHANGELOG y BITACORA presente; nota de supresion de datos; sin secretos ni datos reales",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "AC-6 (aplicacion en AWS DEV por el humano) pendiente por diseno: clase D, Human Gate; DELETE concedido por diseno a tpi_app solo sobre la tabla nueva, mitigado por tabla nueva y vacia y reversa que se niega a borrar con filas."
+  ]
+}

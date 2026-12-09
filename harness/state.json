@@ -13,107 +13,19 @@
     "deployer": null
   },
   "worktrees": [],
-  "updated_at": "2026-12-04T00:38:50Z",
+  "updated_at": "2026-12-09T16:13:56Z",
   "last_transition": {
-    "at": "2026-12-04T00:38:50Z",
+    "at": "2026-12-09T16:13:56Z",
     "transition": "close",
     "event": "close",
     "from": "DONE",
     "to": "IDLE",
     "actor": "system",
     "runtime": "claude",
-    "session_id": "claude-202612040035-deployer-supf40b4f",
+    "session_id": "claude-202612091612-deployer-sup1f73bb",
     "evidence": null
   },
   "history": [
-    {
-      "at": "2026-12-03T20:19:27Z",
-      "transition": "review_approve",
-      "event": "review_approve",
-      "from": "REVIEWING",
-      "to": "REVIEW_APPROVED",
-      "actor": "reviewer",
-      "runtime": "claude",
-      "session_id": "claude-202612032016-reviewer-supb7a7f0",
-      "evidence": "evidence/CRM-SIM-2-SIN-LEAD/reviewer/review-01.json"
-    },
-    {
-      "at": "2026-12-03T20:20:11Z",
-      "transition": "start_merge",
-      "event": "start_merge",
-      "from": "REVIEW_APPROVED",
-      "to": "MERGING",
-      "actor": "deployer",
-      "runtime": "claude",
-      "session_id": "claude-202612032019-deployer-supf8240f",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-03T20:21:40Z",
-      "transition": "merged_deploy",
-      "event": "merged",
-      "from": "MERGING",
-      "to": "PREPARING_DEPLOYMENT",
-      "actor": "deployer",
-      "runtime": "claude",
-      "session_id": "claude-202612032019-deployer-supf8240f",
-      "evidence": "evidence/CRM-SIM-2-SIN-LEAD/deployment/merge-01.json"
-    },
-    {
-      "at": "2026-12-03T21:45:03Z",
-      "transition": "preparation_failed",
-      "event": "preparation_failed",
-      "from": "PREPARING_DEPLOYMENT",
-      "to": "BLOCKED_HUMAN",
-      "actor": "deployer",
-      "runtime": "claude",
-      "session_id": "claude-202612032136-deployer-sup696ca7",
-      "evidence": "evidence/CRM-SIM-2-SIN-LEAD/deployment/failure-01.json"
-    },
-    {
-      "at": "2026-12-03T21:49:53Z",
-      "transition": "resolve_to_preparing",
-      "event": "human_resolve",
-      "from": "BLOCKED_HUMAN",
-      "to": "PREPARING_DEPLOYMENT",
-      "actor": "human",
-      "runtime": null,
-      "session_id": null,
-      "evidence": "evidence/CRM-SIM-2-SIN-LEAD/approvals/resolution-01.json"
-    },
-    {
-      "at": "2026-12-03T22:20:24Z",
-      "transition": "preparation_failed",
-      "event": "preparation_failed",
-      "from": "PREPARING_DEPLOYMENT",
-      "to": "BLOCKED_HUMAN",
-      "actor": "deployer",
-      "runtime": "claude",
-      "session_id": "claude-202612032217-deployer-sup9dc6fe",
-      "evidence": "evidence/CRM-SIM-2-SIN-LEAD/deployment/failure-02.json"
-    },
-    {
-      "at": "2026-12-03T22:33:47Z",
-      "transition": "resolve_to_preparing",
-      "event": "human_resolve",
-      "from": "BLOCKED_HUMAN",
-      "to": "PREPARING_DEPLOYMENT",
-      "actor": "human",
-      "runtime": null,
-      "session_id": null,
-      "evidence": "evidence/CRM-SIM-2-SIN-LEAD/approvals/resolution-02.json"
-    },
-    {
-      "at": "2026-12-03T23:06:31Z",
-      "transition": "preparation_failed",
-      "event": "preparation_failed",
-      "from": "PREPARING_DEPLOYMENT",
-      "to": "BLOCKED_HUMAN",
-      "actor": "deployer",
-      "runtime": "claude",
-      "session_id": "claude-202612032304-deployer-supe2521b",
-      "evidence": "evidence/CRM-SIM-2-SIN-LEAD/deployment/failure-03.json"
-    },
     {
       "at": "2026-12-03T23:23:39Z",
       "transition": "resolve_to_developing",
@@ -244,6 +156,94 @@
       "actor": "system",
       "runtime": "claude",
       "session_id": "claude-202612040035-deployer-supf40b4f",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-09T15:30:47Z",
+      "transition": "activate_task",
+      "event": "activate_task",
+      "from": "IDLE",
+      "to": "NEW",
+      "actor": "human",
+      "runtime": null,
+      "session_id": null,
+      "evidence": null
+    },
+    {
+      "at": "2026-12-09T15:35:51Z",
+      "transition": "start_development",
+      "event": "start_development",
+      "from": "NEW",
+      "to": "DEVELOPING",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612091532-developer-sup89f53f",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-09T16:08:34Z",
+      "transition": "submit_for_review",
+      "event": "submit_for_review",
+      "from": "DEVELOPING",
+      "to": "READY_FOR_REVIEW",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612091532-developer-sup89f53f",
+      "evidence": "evidence/CRM-SIM-3-ESTUDIO-MIGRACION/developer/developer-01.json"
+    },
+    {
+      "at": "2026-12-09T16:09:34Z",
+      "transition": "start_review",
+      "event": "start_review",
+      "from": "READY_FOR_REVIEW",
+      "to": "REVIEWING",
+      "actor": "reviewer",
+      "runtime": "claude",
+      "session_id": "claude-202612091608-reviewer-sup36c3a7",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-09T16:11:54Z",
+      "transition": "review_approve",
+      "event": "review_approve",
+      "from": "REVIEWING",
+      "to": "REVIEW_APPROVED",
+      "actor": "reviewer",
+      "runtime": "claude",
+      "session_id": "claude-202612091608-reviewer-sup36c3a7",
+      "evidence": "evidence/CRM-SIM-3-ESTUDIO-MIGRACION/reviewer/review-01.json"
+    },
+    {
+      "at": "2026-12-09T16:12:35Z",
+      "transition": "start_merge",
+      "event": "start_merge",
+      "from": "REVIEW_APPROVED",
+      "to": "MERGING",
+      "actor": "deployer",
+      "runtime": "claude",
+      "session_id": "claude-202612091612-deployer-sup1f73bb",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-09T16:13:53Z",
+      "transition": "merged_no_deploy",
+      "event": "merged",
+      "from": "MERGING",
+      "to": "DONE",
+      "actor": "deployer",
+      "runtime": "claude",
+      "session_id": "claude-202612091612-deployer-sup1f73bb",
+      "evidence": "evidence/CRM-SIM-3-ESTUDIO-MIGRACION/deployment/merge-01.json"
+    },
+    {
+      "at": "2026-12-09T16:13:56Z",
+      "transition": "close",
+      "event": "close",
+      "from": "DONE",
+      "to": "IDLE",
+      "actor": "system",
+      "runtime": "claude",
+      "session_id": "claude-202612091612-deployer-sup1f73bb",
       "evidence": null
     }
   ]

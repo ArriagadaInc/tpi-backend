@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-SIM-3-ESTUDIO-MIGRACION",
+  "created_at": "2026-12-09T16:08:00Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612091532-developer-sup89f53f",
+  "head_sha": "edc2485bdc45ea06e8701fe89c498a5fe1669a6c",
+  "branch": "harness/CRM-SIM-3-ESTUDIO-MIGRACION-estudios-pension",
+  "pr_number": 165,
+  "change_class": "D",
+  "tests": {
+    "command": "Local (worktree, sin PostgreSQL): ruff check scripts/dev_reset_leads.py scripts/init_test_database.py tests/unit/test_dev_reset_leads.py tests/unit/test_estudios_pension_migration_scripts.py tests/integration/test_estudios_pension_migration.py PASS; black --check (mismos archivos) PASS; python -m pytest tests/unit/test_dev_reset_leads.py tests/unit/test_estudios_pension_migration_scripts.py --no-cov -q -> 34 passed. Los tests de integracion (test_estudios_pension_migration.py, 11 tests) requieren PostgreSQL y corren en CI. CI PR #165 (ubuntu, Python 3.12, servicio postgres:15) sobre edc2485: Tests PASS (pytest tests/ --cov=app --cov-fail-under=85), Lint & Format PASS, Security Audit PASS, Docker Build PASS, Release Tooling Validation PASS.",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "scripts/sql/012_create_estudios_pension.sql transaccional (BEGIN/COMMIT) con preflight que aborta con mensaje claro si falta el esquema tpi, si falta tpi.leads, si falta el rol tpi_app o si tpi.estudios_pension ya existe (el 012 estaba libre: inspeccionado scripts/sql y la historia git; no se tocan 001-011). Crea tpi.estudios_pension con id_estudio UUID PK DEFAULT gen_random_uuid(), id_lead UUID NULL FK a tpi.leads(id_lead) ON DELETE CASCADE, creado_por_subject TEXT NOT NULL (CHECK 1..150), creado_por_nombre TEXT (CHECK <=150), actualizado_por_subject TEXT, nombre_cliente VARCHAR(120) (CHECK solo sin lead), datos_fijos JSONB NOT NULL (CHECK objeto y <=8192 bytes), simulaciones JSONB NOT NULL (CHECK CASE arreglo de 1..10 y <=8192 bytes), version_esquema SMALLINT NOT NULL DEFAULT 1, created_at/updated_at TIMESTAMPTZ NOT NULL DEFAULT now(). Indices parciales (id_lead, updated_at DESC) y (creado_por_subject, updated_at DESC). COMMENT ON TABLE que declara datos personales. REVOKE ALL FROM PUBLIC y GRANT SELECT, INSERT, UPDATE, DELETE solo a tpi_app sobre esta tabla; no toca tpi.auditoria, tpi.leads ni otra tabla. Verificado por test_estudios_pension_migration_scripts.py y test_estudios_pension_migration.py::test_forward_migration_aplica_y_verifica."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "scripts/sql/012_drop_estudios_pension.sql transaccional e idempotente: aborta con mensaje claro si la tabla tiene filas; revoca los privilegios de tpi_app y de PUBLIC, elimina los dos indices y la tabla; no toca ninguna otra tabla. Pruebas de texto (test_estudios_pension_migration_scripts.py) y de integracion que aplican forward/reversa contra PostgreSQL (test_estudios_pension_migration.py) y demuestran: un estudio valido se inserta; 0 y 11 simulaciones se rechazan (CheckViolation); simulaciones no-arreglo y datos_fijos no-objeto se rechazan (CheckViolation); un JSON de mas de 8192 bytes se rechaza (CheckViolation); nombre_cliente con id_lead se rechaza y sin id_lead se acepta; un id_lead inexistente se rechaza (ForeignKeyViolation); borrar el lead borra sus estudios (CASCADE) y no toca los sin lead; aplicar dos veces el forward aborta por preflight (RaiseException 'ya existe'); la reversa con filas aborta (RaiseException) y sin filas funciona; tpi_app tiene SELECT/INSERT/UPDATE/DELETE y PUBLIC ninguno (aclexplode grantee=0)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "scripts/init_test_database.py crea tpi.estudios_pension con la misma forma final de la migracion 012 (columnas, restricciones e indices), para que las pruebas de integracion de CRM-SIM-3-ESTUDIO-PENSION tengan el esquema; el resto del bootstrap no cambia. Las pruebas existentes de la base siguen pasando en CI (job Tests verde)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "scripts/dev_reset_leads.py conoce la tabla: tpi.estudios_pension se agrega a DEPENDIENTES_CONOCIDOS (la inspeccion via cierre_dependientes la cuenta), el borrado agrega DELETE FROM tpi.estudios_pension WHERE id_lead IS NOT NULL antes de borrar tpi.leads (hijos primero; los estudios sin lead no se tocan) y contar() suma 'estudios_pension (ligados a un lead)' a la simulacion. tests/unit/test_dev_reset_leads.py::test_borrar_todo_vacia_las_dependientes_antes_de_leads_y_personas actualizado para incluir la tabla y verificar el filtro id_lead IS NOT NULL; ninguna prueba se debilita."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Actualizados docs/database/02_PHYSICAL_SCHEMA.md (seccion de tpi.estudios_pension con tabla de columnas, indices, FK CASCADE y nota de datos personales; fila nueva en el mapa de relaciones y mencion de la divergencia de la unica FK con CASCADE), 04_MIGRATIONS.md (inventario de 012 y su reversa marcados versionado y NO aplicado en AWS DEV; seccion Notas sobre 012 con el procedimiento de aplicacion/reversa), 05_SECURITY_ACCESS.md (fila de la matriz y nota de que es la primera tabla nueva con DELETE para tpi_app y por que, mas la nota de CRM-NO-CONTACTAR-1), 01_ARCHITECTURE.md (tabla y su rol), 08_DEV_DATA_INVENTORY.md (fila del inventario, orden de borrado y nota de que los estudios sin lead no se borran con el reinicio), 03_BUSINESS_RULES.md (reglas de 1..10 simulaciones, nombre solo sin lead, un estudio vive hasta que se elimina), docs/database/README.md (modelo), CHANGELOG.md y docs/BITACORA.md (impacto y rollback). Los datos de ejemplo son ficticios."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_verification",
+      "evidence": "Aplicacion en AWS DEV por el humano con tpi_admin y el migration candidate congelado (SHA exacto de main): comprobacion previa (tpi.estudios_pension no existe), preflight, aplicacion unica y postflight (columnas, restricciones, indices, FK con CASCADE, tpi_app con SELECT/INSERT/UPDATE/DELETE solo sobre esta tabla, PUBLIC sin privilegios, auditoria y demas tablas intactas, 0 filas) y prueba de humo transaccional con ROLLBACK. Requires_human_acceptance y change_class D (fuera del alcance de desarrollo)."
+    }
+  ],
+  "files_changed": [
+    "scripts/sql/012_create_estudios_pension.sql (nuevo, forward)",
+    "scripts/sql/012_drop_estudios_pension.sql (nuevo, reversa)",
+    "scripts/init_test_database.py (tpi.estudios_pension forma final)",
+    "scripts/dev_reset_leads.py (DEPENDIENTES_CONOCIDOS + borrar_todo + contar)",
+    "tests/unit/test_estudios_pension_migration_scripts.py (nuevo, contrato estatico de 012)",
+    "tests/integration/test_estudios_pension_migration.py (nuevo, forward/reversa y restricciones)",
+    "tests/unit/test_dev_reset_leads.py (test_borrar_todo actualizado)",
+    "docs/database/01_ARCHITECTURE.md",
+    "docs/database/02_PHYSICAL_SCHEMA.md",
+    "docs/database/03_BUSINESS_RULES.md",
+    "docs/database/04_MIGRATIONS.md",
+    "docs/database/05_SECURITY_ACCESS.md",
+    "docs/database/08_DEV_DATA_INVENTORY.md",
+    "docs/database/README.md",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "Clase D: migracion aditiva aplicada por el humano en AWS DEV; no sigue fast path y tras el merge la transicion obligatoria es merged_non_fast_path hacia BLOCKED_HUMAN.",
+    "No se modifica app/**, deployment/**, IAM ni dependencias (el uso de la tabla es CRM-SIM-3-ESTUDIO-PENSION).",
+    "No se modifican las migraciones 001 a 011 ni sus reversas; el numero 012 estaba libre (inspeccionado scripts/sql y la historia git).",
+    "tpi_app recibe SELECT, INSERT, UPDATE y DELETE solo sobre tpi.estudios_pension y ningun privilegio nuevo sobre tpi.auditoria, tpi.leads ni otra tabla.",
+    "La verificacion exacta del conjunto de privilegios de tpi_app en integracion no es fiable en CI (tpi_app es superusuario/propietario alli); queda fijada por la prueba de texto y la verificara el postflight humano en DEV.",
+    "Sin secretos, claves ni usuarios reales en el repositorio; los ejemplos son ficticios."
+  ],
+  "migrations_included": true
+}
