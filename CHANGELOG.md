@@ -8,6 +8,11 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ## [Unreleased]
 
+> **Recorte del release de CRM-CALIDAD-3 (2026-12-09):** el refactor de
+> `CRM-CALIDAD-3-REFACTOR-SIMULADOR` (PR #170) no pudo publicarse con el SHA original
+> (`1c12319`) por 3 vulnerabilidades `HIGH` en `sqlite` de la imagen; este release se
+> recorta para incluir, junto con la funcionalidad, la imagen corregida del PR #171.
+
 > **Recorte del release de CRM-SIM-2 (2026-12-03):** la calculadora sin lead de
 > `CRM-SIM-2-SIN-LEAD` (PR #159) no pudo publicarse con el SHA original por
 > vulnerabilidades `HIGH` en las imágenes; este release se recorta para incluir, junto
