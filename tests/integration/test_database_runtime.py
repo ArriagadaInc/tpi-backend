@@ -11,12 +11,11 @@ from uuid import UUID, uuid4
 
 import pytest
 from psycopg import connect
-from psycopg.errors import ForeignKeyViolation
 from psycopg.rows import dict_row
 
 from app.auth.models import AuthenticatedUser
 from app.config import get_settings
-from app.database import DatabaseAppError
+from app.database import DatabaseAppError, DatabaseQueryError
 from app.database.connection import get_db_connection
 from app.database.healthcheck import check_database_connection, full_health_check
 from app.models.lead_assignment import (
@@ -774,7 +773,7 @@ def test_transaction_rollback_on_failure_leaves_no_residual_data(
     tracked_entities["ruts"].add(rut)
     invalid_afp_id = UUID("00000000-0000-0000-0000-000000000001")
 
-    with pytest.raises(ForeignKeyViolation):
+    with pytest.raises(DatabaseQueryError):
         with get_db_connection(operation="integration.rollback") as conn:
             with conn.cursor() as cur:
                 cur.execute(
