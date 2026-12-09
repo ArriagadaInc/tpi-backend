@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "kind": "failure",
+  "task_id": "CRM-CALIDAD-3-REFACTOR-SIMULADOR",
+  "created_at": "2026-12-09T18:47:41Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612091845-deployer-sup6e357f",
+  "state": "PREPARING_DEPLOYMENT",
+  "action": "publish a ECR del release SHA 1c12319c71cb19f0068406ac9b2143587489f8f7 (workflow publish-dev-ecr-images.yml); verificacion del resultado del run existente",
+  "resource": "GitHub Actions run 48373818357 (workflow_dispatch, source_sha = release SHA, creado 2026-12-09T18:26:26Z); imagenes ECR tpi-dev-app / tpi-dev-caddy",
+  "principal": "gh (solo lectura) por esta sesion; no se lanzo ningun run nuevo ni se escribio en AWS/GitHub",
+  "error": "El run 48373818357 completo 5/6 jobs en success (autorizacion, tests, lint, security audit, docker build) y fallo en el job 'Publish immutable images and release bundle', paso 'Wait for ECR scans and fail closed on findings' (exit code 1). El log muestra 3 hallazgos HIGH (CVE-2026-119373, CVE-2026-119374, CVE-2026-119379; paquete sqlite 3.53.4-r0, corregido en 3.54.0) en el escaneo ECR de una de las dos imagenes; la salida recortada no identifica cual. Son paquetes del sistema base de la imagen, no del codigo revisado (el cambio es un refactor de app/services y tests).",
+  "failure_class": "release_candidate",
+  "classification": "Scan HIGH/CRITICAL distinto de 0: STOP segun tpi-release-candidate seccion 7 (preparation_failed). No es AccessDenied ni defecto del codigo revisado. El run fallido deja imagenes inmutables con tag = release SHA en ECR; no se construyo bundle ni se hizo S3/AV: no hay candidate. El environment sigue en la version observada (h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1, Ready/Green/Ok).",
+  "recommendation": "El humano decide: actualizar los paquetes base de las imagenes (sqlite a 3.54.0 o posterior) mediante una tarea nueva con su revision, o aceptar el riesgo por una via formal del Harness. Relanzar el publish sobre el mismo SHA reproduciria el mismo escaneo salvo que el feed de la base ya tenga el parche (el tag es IMMUTABLE, asi que un reintento sobre el mismo SHA tampoco puede reemplazar la imagen).",
+  "residues": [
+    "imagenes ECR con tag 1c12319c71cb19f0068406ac9b2143587489f8f7 en tpi-dev-app y tpi-dev-caddy (inmutables, inertes; el Harness no puede borrarlas)"
+  ],
+  "access_denied": false,
+  "rollback_executed": false,
+  "environment_mutated": false,
+  "aws_writes": [],
+  "github_writes": []
+}

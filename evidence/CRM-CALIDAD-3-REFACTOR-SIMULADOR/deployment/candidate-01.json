@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "kind": "candidate",
+  "task_id": "CRM-CALIDAD-3-REFACTOR-SIMULADOR",
+  "created_at": "2026-12-09T19:37:15Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612091920-deployer-sup5b40fb",
+  "release_sha": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "environment": "tpi-backoffice-dev-green",
+  "publish_run": {
+    "run_id": 48385292121,
+    "conclusion": "success",
+    "status": "completed",
+    "head_sha": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+    "source_sha": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+    "workflow": "Publish immutable DEV images to ECR",
+    "url": "https://github.com/ArriagadaInc/tpi-backend/actions/runs/48385292121",
+    "event": "workflow_dispatch",
+    "run_attempt": 1,
+    "jobs": "6/6 completed/success",
+    "artifact": {
+      "name": "tpi-dev-ecr-1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+      "manifest_runtime_git_sha": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+      "generated_at": "2026-12-09T19:35:05Z"
+    },
+    "note": "Segundo run de publish de la tarea. El run 48373818357 (release SHA 1c12319) fallo en el scan por sqlite en la imagen base; el PR 171 fijo sqlite-libs y este run, sobre el release SHA 1e5426a, paso el scan con 0 hallazgos. El bundle embebido en el artifact usa el template no domain-locked y no es el desplegable; el desplegable es el domain-locked construido localmente con los digests del manifest."
+  },
+  "images": {
+    "app": {
+      "repository": "tpi-dev-app",
+      "digest": "sha256:3b783e39397e39a6a49d844fa2185e9bf4e791fb24f921e43f4ad7f0d2b2392d",
+      "tag": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+      "manifest_media_type": "application/vnd.docker.distribution.manifest.v2+json",
+      "scan": {
+        "status": "COMPLETE",
+        "completed_at": "2026-12-09T19:34:49Z",
+        "critical": 0,
+        "high": 0
+      }
+    },
+    "caddy": {
+      "repository": "tpi-dev-caddy",
+      "digest": "sha256:9750cbb4f1f6205e9b69226e5fd71838744b4398bf4930f2946cf16cf501b97b",
+      "tag": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+      "manifest_media_type": "application/vnd.docker.distribution.manifest.v2+json",
+      "scan": {
+        "status": "COMPLETE",
+        "completed_at": "2026-12-09T19:34:24Z",
+        "critical": 0,
+        "high": 0
+      }
+    }
+  },
+  "bundle": {
+    "sha256": "8f5cd611b1b7c2141292d627510e8e255fa8986391cd0185df7bc25221bf834d",
+    "checksum_sha256_b64": "j1zWEbG3whQSktYnUQ6OJV+omGORzQGF33vCUiG/g00=",
+    "artifact_type": "domain-locked",
+    "reproducible": true,
+    "size_bytes": 4917,
+    "entries": [
+      "docker-compose.yml"
+    ],
+    "path": ".harness-release/h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1.zip",
+    "builder_manifest": ".harness-release/h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1.manifest.json",
+    "runtime_git_sha": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+    "reverification": "Segunda construccion independiente (check-h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1.zip) con los mismos digests del manifest del publish run: sha256 identico. El compose referencia las imagenes por digest y los dominios literales dev.tupensioninteligente.cl y backoffice.dev.tupensioninteligente.cl. El template de deployment/ del arbol de trabajo es identico al del release SHA (git diff vacio)."
+  },
+  "s3": {
+    "bucket": "elasticbeanstalk-us-east-2-821656895812",
+    "key": "tpi-backoffice/dev-releases/h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1/8f5cd611b1b7c2141292d627510e8e255fa8986391cd0185df7bc25221bf834d.zip",
+    "checksum_sha256": "j1zWEbG3whQSktYnUQ6OJV+omGORzQGF33vCUiG/g00=",
+    "checksum_type": "FULL_OBJECT",
+    "version_id": null,
+    "content_length": 4917,
+    "etag": "5d8ab8a43408dfce5958562def27c3a5",
+    "server_side_encryption": "AES256",
+    "if_none_match": "*",
+    "key_absent_before_put": true,
+    "absence_check": "describe-application-versions previo devolvio lista vacia para el label; put-object con --if-none-match * (key nueva, content-addressed) aceptado.",
+    "post_put_head_object": "ChecksumSHA256 j1zWEbG3whQSktYnUQ6OJV+omGORzQGF33vCUiG/g00= (== base64 del sha256 del bundle local), ContentLength 4917, FULL_OBJECT."
+  },
+  "application_version": {
+    "label": "h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1",
+    "status": "UNPROCESSED",
+    "created_at": "2026-12-09T19:36:30Z",
+    "flags": "--no-process --no-auto-create-application",
+    "label_absent_before_create": true,
+    "source_bundle": {
+      "bucket": "elasticbeanstalk-us-east-2-821656895812",
+      "key": "tpi-backoffice/dev-releases/h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1/8f5cd611b1b7c2141292d627510e8e255fa8986391cd0185df7bc25221bf834d.zip"
+    },
+    "source_bundle_matches_s3": true
+  },
+  "environment_observed": {
+    "version_label": "h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-04T00:04:27Z",
+    "platform": "64bit Amazon Linux 2023 v4.13.6 running Docker",
+    "caller_account": "821656895812",
+    "note": "Observado al inicio del preflight y de nuevo tras crear la AV: VersionLabel y DateUpdated sin cambio. CodePipeline tpi-backoffice-dev-promotion: transicion inbound de Promote deshabilitada."
+  },
+  "lkg": {
+    "version_label": "h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1",
+    "status": "UNPROCESSED",
+    "release_sha": "e09cc5e98a4b8bfa85974d1ef268c854f9ca44f2",
+    "images": [
+      {
+        "repository": "tpi-dev-app",
+        "digest": "sha256:2becd6a6aba947b42b569e956aae9e018d42814385576a9b7f0a7a9407ccef1d",
+        "present": true
+      },
+      {
+        "repository": "tpi-dev-caddy",
+        "digest": "sha256:0f963bfba1fe8bb0f1e37fdd6c9c9b5307fe6d0ff0bdb5e57a8cfa3e438f42f0",
+        "present": true
+      }
+    ],
+    "option_settings_required": false,
+    "source_bundle": {
+      "bucket": "elasticbeanstalk-us-east-2-821656895812",
+      "key": "tpi-backoffice/dev-releases/h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1/f8e7c303957e9a9baefd0631e1914b26c6287f9b2dd70f09b6dadc178c023b62.zip",
+      "checksum_sha256": "+OfDA5V+mpuu/QYx4ZFLJsYof5st1w8JttrcF4wCO2I=",
+      "bundle_sha256": "f8e7c303957e9a9baefd0631e1914b26c6287f9b2dd70f09b6dadc178c023b62",
+      "content_length": 4917
+    },
+    "digests_source": "evidence/CRM-SIM-2-SIN-LEAD (candidate del release e09cc5e); re-verificados en esta sesion: ECR describe-images (ACTIVE, tag e09cc5e, ambos digests) y AV SourceBundle (describe-application-versions, mismo key).",
+    "selected_by": "observacion de describe-environments en el preflight (no por timestamp ni por documento)"
+  },
+  "smoke_plan": [
+    {
+      "name": "public_https",
+      "method": "GET",
+      "url": "https://dev.tupensioninteligente.cl/",
+      "expect_status": 200
+    },
+    {
+      "name": "backoffice_login",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/login",
+      "expect_status": 200
+    },
+    {
+      "name": "api_catalogs",
+      "method": "GET",
+      "url": "https://dev.tupensioninteligente.cl/api/v1/catalogs",
+      "expect_status": 200
+    },
+    {
+      "name": "simulador_requires_auth",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/simulador",
+      "expect": "sin sesion: redirect 307 a /login (nunca 200 ni formulario)"
+    },
+    {
+      "name": "leads_requires_auth",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/leads",
+      "expect": "redirect a /login o 401/403"
+    },
+    {
+      "name": "static_css",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/static/css/app.css",
+      "expect_status": 200
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "check": "ninguna respuesta redirige a genialabs.cl"
+    },
+    {
+      "name": "runtime_identity_chain",
+      "check": "VersionLabel = h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1 -> AV SourceBundle = key S3 del candidate -> ChecksumSHA256 j1zWEbG3whQSktYnUQ6OJV+omGORzQGF33vCUiG/g00= -> digests app 3b783e39... / caddy 9750cbb4..."
+    },
+    {
+      "name": "log_counts",
+      "check": "aws-observability: solo conteos de indicadores de PII/variables sensibles y de errores en logs; ausencia de Traceback en api y backoffice. Riesgo conocido: posible falsa alarma del indicador fuerte de secretos por lineas de acceso de Caddy (HARNESS-LOGS-FALSOS-POSITIVOS-CADDY). El nombre del cliente no debe aparecer en logs."
+    },
+    {
+      "name": "human_AC-6",
+      "check": "Aceptacion humana en AWS DEV (refactor puro, sin cambio de comportamiento): desde un lead y sin lead, descargar un PDF simple y uno con aumento temporal y compararlos con los PDF que el humano guardo antes con los mismos datos (mismo contenido; solo cambia la fecha); Simular muestra el mismo resultado de siempre; el historial del lead registra la simulacion; la linea de tiempo del lead no cambia. Pendiente de approve.py accept."
+    }
+  ],
+  "deployment_plan": {
+    "commands": [
+      "python scripts/harness/aws_guard.py elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1"
+    ],
+    "type": "version-only",
+    "option_settings_used": false,
+    "environment_properties_required": [],
+    "database_changes": "Ninguna (change_class A: refactor de app/services y tests, sin migracion ni cambio de esquema).",
+    "preconditions": [
+      "Human Gate aprobado para release_sha 1e5426a2cf0fc0d1796e896580ce593adf24e99c y AV h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1.",
+      "Preflight inmediato antes del cutover: cuenta, region, environment Ready/Green/Ok con VersionLabel = LKG (h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1), sin update en curso, AV existe, digests del candidate y del LKG presentes en ECR."
+    ],
+    "wait": "describe-environments cada 30 s, maximo 30 min; describe-events --max-records 20; exito = VersionLabel exacta h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1 + Ready/Green/Ok."
+  },
+  "rollback_plan": {
+    "version_label": "h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1",
+    "commands": [
+      "python scripts/harness/aws_guard.py elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1"
+    ],
+    "max_attempts": 1,
+    "lkg_bundle_intact": true,
+    "database": "Sin cambios de esquema; el rollback no requiere reversa de base de datos.",
+    "conditions": "Un unico rollback version-only al LKG, solo si se cumplen las 7 condiciones de harness/policies.yaml rollback_authorization. Un defecto puramente funcional o visual no autoriza rollback."
+  }
+}

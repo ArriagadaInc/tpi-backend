@@ -22,6 +22,25 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-09 - Harness: tarea CRM-CALIDAD-3-REFACTOR-SIMULADOR cerrada (DONE)
+
+- Titulo: Calidad 3: partir generar_pdf y _simulador_accion sin cambiar el comportamiento
+- Evidencia: `evidence/CRM-CALIDAD-3-REFACTOR-SIMULADOR/` y `tasks/completed/CRM-CALIDAD-3-REFACTOR-SIMULADOR.yaml`.
+- release_sha: `1e5426a2cf0fc0d1796e896580ce593adf24e99c`
+- pr_number: `172`
+- application_version: `h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1`
+- bundle_sha256: `8f5cd611b1b7c2141292d627510e8e255fa8986391cd0185df7bc25221bf834d`
+- lkg: `h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `1e5426a2cf0fc0d1796e896580ce593adf24e99c`
+- verification: `PASS`
+
+### 2026-12-09 - CRM-CALIDAD-3 aceptada en DEV (AC-6) y escaneo de ECR confirmado
+
+- Escaneo de ECR del release `1e5426a`: `tpi-dev-app` y `tpi-dev-caddy` con 0 CRITICAL y 0 HIGH. El pin `sqlite-libs=3.54.1-r0` (PR 171) resolvió los 3 hallazgos que detuvieron el release `1c12319`; queda confirmado lo que el PR 171 dejó pendiente.
+- AC-6 (humano), comprobado el 2026-12-09 con el código de verificación y el contenido de la página: 3 PDF generados desde un lead (simple, aumento temporal de 4 años y de 2 años) idénticos a sus referencias guardadas antes del despliegue (mismo código `9038237b64c8`, `cff6d54982ca` y `345ad75271e9`, mismo texto y mismo gráfico); 2 PDF sin lead (simple y aumento temporal de 4 años) con el mismo código de verificación y el mismo contenido, salvo la línea del nombre del cliente, que en esa ruta es el campo opcional `nombre_cliente`. Los PDF de comparación no se versionan porque llevan el nombre de un cliente.
+- Con esto el refactor de `generar_pdf` y `_simulador_accion` queda en DEV sin cambios de comportamiento. El BASELINE de funciones largas de `tests/unit/test_quality_gates.py` solo puede bajar.
+
 ### 2026-12-09 - El escaneo de ECR detiene el release de CRM-CALIDAD-3; imagen corregida (sqlite-libs)
 
 - Qué pasó: tras mergear el PR 170 (`1c12319`) la publicación a ECR (run 48373818357) pasó pruebas, lint, auditoría y Docker Build pero falló en `Wait for ECR scans and fail closed on findings`: `tpi-dev-app` con 0 `CRITICAL` y 3 `HIGH`, todos en `sqlite` 3.53.4-r0 (`CVE-2026-119373`, `CVE-2026-119374`, `CVE-2026-119379`; heap buffer overflow en FTS5 y en la extensión de sesiones, corregidos desde SQLite 3.54.0). La imagen de Caddy no se escaneó porque el script se detuvo en la primera; no trae `sqlite` y usa `apk upgrade`. No los causa el refactor del simulador: son del paquete base de Alpine.

@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "kind": "deployment",
+  "task_id": "CRM-CALIDAD-3-REFACTOR-SIMULADOR",
+  "created_at": "2026-12-09T19:50:03Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612091946-deployer-sup9d4318",
+  "approved_commit": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+  "deployed_commit": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+  "application_version": "h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "update_accepted": true,
+  "result": "success",
+  "started_at": "2026-12-09T19:48:32Z",
+  "finished_at": "2026-12-09T19:49:08Z",
+  "failure_class": null,
+  "previous_version_label": "h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1",
+  "final_state": {
+    "version_label": "h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "observed_at": "2026-12-09T19:50:30Z"
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "application_version_status": "UNPROCESSED",
+    "s3_key": "tpi-backoffice/dev-releases/h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1/8f5cd611b1b7c2141292d627510e8e255fa8986391cd0185df7bc25221bf834d.zip",
+    "s3_checksum_sha256_b64": "j1zWEbG3whQSktYnUQ6OJV+omGORzQGF33vCUiG/g00=",
+    "s3_content_length": 4917,
+    "bundle_sha256": "8f5cd611b1b7c2141292d627510e8e255fa8986391cd0185df7bc25221bf834d",
+    "digests_equal_approval_01": true,
+    "note": "describe-environments tras el cutover: VersionLabel = aprobada. describe-application-versions (preflight): SourceBundle = key de approval-01. head-object: ChecksumSHA256 = base64 del bundle_sha256 aprobado, cuyo compose fija los digests app 3b783e39... / caddy 9750cbb4... segun approval-01 y candidate-01 (ambos ACTIVE en ECR en el preflight)."
+  },
+  "preflight": {
+    "at": "2026-12-09T19:47Z",
+    "result": "PASS",
+    "checks": [
+      "sts get-caller-identity: cuenta 821656895812",
+      "environment Ready/Green/Ok, VersionLabel = LKG h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1, sin update en curso",
+      "AV candidata UNPROCESSED con SourceBundle = key aprobada; AV del LKG UNPROCESSED",
+      "digests app/caddy de candidata y LKG ACTIVE en ECR (manifest Docker v2)",
+      "CodePipeline Promote inbound deshabilitado",
+      "approval-01 coincide con candidate-01"
+    ]
+  },
+  "cutover": {
+    "mechanism": "aws_guard update-environment version-label only",
+    "executed_by": "deployer (sesion claude-202612091946-deployer-sup9d4318)",
+    "updates_applied": 1,
+    "retries": 0,
+    "option_settings": false,
+    "restart_app_server": false,
+    "rollback_executed": false,
+    "convergence": "exitosa en ~36 s (aceptado 19:48:32Z, Environment update completed successfully 19:49:08Z)"
+  },
+  "events": {
+    "levels_observed": [
+      "INFO"
+    ],
+    "errors": 0,
+    "note": "describe-events (ultimos 20): update starting, deploy All at Once a 1 instancia, instance deployment completed, update completed successfully. Sin WARN ni error."
+  },
+  "warnings": [
+    "Conteos de logs (aws-observability) y smoke HTTP corresponden a VERIFYING; no se ejecutaron en DEPLOYING.",
+    "AC-6 (aceptacion humana en AWS DEV) sigue pendiente."
+  ]
+}

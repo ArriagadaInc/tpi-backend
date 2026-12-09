@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-CALIDAD-3-REFACTOR-SIMULADOR",
+  "created_at": "2026-12-09T18:19:35Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612091745-developer-sup4e9d5e",
+  "head_sha": "7ddabb0526afd2deed30280de26f473e9b2216d0",
+  "branch": "harness/CRM-CALIDAD-3-REFACTOR-SIMULADOR-refactor-simulador",
+  "pr_number": 170,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit --no-cov -q (local: 1276 passed) + CI 'Tests' con cobertura >= 85%",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "pytest_coverage": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tests/unit/test_sim_rv_pdf_caracterizacion.py + golden tests/unit/fixtures/simulador_pdf_caracterizacion.json (14 combinaciones: texto por pagina, paginas, metadatos) y tests/unit/test_sim_rv_web_caracterizacion.py (intents simular/descargar_pdf desde lead y sin lead). Commit separado y anterior 03ed426."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "app/services/simulador_pdf.py: generar_pdf corta que arma la ficha por secciones (banda, fila de datos, Opcion I, Opcion II, pie, leyenda, estilos comunes y banda inferior), importable desde app/services/simulador_service.py. Todas las funciones nuevas <= 80 lineas. AC-1 pasa sin cambios."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "app/web/routes/simulador.py: _simulador_accion partida en _normalizar_intent, _conyuge_e_hijos, _calcular_resultado, _clasificar_escenario_form, _responder_pagina, _responder_pdf y _auditar_descarga. AC-1 pasa sin cambios."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Se elimina el noqa de generar_pdf y las entradas de generar_pdf y _simulador_accion del BASELINE de tests/unit/test_quality_gates.py. test_quality_gates.py pasa (4 tests)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Sin cambios en app/simulador_pension/**, sin dependencias nuevas; ruff/black/mypy/bandit/pip-audit verdes y CI 5/5. CHANGELOG.md y docs/BITACORA.md actualizados. Ninguna prueba existente modificada (solo se agregan pruebas nuevas y se reescribe test_quality_gates.py segun AC-7)."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_verification",
+      "evidence": "Comprobacion humana en AWS DEV (descargar PDF simple y con aumento temporal comparandolos con PDF previos, simular y linea de tiempo)."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "tests/unit/test_quality_gates.py identifica cada funcion por ruta:Clase.nombre; BASELINE reescrito con las claves nuevas sin agregar entradas; prueba nueva test_funciones_homonimas_en_clases_distintas_se_miden_por_separado."
+    }
+  ],
+  "files_changed": [
+    "app/services/simulador_service.py",
+    "app/services/simulador_pdf.py",
+    "app/web/routes/simulador.py",
+    "tests/unit/test_quality_gates.py",
+    "tests/unit/test_sim_rv_pdf_caracterizacion.py",
+    "tests/unit/test_sim_rv_web_caracterizacion.py",
+    "tests/unit/fixtures/simulador_pdf_caracterizacion.json",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "Los 12 fallos locales de tests/unit son preexistentes y ajenos a la tarea: test_executive_dashboard_render.py y test_executive_dashboard_service.py requieren PostgreSQL (DATABASE_HOST/PORT/NAME/USER no configurados en local) y test_web_app.py::test_typography_is_hosted_locally_without_external_font_requests falla por el MIME .woff2 en Windows (application/octet-stream). El CI los ejecuta con base de datos y pasa (Tests success).",
+    "La cobertura (>= 85%) y la suite con PostgreSQL se verifican en el CI del SHA publicado (pull_request_checks): CI success 5/5."
+  ],
+  "migrations_included": false
+}

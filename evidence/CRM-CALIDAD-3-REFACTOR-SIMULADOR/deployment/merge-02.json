@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-CALIDAD-3-REFACTOR-SIMULADOR",
+  "created_at": "2026-12-09T19:22:21Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612091920-deployer-sup5b40fb",
+  "pr_number": 172,
+  "reviewed_sha": "71224464c648ad5436e6450ad88c344e089a6f6d",
+  "reviewed_tree": "5762bc5f18b9d660e54dfdb983d33d0906504476",
+  "release_sha": "1e5426a2cf0fc0d1796e896580ce593adf24e99c",
+  "release_tree": "5762bc5f18b9d660e54dfdb983d33d0906504476",
+  "main_parent_sha": "c95e61eaba6630b420a4cddfee05268d07e1000e",
+  "method": "squash",
+  "match_head_commit_used": true
+}
