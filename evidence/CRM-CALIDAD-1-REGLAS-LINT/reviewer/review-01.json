@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-CALIDAD-1-REGLAS-LINT",
+  "created_at": "2026-12-09T17:29:52Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612091728-reviewer-sup000e39",
+  "reviewed_sha": "86ce989588dda50fef6662331eb2f2ab59767186",
+  "reviewed_tree": "c1779f39b8adc84cb6c4c3aa64431b4b83a4aca1",
+  "pr_number": 168,
+  "ci": {
+    "run_id": "48360627274",
+    "conclusion": "success",
+    "head_sha": "86ce989588dda50fef6662331eb2f2ab59767186",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "tests/unit/test_quality_gates.py",
+      "summary": "El baseline de funciones largas se indexa por ruta:nombre; dos funciones homonimas en un mismo archivo colapsarian en una sola clave. Hoy no ocurre con las 22 listadas.",
+      "required_action": "Ninguna en esta tarea; considerar incluir la clase en la clave si aparece un homonimo."
+    }
+  ],
+  "checks": [
+    {
+      "name": "ci_green_exact_sha: run 48360627274 success sobre 86ce989; 5 jobs pass; PR abierto, mergeable, base origin/main e24f8c2 (merge-base igual)",
+      "result": "PASS"
+    },
+    {
+      "name": "scope: 21 archivos del PR dentro de scope.paths; sin cambios en dependencias, requirements ni otras secciones de pyproject",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: select suma B,S,C901,PLR0912,PLR0915; mccabe 15, pylint 60/15; extend-immutable-calls con los 7 callables de FastAPI; per-file-ignores solo tests, scripts y deployment (sin app)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: S110 con logger.debug sin datos personales; 4 S608 revisados (ownership_sql, gestion_join, alias interno fijo, constantes) sin entrada de usuario interpolada; prueba de valor hostil como parametro; zip strict=True",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: 6 B017 con excepciones concretas sin debilitar pruebas; B905 y B007 corregidos",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: 4 noqa de complejidad solo con los codigos incumplidos y etiqueta CALIDAD con id de tarea o motor-validado; ningun otro noqa",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: test_quality_gates con las tres comprobaciones y mensajes accionables; BASELINE de 22 funciones",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: ENGINEERING_STANDARDS, CHANGELOG y BITACORA con umbrales, baseline, regla de excepcion y rollback",
+      "result": "PASS"
+    },
+    {
+      "name": "comportamiento en ejecucion: solo logger.debug nuevo y strict=True; sin refactor de funciones; sin secretos",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Los 12 fallos unit locales del Developer son por falta de base de datos local; en CI con PostgreSQL la suite pasa con cobertura 91.88%.",
+    "La deuda de 4 funciones queda anotada y depende de CRM-CALIDAD-3, 4 y 5 para eliminarse."
+  ]
+}

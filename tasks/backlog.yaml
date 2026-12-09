@@ -340,7 +340,12 @@ items:
     - 'Dependencia: esta tarea requiere la migracion 012 de CRM-SIM-3-ESTUDIO-MIGRACION aplicada en AWS
       DEV por el humano, con tpi.estudios_pension y sus privilegios para tpi_app, y la tabla en el bootstrap
       de pruebas (scripts/init_test_database.py). Si no puedes apoyarte en ella, detente y reporta.'
-    - 'Dependencia de calidad: esta tarea parte de CRM-CALIDAD-3-REFACTOR-SIMULADOR ya cerrada, que dejo generar_pdf y _simulador_accion partidas en funciones pequenas y puede haber movido el generador del PDF a app/services/simulador_pdf.py. Agrega las filas multiples, los intents nuevos y el pie del estudio como funciones nuevas con nombre, no como ramas dentro de una funcion existente: ninguna funcion nueva o modificada puede superar 60 sentencias, complejidad 15 ni 80 lineas, y tests/unit/test_quality_gates.py falla si lo haces. No agregues ningun noqa de complejidad ni entradas nuevas al BASELINE.'
+    - 'Dependencia de calidad: esta tarea parte de CRM-CALIDAD-3-REFACTOR-SIMULADOR ya cerrada, que dejo
+      generar_pdf y _simulador_accion partidas en funciones pequenas y puede haber movido el generador
+      del PDF a app/services/simulador_pdf.py. Agrega las filas multiples, los intents nuevos y el pie
+      del estudio como funciones nuevas con nombre, no como ramas dentro de una funcion existente: ninguna
+      funcion nueva o modificada puede superar 60 sentencias, complejidad 15 ni 80 lineas, y tests/unit/test_quality_gates.py
+      falla si lo haces. No agregues ningun noqa de complejidad ni entradas nuevas al BASELINE.'
     - 'change_class A: sin migracion ni cambio de esquema de base de datos, sin tocar scripts/**, deployment/**,
       IAM ni infraestructura. La tabla es la de CRM-SIM-3-ESTUDIO-MIGRACION: usala tal como esta (columnas,
       restricciones y privilegios) y, si su contrato no alcanza, detente y reporta en vez de cambiarla.'
@@ -413,158 +418,32 @@ items:
       - docs/**
       - CHANGELOG.md
     status: active
-- id: CRM-CALIDAD-1-REGLAS-LINT
-  title: 'Calidad 1: reglas de lint de seguridad y complejidad, con una deuda conocida que solo puede bajar'
-  priority: P2
-  category: hygiene
-  status: pending
-  change_class: A
-  summary: El CI revisa estilo y errores (ruff E,F,W,I,N,UP), formato, tipos, bandit y dependencias, pero no mide
-    el tamano ni la complejidad de las funciones ni usa las reglas de seguridad y de errores comunes de ruff. Hoy
-    hay 22 funciones de mas de 80 lineas (generar_pdf tiene 466) y nada las frena. Esta tarea agrega las reglas,
-    deja la deuda existente anotada con el nombre de la tarea que la paga (baseline) y agrega pruebas que impiden
-    subirla o ocultarla. Sin cambios de comportamiento ni despliegue.
-  evidence:
-  - 'revision del 2026-12-09 (humano pregunto si el codigo del arnes es profesional y escalable): 22 funciones de
-    app con mas de 80 lineas; las peores, generar_pdf (466), lead_comment_append (303), _simulador_accion (182),
-    build_timeline_items (133), assign_lead (128); 46 except Exception en app'
-  - 'medicion con ruff 0.16.1 sobre origin/main (585586c): con C901 > 15, PLR0912 > 15 y PLR0915 > 60 solo fallan
-    4 funciones (_build_crm_query_filters, generar_pdf, simular del motor y lead_comment_append); con B y S en app:
-    3 B008 (Depends de FastAPI), 2 S110 (executive_dashboard_repository.py:98 y 103), 4 S608 (SQL construido; los
-    valores ya van como parametros y la columna de orden sale de una lista blanca), 1 B905; en tests y scripts:
-    6 B017, 1 B905 y 1 B007'
-  - 'politica del Harness: pyproject.toml solo se edita con allow_lockfile_update (precedentes H3.3.6 y SIM-RV-V1)'
-  task:
-    id: CRM-CALIDAD-1-REGLAS-LINT
-    title: 'Calidad 1: reglas de lint de seguridad y complejidad, con una deuda conocida que solo puede bajar'
-    objective: Agregar al CI reglas de ruff de errores comunes (B), seguridad (S, solo en app) y complejidad (C901,
-      PLR0912, PLR0915) con umbrales fijos; resolver los hallazgos pequenos; dejar la deuda de las 4 funciones anotada
-      con el nombre de la tarea que la elimina; y agregar pruebas que impiden subir los umbrales, anotar deuda sin
-      tarea y agrandar funciones de mas de 80 lineas.
-    source:
-      type: story
-      ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas de calidad.
-    change_class: A
-    deploy_required: false
-    requires_human_acceptance: false
-    allow_lockfile_update: true
-    acceptance_criteria:
-    - id: AC-1
-      verification: automated
-      description: Reglas. En pyproject.toml, solo en las secciones [tool.ruff*], select suma B, S, C901, PLR0912
-        y PLR0915 a lo que ya tiene; [tool.ruff.lint.mccabe] max-complexity = 15; [tool.ruff.lint.pylint] max-statements
-        = 60 y max-branches = 15; [tool.ruff.lint.flake8-bugbear] extend-immutable-calls con los Depends, Query,
-        Header, Form, File, Body y Security de FastAPI que la app usa (asi los 3 B008 de app/api/routes.py se resuelven
-        sin tocar el codigo); per-file-ignores de S, C901, PLR0912 y PLR0915 para tests/**, scripts/** y deployment/**
-        (B queda activa en todo). Ninguna otra seccion de pyproject.toml cambia (dependencias, black, mypy, pytest).
-        Pasan ruff check app/ tests/ scripts/ deployment/, black --check y mypy app/ con la configuracion del CI.
-    - id: AC-2
-      verification: automated
-      description: 'Hallazgos de app resueltos sin cambiar el comportamiento. (a) S110 en app/repositories/executive_dashboard_repository.py
-        lineas 98 y 103: el except Exception: pass de la limpieza de la conexion registra el fallo con logger.debug
-        (sin datos personales) en vez de tragarlo en silencio; el flujo no cambia. (b) S608 en executive_dashboard_repository.py:450,
-        lead_activity_sql.py:47 y 83 y solicitud_repository.py:1454: para cada sitio, comprobar que todo fragmento
-        dinamico sale de constantes, de una lista blanca o de marcadores %s, y dejar # noqa: S608 con una linea
-        que explica por que es seguro; para los sitios que reciben entrada del usuario, una prueba demuestra que
-        un valor hostil (por ejemplo un texto con comillas y punto y coma) viaja como parametro y no altera el SQL.
-        Si algun fragmento dinamico NO se puede probar fijo, DETENTE y reportalo en la evidencia como hallazgo de
-        seguridad: no lo silencies. (c) B905 en app/simulador_pension/renta_inmediata.py:73: zip(elegible, hijos)
-        pasa a strict=True (las dos listas se llenan en el mismo ciclo, asi que tienen el mismo largo; una prueba
-        lo comprueba).'
-    - id: AC-3
-      verification: automated
-      description: Hallazgos de tests y scripts. Los 6 B017 (pytest.raises(Exception) en tests/integration/test_agenda_historial_view.py:441,
-        test_audit_assignment_view.py:390, test_audit_simulation_view.py:403, test_audit_state_view.py:334, test_database_runtime.py:776
-        y test_solicitud_flow.py:235) usan la excepcion concreta que el codigo lanza (por ejemplo las de psycopg.errors);
-        si no estas seguro de la clase exacta, usa la mas estrecha que cubra el caso (psycopg.Error) y dilo en la
-        evidencia. Ninguna prueba se debilita. B905 en tests/unit/test_adjuntos_revision_preprod.py:66 y B007 en
-        scripts/code_audit.py:189 se corrigen.
-    - id: AC-4
-      verification: automated
-      description: 'Deuda anotada. Las 4 funciones que superan los umbrales (_build_crm_query_filters en app/repositories/solicitud_repository.py,
-        generar_pdf en app/services/simulador_service.py, simular en app/simulador_pension/api.py y lead_comment_append
-        en app/web/routes/leads.py) llevan un # noqa: C901, PLR0912, PLR0915 (solo los codigos que cada una incumple)
-        seguido de la etiqueta # CALIDAD: y el id de la tarea que la elimina: generar_pdf, CRM-CALIDAD-3-REFACTOR-SIMULADOR;
-        lead_comment_append, CRM-CALIDAD-4-REFACTOR-LEADS; _build_crm_query_filters, CRM-CALIDAD-5-REFACTOR-DATOS;
-        simular (motor matematico validado), la etiqueta motor-validado en lugar de un id. No agregues ningun otro
-        noqa de complejidad.'
-    - id: AC-5
-      verification: automated
-      description: 'Pruebas que sostienen el baseline (tests/unit/test_quality_gates.py, nuevo). (a) Todo noqa de
-        C901, PLR0912 o PLR0915 bajo app/ lleva la etiqueta # CALIDAD: con un id que existe en tasks/backlog.yaml
-        o en tasks/completed, o la etiqueta motor-validado; uno sin etiqueta o con un id inexistente falla. (b)
-        pyproject.toml no sube los umbrales: la prueba lee max-complexity, max-statements y max-branches y falla
-        si superan 15, 60 y 15. (c) Ninguna funcion bajo app/ supera 80 lineas (fin menos inicio mas 1, con docstring)
-        salvo las de un diccionario BASELINE dentro de la prueba que lista cada una de las 22 actuales con su largo
-        de hoy; la prueba falla si una de la lista crece, si una nueva supera 80 y si una de la lista ya no supera
-        80 (hay que sacarla de la lista: el baseline solo baja). Las pruebas fallan con un mensaje que dice que
-        hacer.'
-    - id: AC-6
-      verification: automated
-      description: 'Documentacion. docs/ENGINEERING_STANDARDS.md (Definition of Done): las reglas nuevas con sus
-        umbrales (complejidad 15, 60 sentencias, 15 ramas, 80 lineas), el baseline y la regla de que una excepcion
-        solo se agrega con un id de tarea que la paga. CHANGELOG.md y docs/BITACORA.md (impacto, y rollback: revertir
-        el PR).'
-    constraints:
-    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar desde ramas
-      o worktrees antiguos.'
-    - 'change_class A sin despliegue (deploy_required false): tras el merge la tarea pasa a DONE y el cambio viaja
-      con el proximo despliegue. Por eso el comportamiento en produccion no puede cambiar: lo unico que cambia en
-      ejecucion es un logger.debug nuevo y un strict=True que no puede fallar.'
-    - 'allow_lockfile_update se concede SOLO para las secciones [tool.ruff*] de pyproject.toml: no toques dependencias,
-      requirements/** ni otras herramientas. No bajes ni subas ninguna otra regla de lint. No agregues per-file-ignores
-      para app/**.'
-    - 'No refactorices funciones en esta tarea: el refactor es de CRM-CALIDAD-3, 4 y 5. Aqui solo se agregan las
-      reglas, se resuelven los hallazgos listados y se anota la deuda.'
-    - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
-    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo en docs/**.
-      (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
-      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4)
-      Ningun comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos sueltos
-      en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la ruta literal del worktree
-      (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas de un worktree de Developer, retira
-      el viejo con scripts/harness/worktree.py remove antes de commitear. Un DENIED es definitivo: detenerse y reportar.'
-    dependencies: []
-    risk:
-      level: low
-      notes: 'Cambia la configuracion del lint y comentarios; en ejecucion solo agrega un log de depuracion. Riesgos:
-        que el CI falle por una regla nueva (cubierto: se midio el efecto con la misma version de ruff y los 26
-        hallazgos estan listados), que un S608 sea una inyeccion real (cubierto: la tarea manda detenerse y reportar)
-        y que el baseline se use para esconder deuda (cubierto con las pruebas de AC-5).'
-    scope:
-      paths:
-      - pyproject.toml
-      - app/**
-      - tests/**
-      - scripts/*.py
-      - docs/ENGINEERING_STANDARDS.md
-      - CHANGELOG.md
-      - docs/BITACORA.md
-    status: active
 - id: CRM-CALIDAD-2-SECRETOS-CI
   title: 'Calidad 2: escaneo de secretos en el CI'
   priority: P2
   category: hygiene
   status: pending
   change_class: C
-  summary: El CI no revisa que no se suban claves, tokens ni contrasenas al repositorio (solo hay reglas por texto
-    en el Harness). Esta tarea agrega un job de escaneo de secretos con una herramienta fijada en el lock de desarrollo
-    y un baseline revisado, en el CI y en el flujo de publicacion. Cambia .github/** (clase C), sin despliegue.
+  summary: El CI no revisa que no se suban claves, tokens ni contrasenas al repositorio (solo hay reglas
+    por texto en el Harness). Esta tarea agrega un job de escaneo de secretos con una herramienta fijada
+    en el lock de desarrollo y un baseline revisado, en el CI y en el flujo de publicacion. Cambia .github/**
+    (clase C), sin despliegue.
   evidence:
-  - 'revision del 2026-12-09: los controles del CI son ruff, black, mypy, pytest con cobertura 85, pip-audit y bandit;
-    no hay escaneo de secretos'
+  - 'revision del 2026-12-09: los controles del CI son ruff, black, mypy, pytest con cobertura 85, pip-audit
+    y bandit; no hay escaneo de secretos'
   - 'politica del Harness: .github/** exige change_class C; requirements/** y pyproject.toml exigen allow_lockfile_update'
-  - 'la herramienta debe poder correr sin descargas de binarios (el Developer no puede bajar ejecutables): por eso
-    se pide un paquete de Python fijado en requirements/dev.lock'
+  - 'la herramienta debe poder correr sin descargas de binarios (el Developer no puede bajar ejecutables):
+    por eso se pide un paquete de Python fijado en requirements/dev.lock'
   task:
     id: CRM-CALIDAD-2-SECRETOS-CI
     title: 'Calidad 2: escaneo de secretos en el CI'
-    objective: Agregar un job Secret Scan al CI y al flujo de publicacion que falle si aparece un secreto nuevo,
-      con una herramienta fijada y un baseline de falsos positivos revisado, y dejar documentado como actuar ante
-      un hallazgo.
+    objective: Agregar un job Secret Scan al CI y al flujo de publicacion que falle si aparece un secreto
+      nuevo, con una herramienta fijada y un baseline de falsos positivos revisado, y dejar documentado
+      como actuar ante un hallazgo.
     source:
       type: story
-      ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas de calidad.
+      ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas
+        de calidad.
     change_class: C
     deploy_required: false
     requires_human_acceptance: false
@@ -572,60 +451,65 @@ items:
     acceptance_criteria:
     - id: AC-1
       verification: automated
-      description: Job. .github/workflows/ci.yml y .github/workflows/publish-dev-ecr-images.yml (que replica los
-        controles como puerta de publicacion) ganan un job Secret Scan que corre en cada pull request y en cada
-        push a main, sobre los archivos versionados, y falla ante cualquier hallazgo que no este en el baseline.
-        Usa un paquete de Python (detect-secrets, o uno equivalente si hay una razon escrita en la evidencia) agregado
-        con version exacta y hashes como ya esta el resto en requirements/dev.lock, instalado con el mismo comando
-        que los otros jobs. Sin acciones de terceros (si usas una, va fijada por el SHA completo de su commit) y
-        sin descargar binarios. requirements/runtime.lock y la imagen Docker no cambian.
+      description: Job. .github/workflows/ci.yml y .github/workflows/publish-dev-ecr-images.yml (que replica
+        los controles como puerta de publicacion) ganan un job Secret Scan que corre en cada pull request
+        y en cada push a main, sobre los archivos versionados, y falla ante cualquier hallazgo que no
+        este en el baseline. Usa un paquete de Python (detect-secrets, o uno equivalente si hay una razon
+        escrita en la evidencia) agregado con version exacta y hashes como ya esta el resto en requirements/dev.lock,
+        instalado con el mismo comando que los otros jobs. Sin acciones de terceros (si usas una, va fijada
+        por el SHA completo de su commit) y sin descargar binarios. requirements/runtime.lock y la imagen
+        Docker no cambian.
     - id: AC-2
       verification: automated
-      description: 'Baseline revisado. Se agrega el baseline de la herramienta (por ejemplo .secrets.baseline) generado
-        sobre el estado actual de origin/main. Cada hallazgo inicial se clasifica en la evidencia (archivo y linea,
-        nunca el valor): falso positivo (datos de prueba, marcadores de posicion, ejemplos de documentacion, hashes
-        publicos) o sospecha real. Si alguna es una sospecha real, DETENTE: no la copies ni la imprimas, no la silencies,
-        y reportala al humano en la evidencia (rotar la clave es tarea del humano). El baseline solo contiene falsos
-        positivos y cada uno tiene una razon.'
+      description: 'Baseline revisado. Se agrega el baseline de la herramienta (por ejemplo .secrets.baseline)
+        generado sobre el estado actual de origin/main. Cada hallazgo inicial se clasifica en la evidencia
+        (archivo y linea, nunca el valor): falso positivo (datos de prueba, marcadores de posicion, ejemplos
+        de documentacion, hashes publicos) o sospecha real. Si alguna es una sospecha real, DETENTE: no
+        la copies ni la imprimas, no la silencies, y reportala al humano en la evidencia (rotar la clave
+        es tarea del humano). El baseline solo contiene falsos positivos y cada uno tiene una razon.'
     - id: AC-3
       verification: automated
-      description: Prueba del detector (tests/unit/test_secret_scan_config.py, nueva). Con la API o el comando de
-        la herramienta, sobre un directorio temporal con secretos sinteticos armados en tiempo de ejecucion (por
-        ejemplo una clave de acceso de AWS de prueba y el encabezado de una clave privada, concatenados para que
-        el archivo de la prueba no active el escaneo), comprueba que se detectan y que el escaneo sobre un archivo
-        limpio no devuelve hallazgos. Comprueba ademas que el baseline versionado es JSON valido y que el comando
-        del CI usa ese baseline.
+      description: Prueba del detector (tests/unit/test_secret_scan_config.py, nueva). Con la API o el
+        comando de la herramienta, sobre un directorio temporal con secretos sinteticos armados en tiempo
+        de ejecucion (por ejemplo una clave de acceso de AWS de prueba y el encabezado de una clave privada,
+        concatenados para que el archivo de la prueba no active el escaneo), comprueba que se detectan
+        y que el escaneo sobre un archivo limpio no devuelve hallazgos. Comprueba ademas que el baseline
+        versionado es JSON valido y que el comando del CI usa ese baseline.
     - id: AC-4
       verification: automated
-      description: 'Documentacion. docs/ENGINEERING_STANDARDS.md (Definition of Done: escaneo de secretos), docs/SEGURIDAD.md
-        (una seccion corta: ante un hallazgo real primero se rota la credencial y despues se limpia; el baseline
-        solo se actualiza por pull request con la razon; y la recomendacion de que el humano corra una vez un escaneo
-        de todo el historial de git con gitleaks en su equipo, con el comando, SIN ejecutarlo tu), CHANGELOG.md
-        y docs/BITACORA.md.'
+      description: 'Documentacion. docs/ENGINEERING_STANDARDS.md (Definition of Done: escaneo de secretos),
+        docs/SEGURIDAD.md (una seccion corta: ante un hallazgo real primero se rota la credencial y despues
+        se limpia; el baseline solo se actualiza por pull request con la razon; y la recomendacion de
+        que el humano corra una vez un escaneo de todo el historial de git con gitleaks en su equipo,
+        con el comando, SIN ejecutarlo tu), CHANGELOG.md y docs/BITACORA.md.'
     constraints:
-    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar desde ramas
-      o worktrees antiguos.'
+    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar
+      desde ramas o worktrees antiguos.'
     - 'change_class C sin despliegue (deploy_required false): tras el merge la tarea pasa a DONE. allow_lockfile_update
-      se concede SOLO para agregar la herramienta a requirements/dev.lock (y a pyproject.toml si tu convencion lo
-      exige en las dependencias de desarrollo); no cambies requirements/runtime.lock ni ninguna otra dependencia.'
-    - 'Alcance de .github/**: solo agregar el job y, si hace falta, su instalacion. No cambies permisos, secretos,
-      triggers, ramas ni los jobs existentes, y no agregues pasos que lean o impriman secretos del repositorio.'
+      se concede SOLO para agregar la herramienta a requirements/dev.lock (y a pyproject.toml si tu convencion
+      lo exige en las dependencias de desarrollo); no cambies requirements/runtime.lock ni ninguna otra
+      dependencia.'
+    - 'Alcance de .github/**: solo agregar el job y, si hace falta, su instalacion. No cambies permisos,
+      secretos, triggers, ramas ni los jobs existentes, y no agregues pasos que lean o impriman secretos
+      del repositorio.'
     - Nunca imprimas el valor de un secreto sospechoso, ni en logs, ni en la evidencia, ni en el commit.
     - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
-    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo en docs/**.
-      (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
-      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4)
-      Ningun comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos sueltos
-      en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la ruta literal del worktree
-      (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas de un worktree de Developer, retira
-      el viejo con scripts/harness/worktree.py remove antes de commitear. Un DENIED es definitivo: detenerse y reportar.'
+    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta
+      solo en docs/**. (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz
+      de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
+      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs.
+      (4) Ningun comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos
+      sueltos en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la
+      ruta literal del worktree (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas
+      de un worktree de Developer, retira el viejo con scripts/harness/worktree.py remove antes de commitear.
+      Un DENIED es definitivo: detenerse y reportar.'
     dependencies: []
     risk:
       level: low
-      notes: 'Agrega un job al CI sin tocar la aplicacion. Riesgos: que bloquee merges por falsos positivos (cubierto
-        con el baseline revisado) y que encuentre un secreto real (cubierto: la tarea se detiene y lo reporta al
-        humano; la rotacion no es de la tarea). main no tiene proteccion de rama, asi que no hay checks requeridos
-        que reconfigurar.'
+      notes: 'Agrega un job al CI sin tocar la aplicacion. Riesgos: que bloquee merges por falsos positivos
+        (cubierto con el baseline revisado) y que encuentre un secreto real (cubierto: la tarea se detiene
+        y lo reporta al humano; la rotacion no es de la tarea). main no tiene proteccion de rama, asi
+        que no hay checks requeridos que reconfigurar.'
     scope:
       paths:
       - .github/**
@@ -644,91 +528,108 @@ items:
   status: pending
   change_class: A
   summary: generar_pdf (app/services/simulador_service.py) tiene 466 lineas y _simulador_accion (app/web/routes/simulador.py)
-    182. Antes de que CRM-SIM-3-ESTUDIO-PENSION las haga crecer, se parten en funciones pequenas con pruebas de
-    caracterizacion que fijan el resultado de hoy. Refactor puro, con despliegue y una comprobacion humana corta.
+    182. Antes de que CRM-SIM-3-ESTUDIO-PENSION las haga crecer, se parten en funciones pequenas con pruebas
+    de caracterizacion que fijan el resultado de hoy. Refactor puro, con despliegue y una comprobacion
+    humana corta.
   evidence:
-  - 'revision del 2026-12-09: generar_pdf 466 lineas (102 sentencias) y _simulador_accion 182 lineas; CRM-SIM-3-ESTUDIO-PENSION
-    cambia las dos (varias filas por PDF, intents agregar, eliminar, limpiar y guardar)'
-  - CRM-CALIDAD-1-REGLAS-LINT deja generar_pdf con un noqa etiquetado con esta tarea y la lista de funciones largas
-    de tests/unit/test_quality_gates.py; esta tarea los retira
+  - 'revision del 2026-12-09: generar_pdf 466 lineas (102 sentencias) y _simulador_accion 182 lineas;
+    CRM-SIM-3-ESTUDIO-PENSION cambia las dos (varias filas por PDF, intents agregar, eliminar, limpiar
+    y guardar)'
+  - CRM-CALIDAD-1-REGLAS-LINT deja generar_pdf con un noqa etiquetado con esta tarea y la lista de funciones
+    largas de tests/unit/test_quality_gates.py; esta tarea los retira
   task:
     id: CRM-CALIDAD-3-REFACTOR-SIMULADOR
     title: 'Calidad 3: partir generar_pdf y _simulador_accion sin cambiar el comportamiento'
-    objective: Partir generar_pdf y _simulador_accion en funciones pequenas y legibles, con pruebas de caracterizacion
-      escritas ANTES del cambio que demuestran que el PDF y las respuestas de la ruta son los mismos, y retirar
-      sus entradas de la deuda.
+    objective: Partir generar_pdf y _simulador_accion en funciones pequenas y legibles, con pruebas de
+      caracterizacion escritas ANTES del cambio que demuestran que el PDF y las respuestas de la ruta
+      son los mismos, y retirar sus entradas de la deuda.
     source:
       type: story
-      ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas de calidad.
+      ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas
+        de calidad.
     change_class: A
     deploy_required: true
     requires_human_acceptance: true
     acceptance_criteria:
     - id: AC-1
       verification: automated
-      description: 'Caracterizacion primero. En un commit separado y anterior al refactor, pruebas que fijan el
-        comportamiento actual. PDF: al menos 10 combinaciones (simple; garantia de 10, 15 y 20 anos; aumento temporal
-        de 36, 48 y 60 meses al 100% y al 80%; con y sin conyuge; con y sin valor UF; con y sin nombre) comparando
-        el texto extraido de cada pagina (con el mismo metodo que ya usan las pruebas del PDF, y con la fecha normalizada),
-        la cantidad de paginas y los metadatos; los valores esperados se generan con el codigo de origin/main antes
-        de tocarlo, con nombres y fechas sinteticos. Ruta: para los intents simular y descargar_pdf, desde un lead
-        y sin lead, el estado HTTP, los mensajes de error de validacion, los fragmentos clave de la respuesta y
-        los argumentos de la auditoria.'
+      description: 'Caracterizacion primero. En un commit separado y anterior al refactor, pruebas que
+        fijan el comportamiento actual. PDF: al menos 10 combinaciones (simple; garantia de 10, 15 y 20
+        anos; aumento temporal de 36, 48 y 60 meses al 100% y al 80%; con y sin conyuge; con y sin valor
+        UF; con y sin nombre) comparando el texto extraido de cada pagina (con el mismo metodo que ya
+        usan las pruebas del PDF, y con la fecha normalizada), la cantidad de paginas y los metadatos;
+        los valores esperados se generan con el codigo de origin/main antes de tocarlo, con nombres y
+        fechas sinteticos. Ruta: para los intents simular y descargar_pdf, desde un lead y sin lead, el
+        estado HTTP, los mensajes de error de validacion, los fragmentos clave de la respuesta y los argumentos
+        de la auditoria.'
     - id: AC-2
       verification: automated
-      description: generar_pdf. Pasa a ser una funcion corta que arma el documento llamando a funciones por seccion
-        (banda, fila de datos, bloque de la Opcion I, bloque de la Opcion II, pie y leyenda y estilos comunes).
-        Cada funcion nueva o modificada cumple 60 sentencias, complejidad 15 y 80 lineas. Se permite mover el generador
-        a un modulo nuevo app/services/simulador_pdf.py conservando generar_pdf importable desde app/services/simulador_service.py
-        (se recomienda si simulador_service.py sigue por encima de 600 lineas). Las pruebas de AC-1 pasan sin cambios.
+      description: generar_pdf. Pasa a ser una funcion corta que arma el documento llamando a funciones
+        por seccion (banda, fila de datos, bloque de la Opcion I, bloque de la Opcion II, pie y leyenda
+        y estilos comunes). Cada funcion nueva o modificada cumple 60 sentencias, complejidad 15 y 80
+        lineas. Se permite mover el generador a un modulo nuevo app/services/simulador_pdf.py conservando
+        generar_pdf importable desde app/services/simulador_service.py (se recomienda si simulador_service.py
+        sigue por encima de 600 lineas). Las pruebas de AC-1 pasan sin cambios.
     - id: AC-3
       verification: automated
-      description: _simulador_accion. Se parte en pasos con nombre (validar el formulario, calcular, armar el contexto,
-        responder con pagina o con PDF y auditar), cada uno de 80 lineas o menos y con complejidad 15 o menos. El
-        orden de las validaciones, los codigos de estado, los mensajes y la auditoria no cambian. Las pruebas de
-        AC-1 pasan sin cambios.
+      description: _simulador_accion. Se parte en pasos con nombre (validar el formulario, calcular, armar
+        el contexto, responder con pagina o con PDF y auditar), cada uno de 80 lineas o menos y con complejidad
+        15 o menos. El orden de las validaciones, los codigos de estado, los mensajes y la auditoria no
+        cambian. Las pruebas de AC-1 pasan sin cambios.
     - id: AC-4
       verification: automated
       description: Deuda retirada. Se elimina el noqa de generar_pdf y las entradas de generar_pdf y _simulador_accion
-        del BASELINE de tests/unit/test_quality_gates.py; las pruebas de CRM-CALIDAD-1 pasan; no se agrega ningun
-        noqa ni entrada nueva.
+        del BASELINE de tests/unit/test_quality_gates.py; las pruebas de CRM-CALIDAD-1 pasan; no se agrega
+        ningun noqa ni entrada nueva.
     - id: AC-5
       verification: automated
-      description: Nada se rompe. Todas las pruebas existentes pasan sin modificarse (si una cambia, se lista en
-        la evidencia con el motivo); app/simulador_pension/** no se toca; sin dependencias nuevas; formato, lint,
-        tipos y auditoria de seguridad pasan; cobertura sin bajar de 85%. CHANGELOG.md y docs/BITACORA.md.
+      description: Nada se rompe. Todas las pruebas existentes pasan sin modificarse (si una cambia, se
+        lista en la evidencia con el motivo); app/simulador_pension/** no se toca; sin dependencias nuevas;
+        formato, lint, tipos y auditoria de seguridad pasan; cobertura sin bajar de 85%. CHANGELOG.md
+        y docs/BITACORA.md.
     - id: AC-6
       verification: human
-      description: 'Comprobacion en AWS DEV: desde un lead y sin lead, descargar un PDF simple y uno con aumento
-        temporal y comparar cada uno con un PDF que el humano guardo antes con los mismos datos (mismo contenido;
-        solo cambia la fecha); Simular muestra el mismo resultado de siempre; el historial del lead registra la
-        simulacion; la linea de tiempo del lead no cambia.'
+      description: 'Comprobacion en AWS DEV: desde un lead y sin lead, descargar un PDF simple y uno con
+        aumento temporal y comparar cada uno con un PDF que el humano guardo antes con los mismos datos
+        (mismo contenido; solo cambia la fecha); Simular muestra el mismo resultado de siempre; el historial
+        del lead registra la simulacion; la linea de tiempo del lead no cambia.'
+    - id: AC-7
+      verification: automated
+      description: 'Gate sin homonimos (hallazgo R1 del Reviewer de CRM-CALIDAD-1-REGLAS-LINT). tests/unit/test_quality_gates.py
+        identifica cada funcion por ruta:Clase.nombre (ruta:nombre para las de modulo; las anidadas con su ruta completa)
+        en vez de ruta:nombre, porque hay 30 nombres repetidos en un mismo archivo de app/ (por ejemplo put, get y
+        publish) y una funcion larga podria esconderse detras de una homonima corta. El BASELINE se reescribe con las
+        claves nuevas sin cambiar los largos, y una prueba nueva con dos funciones homonimas en clases distintas de un
+        archivo temporal demuestra que ambas se miden. No se agrega ninguna entrada nueva al BASELINE.'
     constraints:
-    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar desde ramas
-      o worktrees antiguos.'
-    - 'Refactor puro: no cambia el comportamiento. Mismas rutas, mismos mensajes, mismas formulas, mismos PDF, misma
-      auditoria y mismos permisos. Si ves un error o una mejora, NO la mezcles: anotala en la evidencia. En particular,
-      el Valor Futuro de la Opcion II se queda como esta (su correccion pertenece a CRM-SIM-3-ESTUDIO-PENSION).'
-    - No cambies el motor app/simulador_pension/**, app/auth/** ni los repositorios. Tampoco los estilos ni las
-      plantillas salvo que una funcion de la ruta lo exija para seguir igual.
-    - Escribe y commitea las pruebas de caracterizacion (AC-1) ANTES de tocar el codigo y comprueba que pasan sobre
-      el codigo original; el refactor se hace despues y se valida con esas mismas pruebas.
+    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar
+      desde ramas o worktrees antiguos.'
+    - 'Refactor puro: no cambia el comportamiento. Mismas rutas, mismos mensajes, mismas formulas, mismos
+      PDF, misma auditoria y mismos permisos. Si ves un error o una mejora, NO la mezcles: anotala en
+      la evidencia. En particular, el Valor Futuro de la Opcion II se queda como esta (su correccion pertenece
+      a CRM-SIM-3-ESTUDIO-PENSION).'
+    - No cambies el motor app/simulador_pension/**, app/auth/** ni los repositorios. Tampoco los estilos
+      ni las plantillas salvo que una funcion de la ruta lo exija para seguir igual.
+    - Escribe y commitea las pruebas de caracterizacion (AC-1) ANTES de tocar el codigo y comprueba que
+      pasan sobre el codigo original; el refactor se hace despues y se valida con esas mismas pruebas.
     - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
-    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo en docs/**.
-      (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
-      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4)
-      Ningun comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos sueltos
-      en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la ruta literal del worktree
-      (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas de un worktree de Developer, retira
-      el viejo con scripts/harness/worktree.py remove antes de commitear. Un DENIED es definitivo: detenerse y reportar.'
+    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta
+      solo en docs/**. (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz
+      de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
+      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs.
+      (4) Ningun comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos
+      sueltos en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la
+      ruta literal del worktree (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas
+      de un worktree de Developer, retira el viejo con scripts/harness/worktree.py remove antes de commitear.
+      Un DENIED es definitivo: detenerse y reportar.'
     dependencies:
     - CRM-CALIDAD-1-REGLAS-LINT
     risk:
       level: medium
-      notes: 'Toca el generador del PDF y la ruta del simulador, que los usuarios usan todos los dias, sin cambiar
-        el comportamiento. Riesgos: un cambio sutil en el PDF o en un mensaje (cubierto con pruebas de caracterizacion
-        previas al cambio y la comparacion humana en DEV) y mezclar mejoras con el refactor (cubierto con la restriccion
-        y la revision). Rollback: version-only.'
+      notes: 'Toca el generador del PDF y la ruta del simulador, que los usuarios usan todos los dias,
+        sin cambiar el comportamiento. Riesgos: un cambio sutil en el PDF o en un mensaje (cubierto con
+        pruebas de caracterizacion previas al cambio y la comparacion humana en DEV) y mezclar mejoras
+        con el refactor (cubierto con la restriccion y la revision). Rollback: version-only.'
     scope:
       paths:
       - app/services/simulador_service.py
@@ -739,91 +640,99 @@ items:
       - docs/BITACORA.md
     status: active
 - id: CRM-CALIDAD-4-REFACTOR-LEADS
-  title: 'Calidad 4: partir lead_comment_append, _resolve_board_data y build_timeline_items sin cambiar el comportamiento'
+  title: 'Calidad 4: partir lead_comment_append, _resolve_board_data y build_timeline_items sin cambiar
+    el comportamiento'
   priority: P3
   category: hygiene
   status: pending
   change_class: A
-  summary: 'lead_comment_append (app/web/routes/leads.py) tiene 303 lineas y complejidad 25: agrega notas y adjuntos,
-    con permisos, limites y mensajes. _resolve_board_data (123) y build_timeline_items (app/web/presentation.py,
-    133) tambien son largas. Se parten con pruebas de caracterizacion previas, sin cambiar ninguna regla de seguridad.
-    Con despliegue y comprobacion humana.'
+  summary: 'lead_comment_append (app/web/routes/leads.py) tiene 303 lineas y complejidad 25: agrega notas
+    y adjuntos, con permisos, limites y mensajes. _resolve_board_data (123) y build_timeline_items (app/web/presentation.py,
+    133) tambien son largas. Se parten con pruebas de caracterizacion previas, sin cambiar ninguna regla
+    de seguridad. Con despliegue y comprobacion humana.'
   evidence:
   - 'revision del 2026-12-09: lead_comment_append 303 lineas, complejidad 25 y 68 sentencias; _resolve_board_data
     123; build_timeline_items 133 (app/web/presentation.py)'
-  - 'lead_comment_append maneja notas y adjuntos de leads (datos personales, antivirus, limites y permisos): es
-    codigo sensible, por eso la caracterizacion previa es obligatoria'
+  - 'lead_comment_append maneja notas y adjuntos de leads (datos personales, antivirus, limites y permisos):
+    es codigo sensible, por eso la caracterizacion previa es obligatoria'
   task:
     id: CRM-CALIDAD-4-REFACTOR-LEADS
-    title: 'Calidad 4: partir lead_comment_append, _resolve_board_data y build_timeline_items sin cambiar el comportamiento'
-    objective: Partir lead_comment_append, _resolve_board_data y build_timeline_items en funciones pequenas con
-      pruebas de caracterizacion escritas antes, sin cambiar permisos, validaciones, mensajes ni orden de los controles
-      de seguridad, y retirar sus entradas de la deuda.
+    title: 'Calidad 4: partir lead_comment_append, _resolve_board_data y build_timeline_items sin cambiar
+      el comportamiento'
+    objective: Partir lead_comment_append, _resolve_board_data y build_timeline_items en funciones pequenas
+      con pruebas de caracterizacion escritas antes, sin cambiar permisos, validaciones, mensajes ni orden
+      de los controles de seguridad, y retirar sus entradas de la deuda.
     source:
       type: story
-      ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas de calidad.
+      ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas
+        de calidad.
     change_class: A
     deploy_required: true
     requires_human_acceptance: true
     acceptance_criteria:
     - id: AC-1
       verification: automated
-      description: 'Caracterizacion primero, en un commit anterior al refactor. lead_comment_append: una prueba
-        por cada rama observable (solo texto; con adjunto valido; adjunto rechazado por tipo, por tamano y por cantidad;
-        nota vacia o demasiado larga; CSRF invalido; sin sesion; rol sin permiso; lead fuera de la cartera del usuario;
-        falla del almacenamiento; limite de tasa), con estado HTTP, mensaje flash, redireccion y efectos (nota guardada,
-        adjunto subido o no, auditoria). _resolve_board_data: los filtros, el orden y la paginacion con al menos
-        8 combinaciones. build_timeline_items: el orden estable con mezclas de notas, cambios de estado, simulaciones
-        y agenda, incluido un empate exacto. Los valores esperados salen del codigo de origin/main antes de tocarlo.'
+      description: 'Caracterizacion primero, en un commit anterior al refactor. lead_comment_append: una
+        prueba por cada rama observable (solo texto; con adjunto valido; adjunto rechazado por tipo, por
+        tamano y por cantidad; nota vacia o demasiado larga; CSRF invalido; sin sesion; rol sin permiso;
+        lead fuera de la cartera del usuario; falla del almacenamiento; limite de tasa), con estado HTTP,
+        mensaje flash, redireccion y efectos (nota guardada, adjunto subido o no, auditoria). _resolve_board_data:
+        los filtros, el orden y la paginacion con al menos 8 combinaciones. build_timeline_items: el orden
+        estable con mezclas de notas, cambios de estado, simulaciones y agenda, incluido un empate exacto.
+        Los valores esperados salen del codigo de origin/main antes de tocarlo.'
     - id: AC-2
       verification: automated
-      description: Refactor. lead_comment_append, _resolve_board_data y build_timeline_items se parten en funciones
-        con nombre, cada una de 60 sentencias, complejidad 15 y 80 lineas como maximo. El orden de los controles
-        de seguridad (sesion, permiso, CSRF, alcance de cartera, limites del adjunto, antivirus) y su semantica
-        de falla cerrada no cambian; una prueba por control demuestra que sigue denegando. Las pruebas de AC-1 pasan
-        sin cambios.
+      description: Refactor. lead_comment_append, _resolve_board_data y build_timeline_items se parten
+        en funciones con nombre, cada una de 60 sentencias, complejidad 15 y 80 lineas como maximo. El
+        orden de los controles de seguridad (sesion, permiso, CSRF, alcance de cartera, limites del adjunto,
+        antivirus) y su semantica de falla cerrada no cambian; una prueba por control demuestra que sigue
+        denegando. Las pruebas de AC-1 pasan sin cambios.
     - id: AC-3
       verification: automated
       description: Deuda retirada. Se eliminan el noqa de lead_comment_append y las entradas de lead_comment_append,
-        _resolve_board_data y build_timeline_items del BASELINE de tests/unit/test_quality_gates.py; las pruebas
-        de CRM-CALIDAD-1 pasan; no se agrega ningun noqa ni entrada nueva.
+        _resolve_board_data y build_timeline_items del BASELINE de tests/unit/test_quality_gates.py; las
+        pruebas de CRM-CALIDAD-1 pasan; no se agrega ningun noqa ni entrada nueva.
     - id: AC-4
       verification: automated
-      description: Nada se rompe. Todas las pruebas existentes pasan sin modificarse (si una cambia, se lista con
-        el motivo); sin dependencias nuevas; formato, lint, tipos y auditoria de seguridad pasan; cobertura sin
-        bajar de 85%. CHANGELOG.md y docs/BITACORA.md.
+      description: Nada se rompe. Todas las pruebas existentes pasan sin modificarse (si una cambia, se
+        lista con el motivo); sin dependencias nuevas; formato, lint, tipos y auditoria de seguridad pasan;
+        cobertura sin bajar de 85%. CHANGELOG.md y docs/BITACORA.md.
     - id: AC-5
       verification: human
-      description: 'Comprobacion en AWS DEV con un Socio, un Coordinador y un Runner: agregar una nota sin adjunto
-        y otra con una imagen y un PDF; un adjunto no permitido se rechaza con el mismo mensaje de siempre; el tablero
-        de leads con filtros, orden y paginacion se ve igual; el historial del lead mantiene el orden.'
+      description: 'Comprobacion en AWS DEV con un Socio, un Coordinador y un Runner: agregar una nota
+        sin adjunto y otra con una imagen y un PDF; un adjunto no permitido se rechaza con el mismo mensaje
+        de siempre; el tablero de leads con filtros, orden y paginacion se ve igual; el historial del
+        lead mantiene el orden.'
     constraints:
-    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar desde ramas
-      o worktrees antiguos.'
-    - 'Refactor puro: no cambia el comportamiento. Mismas rutas, mismos mensajes, mismas formulas, mismos PDF, misma
-      auditoria y mismos permisos. Si ves un error o una mejora, NO la mezcles: anotala en la evidencia. En particular,
-      el Valor Futuro de la Opcion II se queda como esta (su correccion pertenece a CRM-SIM-3-ESTUDIO-PENSION).'
-    - 'Seguridad primero: no cambies, reordenes ni elimines ningun control de seguridad, permiso, limite o validacion
-      de los adjuntos y las notas; una prueba por control debe existir ANTES del refactor. No tocar app/auth/**,
-      el motor ni la migracion.'
-    - Escribe y commitea las pruebas de caracterizacion (AC-1) ANTES de tocar el codigo y comprueba que pasan sobre
-      el codigo original.
+    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar
+      desde ramas o worktrees antiguos.'
+    - 'Refactor puro: no cambia el comportamiento. Mismas rutas, mismos mensajes, mismas formulas, mismos
+      PDF, misma auditoria y mismos permisos. Si ves un error o una mejora, NO la mezcles: anotala en
+      la evidencia. En particular, el Valor Futuro de la Opcion II se queda como esta (su correccion pertenece
+      a CRM-SIM-3-ESTUDIO-PENSION).'
+    - 'Seguridad primero: no cambies, reordenes ni elimines ningun control de seguridad, permiso, limite
+      o validacion de los adjuntos y las notas; una prueba por control debe existir ANTES del refactor.
+      No tocar app/auth/**, el motor ni la migracion.'
+    - Escribe y commitea las pruebas de caracterizacion (AC-1) ANTES de tocar el codigo y comprueba que
+      pasan sobre el codigo original.
     - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
-    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo en docs/**.
-      (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
-      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4)
-      Ningun comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos sueltos
-      en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la ruta literal del worktree
-      (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas de un worktree de Developer, retira
-      el viejo con scripts/harness/worktree.py remove antes de commitear. Un DENIED es definitivo: detenerse y reportar.'
+    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta
+      solo en docs/**. (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz
+      de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
+      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs.
+      (4) Ningun comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos
+      sueltos en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la
+      ruta literal del worktree (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas
+      de un worktree de Developer, retira el viejo con scripts/harness/worktree.py remove antes de commitear.
+      Un DENIED es definitivo: detenerse y reportar.'
     dependencies:
     - CRM-CALIDAD-1-REGLAS-LINT
     risk:
       level: medium
       notes: 'Toca el manejo de notas y adjuntos de leads, que tiene controles de seguridad y datos personales.
-        Riesgos: perder o reordenar un control (cubierto con una prueba por control antes del cambio y la revision
-        de seguridad del Reviewer) y un cambio sutil de mensaje o de orden (cubierto con la caracterizacion y la
-        comparacion humana). Rollback: version-only.'
+        Riesgos: perder o reordenar un control (cubierto con una prueba por control antes del cambio y
+        la revision de seguridad del Reviewer) y un cambio sutil de mensaje o de orden (cubierto con la
+        caracterizacion y la comparacion humana). Rollback: version-only.'
     scope:
       paths:
       - app/web/routes/leads.py
@@ -833,92 +742,101 @@ items:
       - docs/BITACORA.md
     status: active
 - id: CRM-CALIDAD-5-REFACTOR-DATOS
-  title: 'Calidad 5: partir assign_lead, _build_crm_query_filters y el dashboard ejecutivo sin cambiar el comportamiento'
+  title: 'Calidad 5: partir assign_lead, _build_crm_query_filters y el dashboard ejecutivo sin cambiar
+    el comportamiento'
   priority: P3
   category: hygiene
   status: pending
   change_class: A
-  summary: assign_lead (app/repositories/solicitud_repository.py, 128 lineas), _build_crm_query_filters (124, complejidad
-    18) y, en el dashboard ejecutivo, _build_snapshot (app/services/executive_dashboard_service.py, 120) y executive_dashboard
-    (app/web/routes/dashboard.py, 113) superan los umbrales. Se parten con pruebas de caracterizacion previas, conservando
-    la semantica de transacciones, bloqueos y filtros. Con despliegue y comprobacion humana.
+  summary: assign_lead (app/repositories/solicitud_repository.py, 128 lineas), _build_crm_query_filters
+    (124, complejidad 18) y, en el dashboard ejecutivo, _build_snapshot (app/services/executive_dashboard_service.py,
+    120) y executive_dashboard (app/web/routes/dashboard.py, 113) superan los umbrales. Se parten con
+    pruebas de caracterizacion previas, conservando la semantica de transacciones, bloqueos y filtros.
+    Con despliegue y comprobacion humana.
   evidence:
-  - 'revision del 2026-12-09: assign_lead 128 lineas, _build_crm_query_filters 124 (complejidad 18, 17 ramas), _build_snapshot
-    120, executive_dashboard 113'
-  - 'assign_lead escribe la asignacion y depende del indice unico parcial asignaciones_one_active_per_lead_uq y
-    de la auditoria en la misma transaccion: la semantica transaccional no puede cambiar'
-  - '_build_crm_query_filters arma el WHERE del tablero con parametros %s y una lista blanca para el orden (se reviso
-    en CRM-CALIDAD-1): el refactor no puede cambiar eso'
+  - 'revision del 2026-12-09: assign_lead 128 lineas, _build_crm_query_filters 124 (complejidad 18, 17
+    ramas), _build_snapshot 120, executive_dashboard 113'
+  - 'assign_lead escribe la asignacion y depende del indice unico parcial asignaciones_one_active_per_lead_uq
+    y de la auditoria en la misma transaccion: la semantica transaccional no puede cambiar'
+  - '_build_crm_query_filters arma el WHERE del tablero con parametros %s y una lista blanca para el orden
+    (se reviso en CRM-CALIDAD-1): el refactor no puede cambiar eso'
   task:
     id: CRM-CALIDAD-5-REFACTOR-DATOS
-    title: 'Calidad 5: partir assign_lead, _build_crm_query_filters y el dashboard ejecutivo sin cambiar el comportamiento'
-    objective: Partir assign_lead, _build_crm_query_filters, _build_snapshot y executive_dashboard en funciones
-      pequenas con pruebas de caracterizacion (incluidas las de integracion contra PostgreSQL) escritas antes, sin
-      cambiar la semantica de transacciones ni de filtros, y retirar sus entradas de la deuda.
+    title: 'Calidad 5: partir assign_lead, _build_crm_query_filters y el dashboard ejecutivo sin cambiar
+      el comportamiento'
+    objective: Partir assign_lead, _build_crm_query_filters, _build_snapshot y executive_dashboard en
+      funciones pequenas con pruebas de caracterizacion (incluidas las de integracion contra PostgreSQL)
+      escritas antes, sin cambiar la semantica de transacciones ni de filtros, y retirar sus entradas
+      de la deuda.
     source:
       type: story
-      ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas de calidad.
+      ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas
+        de calidad.
     change_class: A
     deploy_required: true
     requires_human_acceptance: true
     acceptance_criteria:
     - id: AC-1
       verification: automated
-      description: 'Caracterizacion primero, en un commit anterior al refactor. assign_lead: pruebas de integracion
-        contra PostgreSQL de la asignacion normal, del lead que ya tiene una asignacion activa, del asesor invalido,
-        del lead inexistente, de dos solicitudes simultaneas por el mismo lead (una sola gana) y de la auditoria
-        escrita en la misma transaccion (si falla, no queda la asignacion). _build_crm_query_filters: el SQL y los
-        parametros para al menos 12 combinaciones de filtros (busqueda, estados, AFP, genero, estado civil, fechas,
-        asesor) y el orden con la lista blanca y su valor por defecto. _build_snapshot y executive_dashboard: el
-        snapshot y la respuesta para al menos 4 combinaciones de filtros y rol. Los valores esperados salen del
-        codigo de origin/main antes de tocarlo.'
+      description: 'Caracterizacion primero, en un commit anterior al refactor. assign_lead: pruebas de
+        integracion contra PostgreSQL de la asignacion normal, del lead que ya tiene una asignacion activa,
+        del asesor invalido, del lead inexistente, de dos solicitudes simultaneas por el mismo lead (una
+        sola gana) y de la auditoria escrita en la misma transaccion (si falla, no queda la asignacion).
+        _build_crm_query_filters: el SQL y los parametros para al menos 12 combinaciones de filtros (busqueda,
+        estados, AFP, genero, estado civil, fechas, asesor) y el orden con la lista blanca y su valor
+        por defecto. _build_snapshot y executive_dashboard: el snapshot y la respuesta para al menos 4
+        combinaciones de filtros y rol. Los valores esperados salen del codigo de origin/main antes de
+        tocarlo.'
     - id: AC-2
       verification: automated
       description: Refactor. Las cuatro funciones se parten en funciones con nombre, cada una de 60 sentencias,
-        complejidad 15, 15 ramas y 80 lineas como maximo. Los fragmentos dinamicos del SQL siguen saliendo de constantes,
-        listas blancas o marcadores %s; las transacciones, bloqueos, el orden de las operaciones y la auditoria
-        de assign_lead no cambian. Las pruebas de AC-1 pasan sin cambios.
+        complejidad 15, 15 ramas y 80 lineas como maximo. Los fragmentos dinamicos del SQL siguen saliendo
+        de constantes, listas blancas o marcadores %s; las transacciones, bloqueos, el orden de las operaciones
+        y la auditoria de assign_lead no cambian. Las pruebas de AC-1 pasan sin cambios.
     - id: AC-3
       verification: automated
-      description: Deuda retirada. Se eliminan el noqa de _build_crm_query_filters y las entradas de las cuatro
-        funciones del BASELINE de tests/unit/test_quality_gates.py; las pruebas de CRM-CALIDAD-1 pasan; no se agrega
-        ningun noqa ni entrada nueva.
+      description: Deuda retirada. Se eliminan el noqa de _build_crm_query_filters y las entradas de las
+        cuatro funciones del BASELINE de tests/unit/test_quality_gates.py; las pruebas de CRM-CALIDAD-1
+        pasan; no se agrega ningun noqa ni entrada nueva.
     - id: AC-4
       verification: automated
-      description: Nada se rompe. Todas las pruebas existentes pasan sin modificarse (si una cambia, se lista con
-        el motivo); sin dependencias nuevas; sin tocar scripts/sql ni el esquema; formato, lint, tipos y auditoria
-        de seguridad pasan; cobertura sin bajar de 85%. CHANGELOG.md y docs/BITACORA.md.
+      description: Nada se rompe. Todas las pruebas existentes pasan sin modificarse (si una cambia, se
+        lista con el motivo); sin dependencias nuevas; sin tocar scripts/sql ni el esquema; formato, lint,
+        tipos y auditoria de seguridad pasan; cobertura sin bajar de 85%. CHANGELOG.md y docs/BITACORA.md.
     - id: AC-5
       verification: human
-      description: 'Comprobacion en AWS DEV: asignar un lead a un asesor y ver que aparece en su cartera y en el
-        historial; el tablero con busqueda, filtros, orden y paginacion se ve igual; el dashboard ejecutivo carga
-        con los filtros de siempre para un Socio y para un Coordinador.'
+      description: 'Comprobacion en AWS DEV: asignar un lead a un asesor y ver que aparece en su cartera
+        y en el historial; el tablero con busqueda, filtros, orden y paginacion se ve igual; el dashboard
+        ejecutivo carga con los filtros de siempre para un Socio y para un Coordinador.'
     constraints:
-    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar desde ramas
-      o worktrees antiguos.'
-    - 'Refactor puro: no cambia el comportamiento. Mismas rutas, mismos mensajes, mismas formulas, mismos PDF, misma
-      auditoria y mismos permisos. Si ves un error o una mejora, NO la mezcles: anotala en la evidencia. En particular,
-      el Valor Futuro de la Opcion II se queda como esta (su correccion pertenece a CRM-SIM-3-ESTUDIO-PENSION).'
-    - 'change_class A: sin migracion ni cambio de esquema; no toques scripts/sql/**, app/auth/**, el motor ni las
-      plantillas.'
-    - No cambies la semantica de transacciones, bloqueos, restricciones ni de la auditoria de assign_lead. Escribe
-      y commitea las pruebas de caracterizacion (AC-1) ANTES de tocar el codigo y comprueba que pasan sobre el codigo
-      original.
+    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar
+      desde ramas o worktrees antiguos.'
+    - 'Refactor puro: no cambia el comportamiento. Mismas rutas, mismos mensajes, mismas formulas, mismos
+      PDF, misma auditoria y mismos permisos. Si ves un error o una mejora, NO la mezcles: anotala en
+      la evidencia. En particular, el Valor Futuro de la Opcion II se queda como esta (su correccion pertenece
+      a CRM-SIM-3-ESTUDIO-PENSION).'
+    - 'change_class A: sin migracion ni cambio de esquema; no toques scripts/sql/**, app/auth/**, el motor
+      ni las plantillas.'
+    - No cambies la semantica de transacciones, bloqueos, restricciones ni de la auditoria de assign_lead.
+      Escribe y commitea las pruebas de caracterizacion (AC-1) ANTES de tocar el codigo y comprueba que
+      pasan sobre el codigo original.
     - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
-    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo en docs/**.
-      (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
-      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4)
-      Ningun comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos sueltos
-      en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la ruta literal del worktree
-      (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas de un worktree de Developer, retira
-      el viejo con scripts/harness/worktree.py remove antes de commitear. Un DENIED es definitivo: detenerse y reportar.'
+    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta
+      solo en docs/**. (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz
+      de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
+      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs.
+      (4) Ningun comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos
+      sueltos en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la
+      ruta literal del worktree (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas
+      de un worktree de Developer, retira el viejo con scripts/harness/worktree.py remove antes de commitear.
+      Un DENIED es definitivo: detenerse y reportar.'
     dependencies:
     - CRM-CALIDAD-1-REGLAS-LINT
     risk:
       level: medium
-      notes: 'Toca la asignacion de leads y las consultas del tablero y del dashboard. Riesgos: perder la atomicidad
-        de la asignacion o cambiar un filtro (cubierto con pruebas de integracion de caracterizacion previas, incluida
-        la concurrencia, y la comparacion humana en DEV). Rollback: version-only.'
+      notes: 'Toca la asignacion de leads y las consultas del tablero y del dashboard. Riesgos: perder
+        la atomicidad de la asignacion o cambiar un filtro (cubierto con pruebas de integracion de caracterizacion
+        previas, incluida la concurrencia, y la comparacion humana en DEV). Rollback: version-only.'
     scope:
       paths:
       - app/repositories/solicitud_repository.py
@@ -981,7 +899,14 @@ items:
     ''Streamlit UI''. El directorio .streamlit/ ya se elimino en un PR aparte (2026-10-21) y no forma
     parte de esta tarea.'
   evidence:
-  - 'revision del 2026-12-09: la raiz del repositorio tiene 12 archivos sueltos versionados que no usa ni el codigo ni el CI ni las pruebas (testpaths es tests): INFORME_CORRECION_MVP1.py, aws-mcp-tools-full.json, check_postgres.py, check_streamlit.py, explore_schema.py, generar_informe.py, informe_validacion_mvp1.json, list_tables.py, run_streamlit.bat, test_connection.py, test_mvp1_funcional.py y test_solicitud_flow.py (sin credenciales escritas: leen la configuracion). El Developer NO puede borrarlos: su politica de escritura no incluye la raiz. Se retiran en un pull request aparte de Claude, con aprobacion del humano, como se hizo con .streamlit/ el 2026-10-21; las menciones en docs/ y CHANGELOG.md se dejan como historia o se ajustan en ese mismo pull request'
+  - 'revision del 2026-12-09: la raiz del repositorio tiene 12 archivos sueltos versionados que no usa
+    ni el codigo ni el CI ni las pruebas (testpaths es tests): INFORME_CORRECION_MVP1.py, aws-mcp-tools-full.json,
+    check_postgres.py, check_streamlit.py, explore_schema.py, generar_informe.py, informe_validacion_mvp1.json,
+    list_tables.py, run_streamlit.bat, test_connection.py, test_mvp1_funcional.py y test_solicitud_flow.py
+    (sin credenciales escritas: leen la configuracion). El Developer NO puede borrarlos: su politica de
+    escritura no incluye la raiz. Se retiran en un pull request aparte de Claude, con aprobacion del humano,
+    como se hizo con .streamlit/ el 2026-10-21; las menciones en docs/ y CHANGELOG.md se dejan como historia
+    o se ajustan en ese mismo pull request'
   - 'evidence/SEG-DESACOPLAR-STREAMLIT/reviewer/review-01.json, hallazgos F-1 (menor), F-2 (informativo)
     y F-3 (humano: .streamlit/)'
   - 'revision de origin/main el 2026-10-21 tras el despliegue: README, DEVELOPMENT_GUIDE y tests/README

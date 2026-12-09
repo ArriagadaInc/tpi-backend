@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-CALIDAD-1-REGLAS-LINT",
+  "created_at": "2026-12-09T17:31:27Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612091730-deployer-sup460450",
+  "pr_number": 168,
+  "reviewed_sha": "86ce989588dda50fef6662331eb2f2ab59767186",
+  "reviewed_tree": "c1779f39b8adc84cb6c4c3aa64431b4b83a4aca1",
+  "release_sha": "7d205ab4d86a352b3932da449a670f6f0a953746",
+  "release_tree": "c1779f39b8adc84cb6c4c3aa64431b4b83a4aca1",
+  "main_parent_sha": "e24f8c27052ef903d28afc88eb9cdd8a569f248b",
+  "method": "squash",
+  "match_head_commit_used": true
+}
