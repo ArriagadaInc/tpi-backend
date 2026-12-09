@@ -1,0 +1,123 @@
+schema_version: 1
+task:
+  id: CRM-CALIDAD-1-REGLAS-LINT
+  title: 'Calidad 1: reglas de lint de seguridad y complejidad, con una deuda conocida que solo puede
+    bajar'
+  objective: Agregar al CI reglas de ruff de errores comunes (B), seguridad (S, solo en app) y complejidad
+    (C901, PLR0912, PLR0915) con umbrales fijos; resolver los hallazgos pequenos; dejar la deuda de las
+    4 funciones anotada con el nombre de la tarea que la elimina; y agregar pruebas que impiden subir
+    los umbrales, anotar deuda sin tarea y agrandar funciones de mas de 80 lineas.
+  source:
+    type: story
+    ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas
+      de calidad.
+  change_class: A
+  deploy_required: false
+  requires_human_acceptance: false
+  allow_lockfile_update: true
+  acceptance_criteria:
+  - id: AC-1
+    verification: automated
+    description: Reglas. En pyproject.toml, solo en las secciones [tool.ruff*], select suma B, S, C901,
+      PLR0912 y PLR0915 a lo que ya tiene; [tool.ruff.lint.mccabe] max-complexity = 15; [tool.ruff.lint.pylint]
+      max-statements = 60 y max-branches = 15; [tool.ruff.lint.flake8-bugbear] extend-immutable-calls
+      con los Depends, Query, Header, Form, File, Body y Security de FastAPI que la app usa (asi los 3
+      B008 de app/api/routes.py se resuelven sin tocar el codigo); per-file-ignores de S, C901, PLR0912
+      y PLR0915 para tests/**, scripts/** y deployment/** (B queda activa en todo). Ninguna otra seccion
+      de pyproject.toml cambia (dependencias, black, mypy, pytest). Pasan ruff check app/ tests/ scripts/
+      deployment/, black --check y mypy app/ con la configuracion del CI.
+  - id: AC-2
+    verification: automated
+    description: 'Hallazgos de app resueltos sin cambiar el comportamiento. (a) S110 en app/repositories/executive_dashboard_repository.py
+      lineas 98 y 103: el except Exception: pass de la limpieza de la conexion registra el fallo con logger.debug
+      (sin datos personales) en vez de tragarlo en silencio; el flujo no cambia. (b) S608 en executive_dashboard_repository.py:450,
+      lead_activity_sql.py:47 y 83 y solicitud_repository.py:1454: para cada sitio, comprobar que todo
+      fragmento dinamico sale de constantes, de una lista blanca o de marcadores %s, y dejar # noqa: S608
+      con una linea que explica por que es seguro; para los sitios que reciben entrada del usuario, una
+      prueba demuestra que un valor hostil (por ejemplo un texto con comillas y punto y coma) viaja como
+      parametro y no altera el SQL. Si algun fragmento dinamico NO se puede probar fijo, DETENTE y reportalo
+      en la evidencia como hallazgo de seguridad: no lo silencies. (c) B905 en app/simulador_pension/renta_inmediata.py:73:
+      zip(elegible, hijos) pasa a strict=True (las dos listas se llenan en el mismo ciclo, asi que tienen
+      el mismo largo; una prueba lo comprueba).'
+  - id: AC-3
+    verification: automated
+    description: Hallazgos de tests y scripts. Los 6 B017 (pytest.raises(Exception) en tests/integration/test_agenda_historial_view.py:441,
+      test_audit_assignment_view.py:390, test_audit_simulation_view.py:403, test_audit_state_view.py:334,
+      test_database_runtime.py:776 y test_solicitud_flow.py:235) usan la excepcion concreta que el codigo
+      lanza (por ejemplo las de psycopg.errors); si no estas seguro de la clase exacta, usa la mas estrecha
+      que cubra el caso (psycopg.Error) y dilo en la evidencia. Ninguna prueba se debilita. B905 en tests/unit/test_adjuntos_revision_preprod.py:66
+      y B007 en scripts/code_audit.py:189 se corrigen.
+  - id: AC-4
+    verification: automated
+    description: 'Deuda anotada. Las 4 funciones que superan los umbrales (_build_crm_query_filters en
+      app/repositories/solicitud_repository.py, generar_pdf en app/services/simulador_service.py, simular
+      en app/simulador_pension/api.py y lead_comment_append en app/web/routes/leads.py) llevan un # noqa:
+      C901, PLR0912, PLR0915 (solo los codigos que cada una incumple) seguido de la etiqueta # CALIDAD:
+      y el id de la tarea que la elimina: generar_pdf, CRM-CALIDAD-3-REFACTOR-SIMULADOR; lead_comment_append,
+      CRM-CALIDAD-4-REFACTOR-LEADS; _build_crm_query_filters, CRM-CALIDAD-5-REFACTOR-DATOS; simular (motor
+      matematico validado), la etiqueta motor-validado en lugar de un id. No agregues ningun otro noqa
+      de complejidad.'
+  - id: AC-5
+    verification: automated
+    description: 'Pruebas que sostienen el baseline (tests/unit/test_quality_gates.py, nuevo). (a) Todo
+      noqa de C901, PLR0912 o PLR0915 bajo app/ lleva la etiqueta # CALIDAD: con un id que existe en tasks/backlog.yaml
+      o en tasks/completed, o la etiqueta motor-validado; uno sin etiqueta o con un id inexistente falla.
+      (b) pyproject.toml no sube los umbrales: la prueba lee max-complexity, max-statements y max-branches
+      y falla si superan 15, 60 y 15. (c) Ninguna funcion bajo app/ supera 80 lineas (fin menos inicio
+      mas 1, con docstring) salvo las de un diccionario BASELINE dentro de la prueba que lista cada una
+      de las 22 actuales con su largo de hoy; la prueba falla si una de la lista crece, si una nueva supera
+      80 y si una de la lista ya no supera 80 (hay que sacarla de la lista: el baseline solo baja). Las
+      pruebas fallan con un mensaje que dice que hacer.'
+  - id: AC-6
+    verification: automated
+    description: 'Documentacion. docs/ENGINEERING_STANDARDS.md (Definition of Done): las reglas nuevas
+      con sus umbrales (complejidad 15, 60 sentencias, 15 ramas, 80 lineas), el baseline y la regla de
+      que una excepcion solo se agrega con un id de tarea que la paga. CHANGELOG.md y docs/BITACORA.md
+      (impacto, y rollback: revertir el PR).'
+  constraints:
+  - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar
+    desde ramas o worktrees antiguos.'
+  - 'change_class A sin despliegue (deploy_required false): tras el merge la tarea pasa a DONE y el cambio
+    viaja con el proximo despliegue. Por eso el comportamiento en produccion no puede cambiar: lo unico
+    que cambia en ejecucion es un logger.debug nuevo y un strict=True que no puede fallar.'
+  - 'allow_lockfile_update se concede SOLO para las secciones [tool.ruff*] de pyproject.toml: no toques
+    dependencias, requirements/** ni otras herramientas. No bajes ni subas ninguna otra regla de lint.
+    No agregues per-file-ignores para app/**.'
+  - 'No refactorices funciones en esta tarea: el refactor es de CRM-CALIDAD-3, 4 y 5. Aqui solo se agregan
+    las reglas, se resuelven los hallazgos listados y se anota la deuda.'
+  - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
+  - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo
+    en docs/**. (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control
+    (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json), nunca dentro
+    del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4) Ningun
+    comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos sueltos
+    en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la ruta literal
+    del worktree (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas de un worktree
+    de Developer, retira el viejo con scripts/harness/worktree.py remove antes de commitear. Un DENIED
+    es definitivo: detenerse y reportar.'
+  dependencies: []
+  risk:
+    level: low
+    notes: 'Cambia la configuracion del lint y comentarios; en ejecucion solo agrega un log de depuracion.
+      Riesgos: que el CI falle por una regla nueva (cubierto: se midio el efecto con la misma version
+      de ruff y los 26 hallazgos estan listados), que un S608 sea una inyeccion real (cubierto: la tarea
+      manda detenerse y reportar) y que el baseline se use para esconder deuda (cubierto con las pruebas
+      de AC-5).'
+  scope:
+    paths:
+    - pyproject.toml
+    - app/**
+    - tests/**
+    - scripts/*.py
+    - docs/ENGINEERING_STANDARDS.md
+    - CHANGELOG.md
+    - docs/BITACORA.md
+  status: closed
+closure:
+  closed_at: '2026-12-09T17:31:47Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-CALIDAD-1-REGLAS-LINT
+  release:
+    release_sha: 7d205ab4d86a352b3932da449a670f6f0a953746
+    pr_number: 168
+  rework_rounds: 0

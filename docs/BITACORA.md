@@ -22,6 +22,20 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-09 - Harness: tarea CRM-CALIDAD-1-REGLAS-LINT cerrada (DONE)
+
+- Titulo: Calidad 1: reglas de lint de seguridad y complejidad, con una deuda conocida que solo puede bajar
+- Evidencia: `evidence/CRM-CALIDAD-1-REGLAS-LINT/` y `tasks/completed/CRM-CALIDAD-1-REGLAS-LINT.yaml`.
+- release_sha: `7d205ab4d86a352b3932da449a670f6f0a953746`
+- pr_number: `168`
+
+### 2026-12-09 - CRM-CALIDAD-1 mergeada (PR 168): lo que queda anotado
+
+- Qué quedó en `main`: reglas B, S, C901, PLR0912 y PLR0915 de ruff con umbrales 15, 60 y 15, los 4 `noqa` de complejidad con su etiqueta `# CALIDAD:` y `tests/unit/test_quality_gates.py`. Merge `7d205ab` (PR 168), 1 ronda de Developer y Reviewer, CI 5/5. Cierre automático por `merged_no_deploy` (clase A sin despliegue): el cambio viaja con el próximo despliegue y en ejecución solo agrega un `logger.debug` y un `strict=True`.
+- Revisión de Claude: los 4 `# noqa: S608` se sostienen (todos los llamadores pasan el alias literal `"l"`; el único sitio con texto del usuario, `append_lead_comment`, tiene una prueba con un valor hostil que viaja como parámetro).
+- Hallazgo R1 (informativo) del Reviewer: el gate identifica las funciones por `ruta:nombre` y hay 30 nombres repetidos en un mismo archivo de `app/`, así que una función larga podría esconderse detrás de una homónima corta. Hoy ninguna de las 22 del baseline choca. Se agregó como AC-7 de `CRM-CALIDAD-3-REFACTOR-SIMULADOR` (clave `ruta:Clase.nombre` y una prueba con homónimas).
+- Siguiente en el orden recomendado: `CRM-CALIDAD-3-REFACTOR-SIMULADOR` y después `CRM-SIM-3-ESTUDIO-PENSION` (la 012 ya está aplicada en DEV).
+
 ### 2026-12-09 - Lint de seguridad y complejidad (CRM-CALIDAD-1-REGLAS-LINT)
 
 - Qué se hizo: `ruff` suma las reglas B (bugbear), S (seguridad, solo `app/`) y de complejidad (C901, PLR0912, PLR0915) con umbrales fijos (15, 60 y 15) en `pyproject.toml`. Se resolvieron los 26 hallazgos medidos: 3 B008 por configuración (`extend-immutable-calls` de FastAPI), 2 S110 (los `except Exception: pass` de la limpieza del snapshot ahora registran con `logger.debug`), 4 S608 (fragmentos constantes o identificadores internos, con `# noqa: S608` justificado y una prueba de valor hostil que viaja como parámetro), 1 B905 en `app/` (`zip(..., strict=True)`) y, en pruebas y scripts, 6 B017, 1 B905 y 1 B007.

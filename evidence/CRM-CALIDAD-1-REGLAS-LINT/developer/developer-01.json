@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-CALIDAD-1-REGLAS-LINT",
+  "created_at": "2026-12-09T17:27:54Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612091651-developer-sup20cbc2",
+  "head_sha": "86ce989588dda50fef6662331eb2f2ab59767186",
+  "branch": "harness/CRM-CALIDAD-1-REGLAS-LINT-reglas-lint",
+  "pr_number": 168,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, sin PostgreSQL): ruff check app/ tests/ scripts/ deployment/ PASS; black --check app/ tests/ scripts/ deployment/ PASS; mypy app/ --ignore-missing-imports PASS; bandit -r app/ --severity-level medium --confidence-level medium PASS; python -m pytest tests/unit/test_quality_gates.py tests/unit/test_append_lead_comment_sql.py --no-cov -q -> 4 passed. Suite completa de unit (python -m pytest tests/unit/ --no-cov -q -> 1264 passed; 12 fallos pre-existentes por falta de PostgreSQL/.env en el entorno local: executive_dashboard_service/render y el content-type de woff2, ajenos a esta tarea). CI PR #168 (ubuntu, Python 3.12, postgres:15) sobre 86ce989: Tests PASS (pytest tests/ --cov=app --cov-fail-under=85; cobertura 91.88%), Lint & Format PASS, Security Audit PASS, Docker Build PASS, Release Tooling Validation PASS.",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "pyproject.toml, solo secciones [tool.ruff*]: select suma B, S, C901, PLR0912 y PLR0915 a lo que ya tenia (E/F/W/I/N/UP); [tool.ruff.lint.mccabe] max-complexity = 15; [tool.ruff.lint.pylint] max-statements = 60 y max-branches = 15; [tool.ruff.lint.flake8-bugbear] extend-immutable-calls con fastapi.Depends, Query, Header, Form, File, Body y Security (resuelve los 3 B008 de app/api/routes.py sin tocar codigo); per-file-ignores de S, C901, PLR0912 y PLR0915 para tests/**, scripts/** y deployment/** (B queda activa en todo). Ninguna otra seccion cambia (dependencias, black, mypy, pytest intactas). Pasan ruff check app/ tests/ scripts/ deployment/, black --check y mypy app/ (local y CI)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "(a) S110 en executive_dashboard_repository.py:98 y 103: los except Exception: pass de la limpieza del snapshot ahora registran con logger.debug (sin datos personales); el flujo no cambia. (b) S608 en executive_dashboard_repository.py:455 (gestion_join), lead_activity_sql.py:47 (ultimo_movimiento_expr) y :83 (sin_asignar_predicate) y solicitud_repository.py:1454 (append_lead_comment): cada fragmento dinamico sale de constantes (_NOTE_TS_EXPR / NOTE_TS_EXPR / ownership_sql) o de un identificador interno fijo (alias, nunca input; callers pasan el literal 'l') o de marcadores %s; se deja # noqa: S608 con una linea que explica por que es seguro. append_lead_comment recibe entrada del usuario: tests/unit/test_append_lead_comment_sql.py demuestra que un valor hostil (comillas, punto y coma, DROP TABLE) viaja como parametro y no altera el SQL. Ningun fragmento dinamico quedo sin probar fijo. (c) B905 en renta_inmediata.py:73: zip(elegible, hijos) pasa a strict=True; las dos listas se llenan en el mismo ciclo (mismo largo) y el path con hijos y conyuge lo ejercita tests/unit/test_sim_rv_evidencia_entradas.py::test_familia_reproduce_resultado_y_codigo."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Los 6 B017 usan la excepcion concreta: los 4 tests de vistas de solo lectura (agenda_historial, audit_assignment, audit_simulation, audit_state) esperan psycopg.errors.InsufficientPrivilege (conexion psycopg cruda, sin envolver); test_database_runtime.py espera app.database.errors.DatabaseQueryError (get_db_connection envuelve el ForeignKeyViolation; corregido tras el primer CI); test_solicitud_flow.py espera pydantic.ValidationError (el validator de ConsentimientosData levanta ValueError envuelto por pydantic). Ninguna prueba se debilita. B905 en test_adjuntos_revision_preprod.py:66 -> zip(calls, queries, strict=True); B007 en scripts/code_audit.py:189 -> _version_spec."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Las 4 funciones llevan # noqa solo con los codigos que incumplen y la etiqueta # CALIDAD: con la tarea que la elimina: _build_crm_query_filters -> noqa C901, PLR0912 + CALIDAD CRM-CALIDAD-5-REFACTOR-DATOS; generar_pdf -> noqa PLR0915 + CALIDAD CRM-CALIDAD-3-REFACTOR-SIMULADOR; lead_comment_append -> noqa C901, PLR0912, PLR0915 + CALIDAD CRM-CALIDAD-4-REFACTOR-LEADS; simular (motor matematico validado) -> noqa C901, PLR0912 + CALIDAD motor-validado. No se agrego ningun otro noqa de complejidad."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "tests/unit/test_quality_gates.py (nuevo): (a) todo noqa de C901/PLR0912/PLR0915 bajo app/ lleva # CALIDAD: con un id que existe en tasks/backlog.yaml o tasks/completed, o motor-validado; sin etiqueta o con id inexistente falla. (b) lee max-complexity, max-statements y max-branches y falla si superan 15, 60 y 15. (c) ninguna funcion bajo app/ supera 80 lineas salvo las del diccionario BASELINE (las 22 actuales con su largo de hoy); falla si una de la lista crece, si una nueva supera 80 y si una de la lista ya no supera 80 (baseline solo baja), con mensaje que dice que hacer. 4 passed local y en CI."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "docs/ENGINEERING_STANDARDS.md: seccion 'Static Quality: Security and Complexity Lint' con los umbrales (complejidad 15, 60 sentencias, 15 ramas, 80 lineas), el baseline que solo baja y la regla de que un # noqa de complejidad solo se agrega con un id de tarea que la paga (o motor-validado); bullet nuevo en la Definition of Done. CHANGELOG.md y docs/BITACORA.md: impacto (solo un logger.debug nuevo y un strict=True que no puede fallar) y rollback (revertir el PR)."
+    }
+  ],
+  "files_changed": [
+    "pyproject.toml (secciones [tool.ruff*])",
+    "app/repositories/executive_dashboard_repository.py (S110 + S608)",
+    "app/repositories/lead_activity_sql.py (S608 x2)",
+    "app/repositories/solicitud_repository.py (S608 + noqa C901/PLR0912)",
+    "app/services/simulador_service.py (noqa PLR0915)",
+    "app/simulador_pension/api.py (noqa C901/PLR0912)",
+    "app/simulador_pension/renta_inmediata.py (zip strict=True)",
+    "app/web/routes/leads.py (noqa C901/PLR0912/PLR0915)",
+    "scripts/code_audit.py (B007 _version_spec)",
+    "tests/integration/test_agenda_historial_view.py (B017)",
+    "tests/integration/test_audit_assignment_view.py (B017)",
+    "tests/integration/test_audit_simulation_view.py (B017)",
+    "tests/integration/test_audit_state_view.py (B017)",
+    "tests/integration/test_database_runtime.py (B017 -> DatabaseQueryError)",
+    "tests/integration/test_solicitud_flow.py (B017 -> ValidationError)",
+    "tests/unit/test_adjuntos_revision_preprod.py (B905 strict=True)",
+    "tests/unit/test_append_lead_comment_sql.py (nuevo, AC-2b valor hostil)",
+    "tests/unit/test_quality_gates.py (nuevo, AC-5)",
+    "docs/ENGINEERING_STANDARDS.md",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "Clase A sin despliegue (deploy_required false): tras el merge la tarea pasa a DONE y el cambio viaja con el proximo despliegue.",
+    "En ejecucion solo cambian un logger.debug nuevo (S110) y un strict=True que no puede fallar (las dos listas se llenan en el mismo ciclo); el comportamiento en produccion no cambia.",
+    "allow_lockfile_update se usa solo para [tool.ruff*] de pyproject.toml; no se tocan dependencias, requirements/** ni otras herramientas.",
+    "Los 3 B008 de app/api/routes.py se resuelven por configuracion (extend-immutable-calls) sin tocar codigo.",
+    "Los 12 fallos de la suite de unit en el entorno local (sin PostgreSQL/.env: executive_dashboard_service/render y content-type de woff2) son pre-existentes y ajenos a esta tarea; en CI con postgres:15 pasan (Tests PASS).",
+    "Sin secretos, claves ni usuarios reales en el repositorio; los ejemplos son ficticios."
+  ],
+  "migrations_included": false
+}
