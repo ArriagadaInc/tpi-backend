@@ -56,6 +56,22 @@ class EstudioPensionService:
             return False
         return estudio.get("creado_por_subject") == actor.subject or is_superuser(actor.role)
 
+    @staticmethod
+    def pertenece_a_ruta(estudio: dict[str, Any] | None, id_lead: Any) -> bool:
+        """True si el ``id_lead`` del estudio coincide con el de la ruta (AC-11).
+
+        El ``id_lead`` sale de la ruta y se comprueba contra la fila guardada: ambos
+        ``None`` en la ruta sin lead, o el mismo id en una ruta de lead. Un estudio de
+        otro lead (o de lead en la ruta sin lead, o sin lead en la ruta de un lead) no
+        pertenece a la ruta y nunca se actualiza desde ella.
+        """
+        if estudio is None:
+            return False
+        estudio_lead = estudio.get("id_lead")
+        if id_lead is None:
+            return estudio_lead is None
+        return estudio_lead is not None and str(estudio_lead) == str(id_lead)
+
     def guardar(
         self,
         *,
@@ -74,7 +90,14 @@ class EstudioPensionService:
         existing = self.repository.get_by_id(estudio_id) if estudio_id else None
         aviso: str | None = None
 
-        if existing is not None and self.puede_actualizar(existing, actor):
+        # El estudio abierto solo se actualiza si pertenece a la ruta actual (AC-11) y el
+        # usuario es su autor o un Socio (AC-8). Un estudio_id de otra ruta se ignora y se
+        # guarda como copia propia de la ruta, sin sobrescribir el estudio ajeno.
+        if (
+            existing is not None
+            and self.pertenece_a_ruta(existing, id_lead)
+            and self.puede_actualizar(existing, actor)
+        ):
             return (
                 self._actualizar(existing, nombre_cliente, datos_fijos, simulaciones, actor),
                 aviso,

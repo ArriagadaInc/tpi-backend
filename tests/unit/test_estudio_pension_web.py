@@ -166,6 +166,13 @@ def _csrf(client: TestClient) -> str:
     return match.group(1)
 
 
+def _csrf_sin(client: TestClient) -> str:
+    body = client.get("/simulador").text
+    match = re.search(r'name="csrf_token" value="([^"]+)"', body)
+    assert match, body
+    return match.group(1)
+
+
 def _form(csrf: str, **kwargs: Any) -> dict[str, str]:
     data: dict[str, str] = {
         "csrf_token": csrf,
@@ -483,6 +490,52 @@ def test_eliminar_estudio_no_autor_403() -> None:
         data={"csrf_token": csrf},
     )
     assert response.status_code == 403
+    assert eid in estudio_service.studies
+
+
+def test_eliminar_estudio_de_otro_lead_404() -> None:
+    # Visibilidad primero: un estudio de otro lead no es visible y responde 404 (no 403),
+    # sin revelar que el id existe (AC-9/AC-10, R2).
+    client, estudio_service = _client("executive")
+    eid = _estudio_guardado(estudio_service)
+    estudio_service.studies[eid]["id_lead"] = str(UUID("99999999-9999-9999-9999-999999999999"))
+    csrf = _csrf(client)
+    response = client.post(
+        f"/leads/{LEAD_ID_STR}/simulador/estudios/{eid}/eliminar",
+        data={"csrf_token": csrf},
+    )
+    assert response.status_code == 404
+    assert eid in estudio_service.studies
+
+
+def test_eliminar_estudio_sin_lead_ajeno_404() -> None:
+    # Un Coordinador (no Socio) que no es autor de un estudio sin lead ajeno recibe 404,
+    # no 403 (visibilidad antes que permiso, R2).
+    client, estudio_service = _client("coordinator")
+    eid = _estudio_guardado(estudio_service)
+    estudio_service.studies[eid]["id_lead"] = None
+    estudio_service.studies[eid]["creado_por_subject"] = "subject-ceo"
+    csrf = _csrf_sin(client)
+    response = client.post(
+        f"/simulador/estudios/{eid}/eliminar",
+        data={"csrf_token": csrf},
+    )
+    assert response.status_code == 404
+    assert eid in estudio_service.studies
+
+
+def test_eliminar_estudio_lead_fuera_de_alcance_404() -> None:
+    # Desde un lead, eliminar aplica el mismo alcance que abrir/listar/guardar: un lead
+    # fuera de la cartera responde 404 sin tocar el estudio (AC-11, R3).
+    client, estudio_service = _client("executive")
+    eid = _estudio_guardado(estudio_service)
+    csrf = _csrf(client)
+    with patch.object(SolicitudService, "get_solicitud_detalle_masked", return_value=None):
+        response = client.post(
+            f"/leads/{LEAD_ID_STR}/simulador/estudios/{eid}/eliminar",
+            data={"csrf_token": csrf},
+        )
+    assert response.status_code == 404
     assert eid in estudio_service.studies
 
 

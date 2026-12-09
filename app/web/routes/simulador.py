@@ -1607,17 +1607,45 @@ async def estudio_lead_eliminar(request: Request, lead_id: str, id_estudio: str)
     return await _eliminar_estudio_guardado(request, id_estudio, lead_id=lead_id, sin_lead=False)
 
 
+def _lead_en_alcance(request: Request, lead_id: str, user: AuthenticatedUser) -> bool:
+    """True si el lead de la ruta está en el alcance del usuario (AC-11)."""
+    return _resolve_service(request).get_solicitud_detalle_masked(lead_id, user=user) is not None
+
+
+def _estudio_visible(
+    estudio: dict[str, Any] | None,
+    user: AuthenticatedUser,
+    *,
+    lead_id: str,
+    sin_lead: bool,
+) -> bool:
+    """True si el estudio es visible para el usuario en esta ruta (AC-9, AC-10)."""
+    if estudio is None:
+        return False
+    if sin_lead:
+        if estudio.get("id_lead") is not None:
+            return False
+        return is_superuser(user.role) or estudio.get("creado_por_subject") == user.subject
+    return str(estudio.get("id_lead") or "") == str(lead_id)
+
+
 async def _eliminar_estudio_guardado(
     request: Request, id_estudio: str, *, lead_id: str, sin_lead: bool
 ):
     user = _require_web_user(request)
     if user is None:
         return RedirectResponse(url="/login", status_code=307)
+
     if sin_lead:
         if not SimuladorService.can_simulate_sin_lead(user):
             return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
-    elif not SimuladorService.can_simulate(user):
-        return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+    else:
+        if not SimuladorService.can_simulate(user):
+            return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+        # Mismo alcance del lead que abrir/listar/guardar (AC-11): cartera del Runner o del
+        # Coordinador, todas para los Socios. Un lead fuera del alcance no revela su estudio.
+        if not _lead_en_alcance(request, lead_id, user):
+            return PlainTextResponse(_ESTUDIO_NO_ENCONTRADO, status_code=404)
 
     form = await request.form()
     if not _validate_csrf_token(request, str(form.get("csrf_token") or "")):
@@ -1633,15 +1661,14 @@ async def _eliminar_estudio_guardado(
 
     servicio = resolve_estudio_pension_service(request)
     estudio = servicio.obtener(estudio_id)
-    if estudio is None:
+
+    # Visibilidad primero (404), permiso después (403) (AC-9, AC-10): un estudio que no
+    # pertenece a la ruta o no es visible nunca revela su existencia con un 403.
+    if not _estudio_visible(estudio, user, lead_id=lead_id, sin_lead=sin_lead):
         return PlainTextResponse(_ESTUDIO_NO_ENCONTRADO, status_code=404)
+
     if not EstudioPensionService.puede_actualizar(estudio, user):
         return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
-    if sin_lead:
-        if estudio.get("id_lead") is not None:
-            return PlainTextResponse(_ESTUDIO_NO_ENCONTRADO, status_code=404)
-    elif str(estudio.get("id_lead") or "") != str(lead_id):
-        return PlainTextResponse(_ESTUDIO_NO_ENCONTRADO, status_code=404)
 
     try:
         servicio.eliminar(estudio_id)
