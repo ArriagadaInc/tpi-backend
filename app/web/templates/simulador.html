@@ -18,7 +18,7 @@
       <header class="sim-head">
         <div class="sim-head-copy">
           <p class="section-kicker">Simulador de renta vitalicia</p>
-          <h2>Simulador de pensión mensual</h2>
+          <h2>Estudio de pensión</h2>
           {% if selected_lead or sin_lead %}
             <p class="sim-client">
               {% if selected_lead %}
@@ -46,10 +46,25 @@
         </div>
       {% endif %}
 
+      {% if estudio_no_encontrado %}
+        <div class="notice alert-error" role="alert">
+          <strong>No encontramos el estudio de pensión solicitado.</strong>
+        </div>
+      {% endif %}
+
+      {% if estudio_aviso %}
+        <div class="notice notice-soft" role="status">{{ estudio_aviso }}</div>
+      {% endif %}
+
       <form method="post" action="{{ '/simulador' if sin_lead else '/leads/' ~ lead_id ~ '/simulador' }}" class="wizard-form sim-layout"
-            data-fecha-simulacion="{{ fecha_simulacion.isoformat() }}">
+            data-fecha-simulacion="{{ fecha_simulacion.isoformat() }}"
+            data-estudio-no-guardado="{{ '1' if estudio_no_guardado else '' }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="porcentaje_rvd" value="{{ form_values.get('porcentaje_rvd', '100') }}">
+        <input type="hidden" name="estudio" value="{{ estudio_json }}">
+        <input type="hidden" name="estudio_huella" value="{{ estudio_huella }}">
+        <input type="hidden" name="estudio_id" value="{{ estudio_id }}">
+        <input type="hidden" name="fila" id="estudio-fila" value="">
 
         {# ------------------------------------------------ Formulario ---------- #}
         <div class="sim-main">
@@ -203,12 +218,15 @@
 
           <div class="sim-submit-bar">
             <p class="sim-submit-hint">Revisa los datos y presiona <strong>Simular</strong> para calcular la pensión.</p>
-            <button class="primary sim-submit" type="submit" name="intent" value="simular">Simular</button>
+            <div class="sim-submit-actions">
+              <button class="primary sim-submit" type="submit" name="intent" value="simular">Simular</button>
+              <button class="secondary sim-submit" type="submit" name="intent" value="agregar">Agregar al estudio de pensión</button>
+            </div>
           </div>
         </div>
 
         {# ------------------------------------------------ Resultado ---------- #}
-        <aside class="sim-result {% if resultado %}has-result{% endif %}" id="resultado" aria-live="polite"
+        <aside class="sim-result {% if resultado or estudio_no_vacio %}has-result{% endif %}" id="resultado" aria-live="polite"
                {% if resultado %}data-has-result="1"{% endif %}>
           {% if resultado %}
             <div class="sim-result-head">
@@ -255,10 +273,7 @@
                 <span class="pill pill-muted">{{ fila.parentesco }}{% if fila.edad is not none %} · {{ fila.edad }}{% endif %}</span>
               {% endfor %}
             </p>
-
-            <button class="primary sim-pdf" type="submit" name="intent" value="descargar_pdf">Descargar PDF</button>
-            <p class="sim-result-note">Si cambias algún dato, vuelve a presionar Simular. El PDF recalcula con los datos del formulario.</p>
-          {% else %}
+          {% elif not estudio_no_vacio %}
             <div class="sim-empty">
               <svg class="sim-empty-icon" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="4" y="3" width="16" height="18" rx="2.5"></rect>
@@ -267,6 +282,51 @@
               <h3>Aún no hay resultado</h3>
               <p>Completa los datos y presiona <strong>Simular</strong>: aquí verás la pensión mensual estimada y el resumen del escenario.</p>
             </div>
+          {% endif %}
+
+          {% if estudio_no_vacio %}
+            <section class="estudio-list" aria-labelledby="estudio-list-title">
+              <h3 id="estudio-list-title">Simulaciones del estudio</h3>
+              <div class="table-wrap">
+                <table class="board-table wizard-table estudio-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Opción</th>
+                      <th>Tasa</th>
+                      <th>Años garantizados</th>
+                      <th>Aumento temporal</th>
+                      <th>Pensión mensual (UF)</th>
+                      <th><span class="sr-only">Acciones</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for fila in estudio_filas %}
+                      <tr>
+                        <td>{{ fila.numero }}</td>
+                        <td>{{ fila.opcion_label }}</td>
+                        <td>{{ fila.tasa }}%</td>
+                        <td>{{ fila.garantia }}</td>
+                        <td>{% if fila.aumento_anios != '—' %}{{ fila.aumento_anios }} años · {{ fila.aumento_pct }}%{% else %}—{% endif %}</td>
+                        <td>{{ fila.pension_uf }}</td>
+                        <td>
+                          <button class="sim-row-action sim-row-action-danger" type="submit" name="intent" value="eliminar" data-estudio-fila="{{ fila.numero }}" aria-label="Eliminar fila {{ fila.numero }}">Eliminar</button>
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              <button class="secondary" type="submit" name="intent" value="limpiar">Limpiar estudio</button>
+            </section>
+          {% endif %}
+
+          {% if resultado or estudio_no_vacio %}
+            <button class="primary sim-pdf" type="submit" name="intent" value="descargar_pdf">{% if estudio_no_vacio %}Descargar estudio de pensión (PDF){% else %}Descargar PDF{% endif %}</button>
+            {% if estudio_no_vacio %}
+              <button class="secondary sim-pdf" type="submit" name="intent" value="guardar">{% if estudio_id and not estudio_abierto_editable %}Guardar como copia mía{% else %}Guardar estudio{% endif %}</button>
+            {% endif %}
+            <p class="sim-result-note">Si cambias algún dato, vuelve a presionar Simular. El PDF recalcula con los datos del formulario.</p>
           {% endif %}
         </aside>
       </form>

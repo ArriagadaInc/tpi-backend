@@ -3916,6 +3916,48 @@ a.ev:focus-visible {
   font-size: var(--text-md);
 }
 
+.sim-submit-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.estudio-list {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+}
+.estudio-list h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+.estudio-table td {
+  white-space: normal;
+}
+.estudio-delete-confirm {
+  display: inline-block;
+  margin-left: var(--space-1);
+  list-style: none;
+}
+.estudio-delete-confirm > summary {
+  list-style: none;
+}
+.estudio-delete-confirm > summary::-webkit-details-marker {
+  display: none;
+}
+.estudio-delete-body {
+  position: absolute;
+  z-index: 20;
+  margin-top: 4px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.estudio-delete-body p {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
 .sim-result {
   position: sticky;
   top: 84px;

@@ -49,6 +49,7 @@ def create_web_app() -> FastAPI:
     )
     app.state.settings = settings
     app.state.web_service = None
+    app.state.estudio_pension_service = None
     app.state.executive_dashboard_service = None
     app.state.attachment_rate_limiter = InMemoryRateLimiter(
         max_requests=settings.attachments_rate_limit_requests,

@@ -11,6 +11,7 @@ from app.components.urls import get_public_simulator_url, get_public_site_url
 from app.config import get_settings
 from app.models.crm_states import CRM_STATE_CONTRACT
 from app.services import SolicitudService
+from app.services.estudio_pension_service import EstudioPensionService
 from app.services.solicitud_service import _RUNNER_FORBIDDEN_STATUS_STATES
 
 
@@ -286,6 +287,36 @@ class _MockLeadBoardService:
 
 def build_service_for_web(real_service: LeadBoardService | None = None) -> LeadBoardService:
     return real_service or SolicitudService()
+
+
+class EstudioPensionServiceProtocol(Protocol):
+    """Subconjunto de ``EstudioPensionService`` que usa el flujo web del estudio."""
+
+    def listar_por_lead(self, id_lead: Any) -> list[dict[str, Any]]: ...
+
+    def listar_sin_lead(
+        self, *, autor_subject: str | None = None, incluir_todos: bool = False
+    ) -> list[dict[str, Any]]: ...
+
+    def obtener(self, id_estudio: Any) -> dict[str, Any] | None: ...
+
+    def guardar(
+        self,
+        *,
+        id_lead: Any,
+        nombre_cliente: str | None,
+        datos_fijos: dict[str, Any],
+        simulaciones: list[dict[str, Any]],
+        actor: AuthenticatedUser,
+        estudio_id: Any = None,
+    ) -> tuple[dict[str, Any], str | None]: ...
+
+    def eliminar(self, id_estudio: Any) -> None: ...
+
+
+def resolve_estudio_pension_service(request: Any) -> EstudioPensionServiceProtocol:
+    """Devuelve el servicio del estudio inyectado por el test, o el real."""
+    return getattr(request.app.state, "estudio_pension_service", None) or EstudioPensionService()
 
 
 def resolve_web_simulator_url() -> str | None:

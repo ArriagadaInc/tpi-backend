@@ -72,8 +72,9 @@ las pensiones mostradas). Los números de abajo son **sintéticos**, no del ejem
 - **Rescate Total (UF) = pensión mensual (UF) × meses garantizados.** Ejemplo: 10,00 UF con 10 años
   garantizados da 10,00 × 120 = 1.200,00 UF.
 - **$ Valor Actual = pensión (UF) × valor UF ($).**
-- **Valor Futuro ($) = Valor Actual × 1,04 elevado a los años de aumento temporal.** Ejemplo:
-  400.000 × 1,04³ ≈ 449.946.
+- **Valor Futuro ($) = pensión base (UF) × valor UF ($) × 1,04 elevado a los años de aumento
+  temporal.** Se calcula sobre la pensión base, no sobre la aumentada. Ejemplo: base 10,00 UF,
+  valor UF 20.000, aumento 100% por 36 meses: 200.000 × 1,04³ ≈ 224.973.
 - **Rescate Total de la Opción II = pensión aumentada × meses del aumento + pensión base × (meses
   garantizados − meses del aumento).** Ejemplo: con aumento de 36 meses a 20,00 UF, base de
   10,00 UF y 20 años garantizados, 20,00 × 36 + 10,00 × (240 − 36) = 2.760,00 UF.
@@ -87,3 +88,18 @@ las pensiones mostradas). Los números de abajo son **sintéticos**, no del ejem
 - El teléfono personal del ejecutivo y el estado civil: el modelo no los tiene (se omiten).
 - La renta temporal con renta vitalicia diferida: el ejemplo no la cubre; se conserva su sección
   actual, con la nueva apariencia (banda, tipografía, colores y pie).
+
+## 6. Ficha del estudio de pensión (varias simulaciones, `CRM-SIM-3-ESTUDIO-PENSION`)
+
+Cuando el estudio tiene más de una fila, el PDF usa el mismo estilo (banda, fila de datos, pie y banda inferior) pero
+muestra una fila por simulación:
+
+- **OPCIÓN I** (una fila por simulación sin aumento, orden: «Simple» primero y luego garantía ascendente): columnas
+  `Años`, `[UF]`, `[$]Valor Actual`, `>>>>` y `Rescate Total [UF]`.
+- **OPCIÓN II** (una fila por simulación con aumento, orden: meses de aumento ascendentes y, a igualdad, % ascendente):
+  columnas `Años`, `Meses`, `[UF]`, `[$]` del aumento, `>>>>`, `Sin Excedente`, `Años` garantizados, `[UF]`,
+  `[$]Valor Actual`, `[$]Valor Futuro` («Inflación Futura 4%») y `Rescate Total [UF]`.
+- Cada bloque lleva su `Capital: X UF` y su `T: y%`; si dentro de una opción hay tasas distintas, hay un bloque por
+  tasa. Cada opción lleva la nota «Esta Opción es vitalicia sin recálculo» y solo aparece si tiene filas.
+- La leyenda lista el código de verificación de cada simulación en el orden en que se agregaron. Con 10 filas el PDF
+  puede continuar en una segunda hoja y ninguna fila queda partida.

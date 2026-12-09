@@ -22,6 +22,28 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-09 - Estudio de pensión con varias simulaciones, guardado e historial (CRM-SIM-3-ESTUDIO-PENSION, en desarrollo)
+
+- Qué se hace: la herramienta pasa a llamarse «Estudio de pensión» y acumula hasta 10 simulaciones de renta vitalicia
+  inmediata sobre los mismos datos fijos (sexo y fecha de nacimiento del causante, grupo familiar, saldo y valor UF),
+  descargables en una sola ficha PDF (Opción I y Opción II, una fila por simulación) y guardables en
+  `tpi.estudios_pension` con historial en el lead o en «Estudios guardados».
+- Cómo se modela el trabajo: el estudio viaja en el formulario (campos ocultos `estudio`, `estudio_huella` y
+  `estudio_id`), sin estado en el servidor. El servidor recalcula todas las filas con el motor y la fecha de hoy y valida
+  una huella (`sha256`) de los datos fijos que él mismo emite para impedir cambiarlos con un estudio en curso.
+- Decisiones de alcance: en `app/repositories` solo se agrega `estudio_pension_repository.py`; en `app/services` se
+  agrega `estudio_pension_service.py` (persistencia) y se extienden `simulador_service.py` (reglas del estudio),
+  `simulador_pdf.py` (ficha multi-fila) y `simulador_auditoria.py` (varios eventos en una transacción y eventos de
+  guardado). La escritura de la fila y su evento de auditoría van en una sola transacción (todo o nada).
+- Corrección de fórmula (AC-5): el Valor Futuro se calcula sobre la pensión base (no la aumentada), según el Excel de la
+  oficina. Con aumento del 100% el PDF anterior mostraba el doble.
+- Seguridad/privacidad: autorización por fila de la base y rol (actualizar/eliminar solo el autor o un Socio; un Runner
+  solo puede guardar una copia propia); 404 que no revela existencia; eventos `estudio_pension_*` con detalle sin datos
+  personales (solo `id_estudio`, cantidad y `sin_lead`); los datos del estudio no van a logs, URL, auditoría, nombre de
+  archivo, sesión ni almacenamiento del navegador.
+- Rollback: version-only (revertir el PR); los estudios ya guardados quedan en la tabla sin uso. La tabla y sus
+  privilegios los crea la migración 012 (`CRM-SIM-3-ESTUDIO-MIGRACION`, aplicada por el humano en AWS DEV).
+
 ### 2026-12-09 - Harness: tarea CRM-CALIDAD-3-REFACTOR-SIMULADOR cerrada (DONE)
 
 - Titulo: Calidad 3: partir generar_pdf y _simulador_accion sin cambiar el comportamiento
