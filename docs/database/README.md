@@ -59,11 +59,13 @@ flowchart TD
     ASIGNACION[ASIGNACION]
     ASESOR[ASESOR]
     AUDITORIA[AUDITORIA]
+    ESTUDIO[ESTUDIO_PENSION]
 
     PERSONA --> LEAD --> ASIGNACION --> ASESOR
     AUDITORIA -. trazabilidad .-> PERSONA
     AUDITORIA -. trazabilidad .-> LEAD
     AUDITORIA -. trazabilidad .-> ASIGNACION
+    LEAD -. opcional .-> ESTUDIO
 ```
 
 ```text
@@ -77,6 +79,9 @@ ASESOR
 
 AUDITORIA
    ↳ trazabilidad de las operaciones
+
+LEAD -. opcional .-> ESTUDIO_PENSION
+   ↳ estudios de pension guardados (con o sin lead)
 ```
 
 ## Source Discipline

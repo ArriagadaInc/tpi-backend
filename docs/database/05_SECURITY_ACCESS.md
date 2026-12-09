@@ -58,6 +58,16 @@ Hallazgo confirmado:
 | `tpi.auditoria` | `INSERT = true`; `SELECT/UPDATE/DELETE = false` | `INSERT` | `INSERT` | alineado post-006; append-only |
 | `tpi.v_asignacion_auditoria` (vista 007) | no existe aun en AWS DEV (007 pendiente de Human Gate) | `SELECT` a `tpi_app`; `REVOKE ALL` a `PUBLIC` | `SELECT` a `tpi_app`; sin privilegios para `PUBLIC` | pendiente post-007 |
 | `tpi.v_historial_simulaciones` (vista 009) | no existe aun en AWS DEV (009 pendiente de Human Gate) | `SELECT` a `tpi_app`; `REVOKE ALL` a `PUBLIC` | `SELECT` a `tpi_app`; sin privilegios para `PUBLIC`; sin `SELECT` directo sobre `tpi.auditoria` | pendiente post-009 |
+| `tpi.estudios_pension` (tabla 012) | no existe aun en AWS DEV (012 pendiente de Human Gate) | `SELECT/INSERT/UPDATE/DELETE` a `tpi_app`; `REVOKE ALL` a `PUBLIC` | `SELECT/INSERT/UPDATE/DELETE` a `tpi_app`; sin privilegios para `PUBLIC` | pendiente post-012 |
+
+`tpi.estudios_pension` es la primera tabla nueva sobre la que `tpi_app` recibe `DELETE` por
+diseno: un estudio de pension guardado dura hasta que alguien lo elimina (el autor o los Socios),
+asi que la aplicacion necesita poder borrar filas de esa tabla. Es un `DELETE` limitado a esta tabla
+nueva; no se concede `DELETE` sobre `tpi.auditoria` (append-only), `tpi.leads` ni ninguna otra tabla.
+
+La tabla guarda datos personales de forma indefinida (sexo y fechas de nacimiento del cliente y su
+familia, saldo y, sin lead, el nombre), por lo que el procedimiento de supresion de datos de
+`CRM-NO-CONTACTAR-1` (Ley 21.719) debe incluir `tpi.estudios_pension`.
 
 ## Drift de seguridad
 

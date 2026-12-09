@@ -484,6 +484,47 @@ Estado:
 
 - `No validado todavia en AWS DEV` in this release note
 
+### `tpi.estudios_pension` (tabla de la migracion 012)
+
+Tabla nueva que guarda estudios de pension de forma indefinida (lead opcional, autor,
+datos fijos y simulaciones). Contrato versionado (aun no aplicada en AWS DEV):
+
+- `scripts/sql/012_create_estudios_pension.sql`
+- `scripts/init_test_database.py`
+
+| Columna | Tipo | Nullable | Default | PK / FK / UNIQUE / Index | Proposito |
+| ------- | ---- | -------- | ------- | ------------------------ | --------- |
+| `id_estudio` | UUID | No | `gen_random_uuid()` | PK | Identificador del estudio |
+| `id_lead` | UUID | Yes | none | FK -> `tpi.leads(id_lead)` **ON DELETE CASCADE** | Lead del estudio (opcional); los datos personales no sobreviven al lead |
+| `creado_por_subject` | TEXT | No | none | CHECK `char_length` entre 1 y 150 | Autor (subject de inicio de sesion, sin FK) |
+| `creado_por_nombre` | TEXT | Yes | none | CHECK `char_length` hasta 150 | Nombre visible del autor |
+| `actualizado_por_subject` | TEXT | Yes | none | - | Ultimo actor (subject) |
+| `nombre_cliente` | VARCHAR(120) | Yes | none | CHECK solo cuando `id_lead IS NULL` | Nombre del cliente sin lead (el nombre de un lead sale de `tpi.personas` y no se copia) |
+| `datos_fijos` | JSONB | No | none | CHECK objeto y tamano de texto <= 8192 bytes | Datos fijos del estudio (sexo y fechas de nacimiento del grupo familiar, saldo) |
+| `simulaciones` | JSONB | No | none | CHECK arreglo de 1 a 10 elementos y tamano de texto <= 8192 bytes | Simulaciones del estudio (condiciones, nunca resultados) |
+| `version_esquema` | SMALLINT | No | `1` | - | Version del esquema del JSON guardado |
+| `created_at` | TIMESTAMPTZ | No | `now()` | - | Creacion |
+| `updated_at` | TIMESTAMPTZ | No | `now()` | - | Ultima actualizacion |
+
+Indices:
+
+- `estudios_pension_id_lead_updated_at_idx (id_lead, updated_at DESC)` parcial sobre
+  `id_lead IS NOT NULL`: lectura de los estudios de un lead.
+- `estudios_pension_creado_por_sin_lead_idx (creado_por_subject, updated_at DESC)` parcial
+  sobre `id_lead IS NULL`: lectura de los estudios sin lead de un autor.
+
+Notas:
+
+- **Datos personales:** la tabla guarda sexo y fechas de nacimiento del cliente y su familia,
+  el saldo y, sin lead, el nombre. El `COMMENT ON TABLE` lo declara explicitamente.
+- **`ON DELETE CASCADE`:** es la unica FK del esquema con `CASCADE` (decision documentada): los
+  datos personales del estudio no sobreviven al lead. Borrar un lead borra sus estudios; los
+  estudios sin lead no se tocan.
+- `tpi_app` recibe `SELECT, INSERT, UPDATE, DELETE` solo sobre esta tabla (primer `DELETE`
+  concedido por diseno a `tpi_app` sobre una tabla nueva): el estudio vive hasta que alguien
+  lo elimine.
+- **No aplicada en AWS RDS DEV al cierre de la etapa de desarrollo** (change_class D, Human Gate).
+
 ## Mapa de relaciones y orden de dependencias
 
 Todas las relaciones del esquema `tpi` alrededor de `leads` y `personas`. Las claves foraneas fueron verificadas en AWS DEV el 2026-10-24
@@ -503,6 +544,7 @@ erDiagram
     LEADS |o--o{ AUDITORIA : "id_lead (opcional)"
     LEADS |o--o{ INGESTA_GOOGLE_SHEETS : "id_lead_generado (opcional)"
     LEADS |o--o{ API_IDEMPOTENCY : "lead_id (SET NULL)"
+    LEADS |o--o{ ESTUDIOS_PENSION : "id_lead (opcional, CASCADE)"
     ASESORES ||--o{ ASIGNACIONES : "id_asesor"
     ASESORES |o--o{ CITAS : "id_asesor (opcional)"
     ASESORES |o--o{ FICHAS_DIAGNOSTICAS : "id_asesor (opcional)"
@@ -523,6 +565,7 @@ erDiagram
 | `fichas_diagnosticas` | `id_lead` / `id_asesor` | `leads` / `asesores` | Si / No | NO ACTION |
 | `ingesta_google_sheets` | `id_lead_generado` | `leads` | No | NO ACTION |
 | `api_idempotency` | `lead_id` | `leads` | No | **SET NULL** |
+| `estudios_pension` | `id_lead` | `leads` | No | **CASCADE** |
 
 Restricciones utiles al insertar o borrar:
 
@@ -541,3 +584,5 @@ Restricciones utiles al insertar o borrar:
 - `tpi.asesores.email` is not UNIQUE in the current validated contract.
 - `tpi.leads.estado_lead` and `tpi.asignaciones.estado_asignacion` are plain
   `VARCHAR` columns, not enums.
+- `tpi.estudios_pension.id_lead` es la unica FK del esquema con `ON DELETE CASCADE`
+  (decision documentada): los datos personales del estudio no sobreviven al lead.

@@ -96,6 +96,7 @@ DEPENDIENTES_CONOCIDOS = {
     "tpi.eventos_lead",
     "tpi.fichas_diagnosticas",
     "tpi.ingesta_google_sheets",
+    "tpi.estudios_pension",
 }
 
 # Catalogos que usan los leads (tpi-data-pipeline/catalogs.py) y los codigos que deben existir.
@@ -535,6 +536,9 @@ def contar(cur: Any) -> dict[str, int]:
         "ingesta_google_sheets (ligadas a un lead)": (
             "SELECT count(*) AS n FROM tpi.ingesta_google_sheets WHERE id_lead_generado IS NOT NULL"
         ),
+        "estudios_pension (ligados a un lead)": (
+            "SELECT count(*) AS n FROM tpi.estudios_pension WHERE id_lead IS NOT NULL"
+        ),
     }
     out: dict[str, int] = {}
     for nombre, consulta in consultas.items():
@@ -563,6 +567,8 @@ def borrar_todo(cur: Any) -> None:
         "DELETE FROM tpi.campanas_atribucion",
         # Solo las filas ligadas a un lead; las de error de ingesta (sin lead) no se tocan.
         "DELETE FROM tpi.ingesta_google_sheets WHERE id_lead_generado IS NOT NULL",
+        # Solo los estudios ligados a un lead; los estudios sin lead no se tocan.
+        "DELETE FROM tpi.estudios_pension WHERE id_lead IS NOT NULL",
         "DELETE FROM tpi.auditoria WHERE id_lead IS NOT NULL OR id_persona IS NOT NULL",
         "DELETE FROM tpi.leads",
         "DELETE FROM tpi.personas",

@@ -149,6 +149,20 @@ Nota operativa:
 - el asesor se valida en modo solo lectura
 - H3.3 no necesita lock de escritura sobre `tpi.asesores`
 
+## Reglas de `tpi.estudios_pension` (migracion 012)
+
+- Un estudio guarda entre 1 y 10 simulaciones (`simulaciones` JSONB, CHECK de arreglo y de cantidad).
+- `datos_fijos` es un objeto JSON (CHECK de forma); `datos_fijos` y `simulaciones` tienen un tamano de
+  texto de hasta 8192 bytes cada uno.
+- `nombre_cliente` solo se guarda cuando el estudio no tiene lead (`id_lead IS NULL`): el nombre de un
+  lead sale de `tpi.personas` y no se copia a la tabla.
+- Un estudio vive hasta que alguien lo elimina: el autor y los Socios pueden borrarlo; `tpi_app` recibe
+  `DELETE` solo sobre esta tabla.
+- `id_lead` es opcional y su FK es `ON DELETE CASCADE`: si se borra el lead se borran sus estudios (los
+  datos personales del estudio no sobreviven al lead); los estudios sin lead no se tocan.
+- Se guardan las condiciones de cada simulacion, nunca los resultados: los resultados se recalculan al
+  abrir el estudio con la fecha del dia.
+
 ## Trabajo futuro aun no implementado
 
 - `reassign_lead(...)`

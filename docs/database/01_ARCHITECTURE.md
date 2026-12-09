@@ -25,6 +25,7 @@ flowchart TD
     AUDITORIA[AUDITORIA]
     CAT[CATALOGOS]
     CONS[CONSENTIMIENTOS]
+    ESTUDIO[ESTUDIO_PENSION]
 
     PERSONA --> LEAD
     LEAD --> ASIGNACION
@@ -35,6 +36,7 @@ flowchart TD
     AUDITORIA -. evento .-> LEAD
     AUDITORIA -. evento .-> ASIGNACION
     LEAD --> CAT
+    LEAD -. opcional .-> ESTUDIO
 ```
 
 ## Entity Responsibilities
@@ -77,6 +79,16 @@ flowchart TD
 - stores consent capture and legal acceptance metadata
 - references the person and optionally the lead
 - is part of the onboarding/registration flow, not the assignment relation
+
+### `tpi.estudios_pension`
+
+- stores saved pension studies indefinitely (with a history of studies)
+- optionally references a lead (`ON DELETE CASCADE`): the study's personal data does not
+  survive the lead, while studies without a lead belong to their author and the Socios
+- keeps the fixed data (`datos_fijos`) and the simulations (`simulaciones`) as JSONB with
+  shape and size constraints, plus the author (`creado_por_subject`) and timestamps
+- is the only table on which `tpi_app` receives `DELETE` by design (a study lives until
+  someone deletes it)
 
 ### Operational tables from the data pipeline
 

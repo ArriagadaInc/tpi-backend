@@ -22,6 +22,34 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-09 - Implementada: CRM-SIM-3-ESTUDIO-MIGRACION (tabla tpi.estudios_pension)
+
+- Qué se hizo: migración de clase D `scripts/sql/012_create_estudios_pension.sql` y su reversa
+  `012_drop_estudios_pension.sql`. La tabla guarda un estudio de pensión de forma indefinida: lead
+  opcional (`id_lead` FK `ON DELETE CASCADE`, la única FK del esquema con `CASCADE`), autor
+  (`creado_por_subject`/`creado_por_nombre`/`actualizado_por_subject`), `nombre_cliente` solo sin
+  lead, `datos_fijos` y `simulaciones` JSONB con CHECK de forma y tamaño (objeto / arreglo de 1 a
+  10, hasta 8192 bytes), `version_esquema` y fechas. `tpi_app` recibe `SELECT, INSERT, UPDATE,
+  DELETE` solo sobre esta tabla (primer `DELETE` por diseño) y `PUBLIC` sin privilegios; el
+  preflight aborta si falta el esquema `tpi`, `tpi.leads` o el rol `tpi_app`, o si la tabla ya
+  existe. La reversa es idempotente y aborta si la tabla tiene filas.
+- Bootstrap y herramientas: `scripts/init_test_database.py` crea la tabla en su forma final para
+  las pruebas de integración de `CRM-SIM-3-ESTUDIO-PENSION`; `scripts/dev_reset_leads.py` conoce la
+  tabla (la inspección la cuenta y el borrado vacía primero los estudios ligados a un lead, sin
+  tocar los estudios sin lead).
+- Pruebas: contrato estático (`tests/unit/test_estudios_pension_migration_scripts.py`), integración
+  contra PostgreSQL (`tests/integration/test_estudios_pension_migration.py`: estudio válido, límites
+  de simulaciones, forma y tamaño de los JSONB, nombre solo sin lead, FK inexistente, CASCADE al
+  borrar el lead, doble aplicación y reversa con/sin filas, privilegios) y actualización de
+  `tests/unit/test_dev_reset_leads.py`.
+- Documentación: `docs/database/01_ARCHITECTURE.md`, `02_PHYSICAL_SCHEMA.md`, `03_BUSINESS_RULES.md`,
+  `04_MIGRATIONS.md`, `05_SECURITY_ACCESS.md`, `08_DEV_DATA_INVENTORY.md` y `README.md`.
+- Impacto: tabla nueva vacía; no cambia `app/**`, `deployment/**`, IAM ni dependencias. La migración
+  la aplica el humano en AWS DEV (clase D, Human Gate).
+- Rollback: la reversa transaccional revoca privilegios y elimina índices y tabla (aborta con filas).
+- Siguiente paso: merge del PR; el humano aplica la migración en DEV y avisa para activar
+  `CRM-SIM-3-ESTUDIO-PENSION`.
+
 ### 2026-12-09 - Estudio de pensión guardado en la base: tareas CRM-SIM-3-ESTUDIO-MIGRACION y CRM-SIM-3-ESTUDIO-PENSION
 
 - Contexto: la tarea `CRM-SIM-3-ESTUDIO-PENSION` (PR 163) dejaba el estudio solo en la página: se perdía al salir. El humano pidió que dure indefinidamente hasta que se quiera borrar y que haya un historial de estudios; descartó la cookie de sesión de 8 horas que se le propuso como opción barata.

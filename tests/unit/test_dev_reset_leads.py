@@ -190,10 +190,13 @@ def test_borrar_todo_vacia_las_dependientes_antes_de_leads_y_personas() -> None:
         "tpi.eventos_lead",
         "tpi.campanas_atribucion",
         "tpi.ingesta_google_sheets",
+        "tpi.estudios_pension",
         "tpi.auditoria",
     }
     ingesta = next(s for s in cur.sentencias if "ingesta_google_sheets" in s)
     assert "id_lead_generado IS NOT NULL" in ingesta
+    estudios = next(s for s in cur.sentencias if "estudios_pension" in s)
+    assert "id_lead IS NOT NULL" in estudios
 
 
 def test_una_tabla_dependiente_desconocida_detiene_el_script() -> None:
