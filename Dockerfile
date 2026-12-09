@@ -7,14 +7,16 @@ WORKDIR /app
 
 # Keep the Python 3.12.14/Alpine 3.24 base pinned while remediating the
 # vulnerable Alpine runtime packages reported by ECR (libuuid, zlib CVE-2026-85091;
-# openssl, krb5, musl and busybox HIGH findings of 2026-12-03).
+# openssl, krb5, musl and busybox HIGH findings of 2026-12-03; sqlite HIGH findings of
+# 2026-12-09, CVE-2026-119373, -119374 and -119379, fixed in SQLite 3.54.0).
 # Alpine only keeps the current version of each package in its index, so an exact pin
 # stops resolving when the branch moves on (zlib 1.3.2-r1 became 1.4-r0 on 2026-11-06;
 # CVE-2026-85091 affects zlib up to 1.3.2, so 1.4-r0 is outside the affected range).
 RUN apk add --no-cache libuuid=2.42.3-r1 zlib=1.4-r0 \
     libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 krb5-libs=1.22.3-r0 \
     musl=1.2.6-r3 musl-utils=1.2.6-r3 \
-    busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32
+    busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 \
+    sqlite-libs=3.54.1-r0
 
 RUN adduser -S -D -h /home/appuser -s /sbin/nologin appuser
 

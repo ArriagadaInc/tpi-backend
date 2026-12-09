@@ -150,12 +150,13 @@ jobs:
             -musl-utils-1.2.6-r2 +musl-utils-1.2.6-r3 \
             -busybox-1.37.0-r31 +busybox-1.37.0-r32 \
             -busybox-binsh-1.37.0-r31 +busybox-binsh-1.37.0-r32 \
+            -sqlite-libs-3.53.4-r0 +sqlite-libs-3.54.1-r0 \
             -ssl_client-1.37.0-r31 +ssl_client-1.37.0-r32 | LC_ALL=C sort)"
 
           printf 'Cambios de paquetes frente a la base:\n%s\n' "$package_diff"
           test "$package_diff" = "$expected_diff"
           docker run --rm tpi-backoffice-h21:${{ github.sha }} \
-            sh -ec 'test "$(python --version)" = "Python 3.12.14" && apk info -e libuuid=2.42.3-r1 && apk info -e zlib=1.4-r0 && apk info -v libssl3 libcrypto3 && apk list --installed | grep -E "^lib(ssl3|crypto3)-"'
+            sh -ec 'test "$(python --version)" = "Python 3.12.14" && apk info -e libuuid=2.42.3-r1 && apk info -e zlib=1.4-r0 && apk info -e sqlite-libs=3.54.1-r0 && apk info -v libssl3 libcrypto3 && apk list --installed | grep -E "^lib(ssl3|crypto3)-"'
           docker run --rm tpi-dev-caddy:${{ github.sha }} \
             sh -ec 'apk list --installed | grep -E "^(libssl3|libcrypto3|musl|musl-utils|busybox|ssl_client)-"; apk info -e "musl>=1.2.5-r24"; apk info -e "busybox>=1.37.0-r31"'
 

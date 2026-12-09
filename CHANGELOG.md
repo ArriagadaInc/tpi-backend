@@ -22,6 +22,9 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ### 🐛 Corregido
 
+- **Imagen de la aplicación con 3 vulnerabilidades `HIGH` en `sqlite`** (publicación a ECR detenida el 2026-12-09, release `1c12319` de `CRM-CALIDAD-3-REFACTOR-SIMULADOR`)
+  - El escaneo de ECR informó `CVE-2026-119373`, `CVE-2026-119374` y `CVE-2026-119379` (desbordamientos de memoria en FTS5 y en la extensión de sesiones) en `sqlite-libs 3.53.4-r0`, corregidas desde SQLite 3.54.0. No las causa la aplicación: vienen del paquete de la imagen base de Alpine 3.24. El `Dockerfile` fija `sqlite-libs=3.54.1-r0`, la versión vigente de Alpine 3.24 (el gate de escaneo no se debilitó).
+  - Se actualizan `EXPECTED_PACKAGES` de `tests/security/test_app_image_supply_chain.py` y el control `Verify runtime Alpine package contracts` del CI (diff de paquetes frente a la base y `apk info -e sqlite-libs=3.54.1-r0`). La imagen de Caddy no trae `sqlite` y usa `apk upgrade`, por lo que no cambia.
 - **Imágenes con vulnerabilidades `HIGH` en paquetes del sistema** (publicación a ECR detenida el 2026-12-03)
   - El escaneo informó 20 hallazgos en la imagen de la aplicación (`openssl`, `krb5`, `musl`, `busybox`) y 2 en la de Caddy (`musl`, `busybox`). El `Dockerfile` fija las versiones corregidas de Alpine 3.24 (`openssl 3.5.10-r0`, `krb5-libs 1.22.3-r0`, `musl 1.2.6-r3`, `busybox 1.37.0-r32`) y el de Caddy actualiza `musl` y `busybox`. Las imágenes base y el código de la aplicación no cambian.
   - Se actualizan `tests/security/test_app_image_supply_chain.py` y el control `Verify runtime Alpine package contracts` del CI, que ahora compara los cambios sin depender del orden e imprime lo que encontró.
