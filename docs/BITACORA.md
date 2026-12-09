@@ -22,6 +22,19 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-09 - Tarea definida: CRM-SIM-3-ESTUDIO-PENSION (estudio de pensión con varias simulaciones)
+
+- Contexto: cada PDF del simulador lleva una sola simulación. El humano pidió acumular varias (otros años de garantía o de aumento temporal, otras tasas) y que la ficha las muestre todas, como el estudio que la oficina arma a mano en Excel. Pidió además llamar «Estudio de pensión» a la herramienta para que su adopción sea natural.
+- Decisiones del humano: botón «Agregar al estudio de pensión»; los datos del cliente y el saldo no cambian, cambian las condiciones; botón «Limpiar»; poder eliminar una simulación antes de imprimir; tope de 10 simulaciones por estudio. Aprobó las siete propuestas de diseño (una fila por simulación; datos fijos; una tasa por bloque; estudio solo en la página; auditoría por fila; renombrado visible; fuera de alcance lo que hoy ya lo está).
+- Fórmulas de la ficha (ingeniería inversa del Excel de la oficina con REA, sin copiar datos de clientes): 308 fichas, una sola fórmula por celda. Las pensiones en UF son datos escritos a mano desde el portal; el Excel solo calcula `$ Valor Actual = pensión × valor UF`, rescate de la Opción I `= pensión × años garantizados × 12`, pensión aumentada `= base × (1 + %/100)`, Valor Futuro `= pensión base × valor UF × 1,04^años de aumento` y rescate de la Opción II `= aumentada × años de aumento × 12 + base × (años garantizados − años de aumento) × 12`.
+- Hallazgo: `docs/specs/SIM_FICHA_PDF_SPEC.md` (sección 4) y `generar_pdf` calculan el Valor Futuro sobre la pensión aumentada; el Excel lo calcula sobre la base. Con aumento de 100% (82% de las filas del Excel) el PDF actual muestra el doble. Probable origen: la ficha de ejemplo no tenía el % de aumento y ambas lecturas daban lo mismo. La tarea lo corrige (AC-5).
+- Forma de las fichas reales: lo típico es una Opción I de 5 filas (con retiro programado, que el sistema no calcula) y una Opción II de 3; el capital es igual en ambas opciones en 97% de las fichas; hay una tasa por opción y nunca más de dos por ficha. Un estudio típico son 7 simulaciones, dentro del tope de 10.
+- Diseño: el estudio viaja en un campo oculto del formulario (solo las condiciones de cada fila) con una huella de los datos fijos; el servidor recalcula todo en cada respuesta y no guarda nada. Por eso el estudio se pierde al salir de la página (el navegador avisa antes) y no se copia al almacenamiento del navegador, para no dejar datos del cliente fuera de la página. El PDF se arma con el mismo generador para una o varias filas (la Opción I recibe las filas sin aumento y la Opción II las con aumento). La descarga registra un evento de auditoría por fila, con la estructura de hoy, en una sola transacción.
+- Cambios de este PR: solo `tasks/backlog.yaml` (tarea clase A, activable) y esta entrada. Sin código, base de datos ni infraestructura.
+- Fuera de alcance: retiro programado (AFP), gráficos, PGU/BAC/TOTAL, RUT/AFP/estado civil/hijos en la ficha, y la renta temporal con renta diferida dentro del estudio.
+- Riesgo y rollback: cambia una fórmula visible y la estructura del PDF; revertir el PR de la tarea devuelve el PDF actual (con el Valor Futuro anterior).
+- Siguiente paso: merge de este PR, `python scripts/harness/approve.py activate --task CRM-SIM-3-ESTUDIO-PENSION` (humano) y lanzar el orquestador.
+
 ### 2026-12-04 - Calculadora sin lead desplegada en DEV, aceptada y cerrada (CRM-SIM-2-SIN-LEAD)
 
 - Qué quedó disponible en DEV: los Socios (`ceo`, `cto`) y los Coordinadores usan el simulador desde la barra superior (`/simulador`), con o sin lead. El simulador desde un lead no cambia.
