@@ -22,6 +22,13 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-09 - Refactor del generador del PDF y la ruta del simulador (CRM-CALIDAD-3-REFACTOR-SIMULADOR)
+
+- Qué se hizo: se parte `generar_pdf` y `_simulador_accion` sin cambiar el comportamiento. El generador del PDF se mueve a `app/services/simulador_pdf.py` y pasa a armar la ficha por secciones (banda, fila de datos, Opción I, Opción II, pie, leyenda, estilos comunes y banda inferior), conservando `generar_pdf` (y los helpers de formato) importables desde `app/services/simulador_service.py`. `_simulador_accion` se parte en pasos con nombre: validar el formulario, calcular, responder con página o con PDF y auditar.
+- Caracterización primero: pruebas nuevas (`tests/unit/test_sim_rv_pdf_caracterizacion.py`, `tests/unit/test_sim_rv_web_caracterizacion.py` y el golden `tests/unit/fixtures/simulador_pdf_caracterizacion.json`) fijan el texto por página, las páginas, los metadatos y la ruta HTTP/auditoría antes del refactor y pasan sin cambios después.
+- Gate sin homónimos: `tests/unit/test_quality_gates.py` identifica cada función por `ruta:Clase.nombre` (clave calificada) y una prueba nueva demuestra que dos métodos homónimos en clases distintas se miden por separado; se eliminan `generar_pdf` y `_simulador_accion` del BASELINE y el `noqa` de `generar_pdf`.
+- Impacto: refactor puro, sin cambios de comportamiento, sin dependencias nuevas y sin tocar `app/simulador_pension/**`. Rollback: version-only (revertir el PR).
+
 ### 2026-12-09 - Harness: tarea CRM-CALIDAD-1-REGLAS-LINT cerrada (DONE)
 
 - Titulo: Calidad 1: reglas de lint de seguridad y complejidad, con una deuda conocida que solo puede bajar

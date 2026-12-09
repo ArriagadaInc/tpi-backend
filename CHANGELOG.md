@@ -13,6 +13,13 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 > vulnerabilidades `HIGH` en las imágenes; este release se recorta para incluir, junto
 > con la funcionalidad, las imágenes corregidas del PR #160.
 
+### ♻️ Refactorizado
+
+- **Partir `generar_pdf` y `_simulador_accion` sin cambiar el comportamiento** (CRM-CALIDAD-3-REFACTOR-SIMULADOR)
+  - El generador del PDF se mueve a un módulo propio `app/services/simulador_pdf.py` y `generar_pdf` pasa a ser una función corta que arma la ficha llamando a funciones por sección (banda, fila de datos, Opción I, Opción II, pie, leyenda, estilos comunes y banda inferior). Sigue importable desde `app/services/simulador_service.py`.
+  - `_simulador_accion` (ruta del simulador) se parte en pasos con nombre: validar el formulario, calcular, responder con página o con PDF y auditar.
+  - Pruebas de caracterización escritas ANTES del refactor (PDF por página/metadatos/páginas y ruta HTTP/auditoría) que fijan el comportamiento y pasan sin cambios. El `BASELINE` de `tests/unit/test_quality_gates.py` se reescribe con claves calificadas por clase (`ruta:Clase.nombre`) y una prueba nueva demuestra que dos métodos homónimos en clases distintas se miden por separado. Sin cambios de comportamiento, sin dependencias nuevas y sin cambios en `app/simulador_pension/**`.
+
 ### 🐛 Corregido
 
 - **Imágenes con vulnerabilidades `HIGH` en paquetes del sistema** (publicación a ECR detenida el 2026-12-03)

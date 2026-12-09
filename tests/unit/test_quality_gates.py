@@ -33,16 +33,15 @@ _MOTOR_VALIDADO = "motor-validado"
 BASELINE: dict[str, int] = {
     "app/database/errors.py:classify_database_exception": 111,
     "app/database/healthcheck.py:check_database_connection": 98,
-    "app/repositories/executive_dashboard_repository.py:get_metricas_operacionales_por_asesor": 85,
-    "app/repositories/solicitud_repository.py:_build_crm_query_filters": 124,
-    "app/repositories/solicitud_repository.py:_create_solicitud_in_cursor": 91,
-    "app/repositories/solicitud_repository.py:_update_lead_status_tx": 92,
-    "app/repositories/solicitud_repository.py:assign_lead": 128,
-    "app/services/executive_dashboard_service.py:_build_snapshot": 120,
-    "app/services/simulador_service.py:generar_pdf": 466,
-    "app/services/solicitud_service.py:get_crm_bandeja": 108,
-    "app/services/solicitud_service.py:export_leads_xlsx": 102,
-    "app/services/solicitud_service.py:append_lead_comment_with_attachments": 83,
+    "app/repositories/executive_dashboard_repository.py:ExecutiveDashboardRepository.get_metricas_operacionales_por_asesor": 85,
+    "app/repositories/solicitud_repository.py:SolicitudRepository._build_crm_query_filters": 124,
+    "app/repositories/solicitud_repository.py:SolicitudRepository._create_solicitud_in_cursor": 91,
+    "app/repositories/solicitud_repository.py:SolicitudRepository._update_lead_status_tx": 92,
+    "app/repositories/solicitud_repository.py:SolicitudRepository.assign_lead": 128,
+    "app/services/executive_dashboard_service.py:ExecutiveDashboardService._build_snapshot": 120,
+    "app/services/solicitud_service.py:SolicitudService.get_crm_bandeja": 108,
+    "app/services/solicitud_service.py:SolicitudService.export_leads_xlsx": 102,
+    "app/services/solicitud_service.py:SolicitudService.append_lead_comment_with_attachments": 83,
     "app/simulador_pension/api.py:simular": 113,
     "app/web/presentation.py:build_timeline_items": 133,
     "app/web/routes/agenda.py:agenda_page": 98,
@@ -52,7 +51,6 @@ BASELINE: dict[str, int] = {
     "app/web/routes/leads.py:lead_status_update": 98,
     "app/web/routes/leads.py:lead_comment_append": 305,
     "app/web/routes/simulador.py:_familia_desde": 96,
-    "app/web/routes/simulador.py:_simulador_accion": 182,
 }
 
 
@@ -93,15 +91,46 @@ def _quality_task_ids() -> set[str]:
     return ids
 
 
+class _FunctionCollector(ast.NodeVisitor):
+    """Recolecta funciones con su nombre calificado (``Clase.nombre`` / nombre anidado)."""
+
+    def __init__(self) -> None:
+        self.functions: dict[str, int] = {}
+        self._scope: list[str] = []
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        self._scope.append(node.name)
+        self.generic_visit(node)
+        self._scope.pop()
+
+    def _visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        self._scope.append(node.name)
+        self.functions[".".join(self._scope)] = node.end_lineno - node.lineno + 1
+        self.generic_visit(node)
+        self._scope.pop()
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._visit_function(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._visit_function(node)
+
+
+def _functions_in_tree(tree: ast.AST) -> dict[str, int]:
+    """Mapea ``<Clase.nombre>`` (o ``<nombre>`` para funciones de módulo) -> largo en lineas."""
+    collector = _FunctionCollector()
+    collector.visit(tree)
+    return collector.functions
+
+
 def _functions_under_app() -> dict[str, int]:
-    """Mapea ``<ruta>:<nombre>`` -> largo en lineas de cada funcion bajo ``app/``."""
+    """Mapea ``<ruta>:<Clase.nombre>`` (o ``<ruta>:<nombre>``) -> largo en lineas bajo ``app/``."""
     functions: dict[str, int] = {}
     for path in sorted(APP_ROOT.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                key = f"{path.relative_to(REPO_ROOT).as_posix()}:{node.name}"
-                functions[key] = node.end_lineno - node.lineno + 1
+        prefix = path.relative_to(REPO_ROOT).as_posix()
+        for name, length in _functions_in_tree(tree).items():
+            functions[f"{prefix}:{name}"] = length
     return functions
 
 
@@ -196,3 +225,25 @@ def test_funciones_de_mas_de_80_lineas_no_crecen() -> None:
         raise AssertionError(
             "Baseline de funciones >80 lineas incumplido:\n- " + "\n- ".join(failures)
         )
+
+
+def test_funciones_homonimas_en_clases_distintas_se_miden_por_separado() -> None:
+    """Dos métodos homónimos en clases distintas producen claves distintas (hallazgo R1).
+
+    Con la clave ``ruta:nombre`` una función larga podía esconderse detrás de una homónima corta
+    (hay 30 nombres repetidos en un mismo archivo de ``app/``). La clave calificada con la clase
+    mide ambas por separado.
+    """
+    source = (
+        "class Primera:\n"
+        "    def get(self):\n"
+        "        return 'primera'\n"
+        "\n"
+        "class Segunda:\n"
+        "    def get(self):\n"
+        "        return 'segunda'\n"
+    )
+    functions = _functions_in_tree(ast.parse(source))
+    assert set(functions) == {"Primera.get", "Segunda.get"}
+    assert functions["Primera.get"] == 2
+    assert functions["Segunda.get"] == 2

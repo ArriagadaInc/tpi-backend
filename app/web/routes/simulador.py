@@ -40,7 +40,7 @@ from app.services.simulador_service import (
     codigo_verificacion,
     generar_pdf,
 )
-from app.simulador_pension import Hijo, Persona
+from app.simulador_pension import Hijo, Persona, Resultado
 from app.web.routes.leads import (
     _get_csrf_token,
     _require_web_user,
@@ -564,47 +564,19 @@ def simulador_form(request: Request, lead_id: str):
     )
 
 
-def _simulador_accion(
-    request: Request,
-    user: AuthenticatedUser,
-    *,
-    lead_id: str,
-    lead: dict[str, Any] | None,
-    causante: Persona,
-    nombre_cliente: str,
-    sin_lead: bool,
-    form: Mapping[str, Any],
-):
-    """Despacha un POST del simulador (compartido entre el flujo con lead y el flujo sin lead).
-
-    ``causante`` y ``nombre_cliente`` ya vienen resueltos por el llamador (desde el lead o desde
-    el formulario del cliente). El resto del flujo es idéntico: mismo motor, mismas validaciones,
-    mismo PDF efímero y mismo evento append-only de auditoría (con ``id_lead`` NULL en el flujo
-    sin lead).
-    """
+def _normalizar_intent(form: Mapping[str, Any]) -> str:
+    """Determina el intent del POST; un valor desconocido se trata como ``simular``."""
     intent = str(form.get("intent") or "descargar_pdf").strip()
     if intent not in {"simular", "descargar_pdf"}:
         # Un formulario viejo (p. ej. con «continuar») o manipulado nunca genera PDF ni auditoría.
-        intent = "simular"
-    fecha_simulacion = datetime.now(CRM_TZ).date()
+        return "simular"
+    return intent
 
-    # «Simular» y «Descargar PDF» validan todo el formulario y calculan en el servidor.
-    try:
-        simulador_form = _parse_simulador_form(form)
-    except ValidationError as exc:
-        return _render_simulador(
-            request,
-            lead_id,
-            lead,
-            form,
-            fecha_simulacion=fecha_simulacion,
-            errores=_validation_error_messages(exc),
-            status_code=422,
-            sin_lead=sin_lead,
-        )
 
-    sim_service = SimuladorService()
-
+def _conyuge_e_hijos(
+    simulador_form: SimuladorForm,
+) -> tuple[Persona | None, tuple[Hijo, ...]]:
+    """Construye el cónyuge y los hijos del formulario validado (para el motor y la auditoría)."""
     conyuge = (
         Persona(sexo=simulador_form.conyuge.sexo, nacimiento=simulador_form.conyuge.nacimiento)
         if simulador_form.conyuge is not None
@@ -619,57 +591,115 @@ def _simulador_accion(
         )
         for h in simulador_form.hijos
     )
+    return conyuge, hijos
 
-    escenario: Escenario = clasificar_escenario(
+
+def _calcular_resultado(
+    simulador_form: SimuladorForm,
+    causante: Persona,
+    conyuge: Persona | None,
+    hijos: tuple[Hijo, ...],
+    fecha_simulacion: date,
+) -> Resultado:
+    """Ejecuta el motor puro; las validaciones de negocio las convierte el llamador en 422."""
+    return SimuladorService().simular(
+        fecha_simulacion=fecha_simulacion,
+        saldo_uf=simulador_form.saldo_uf,
+        tasa_venta_pct=simulador_form.tasa_venta_pct,
+        causante=causante,
+        conyuge=conyuge,
+        hijos=hijos,
+        meses_garantizados=simulador_form.meses_garantizados,
+        meses_aumento_temporal=simulador_form.meses_aumento_temporal,
+        porcentaje_aumento_temporal=simulador_form.porcentaje_aumento_temporal,
         anios_diferidos=simulador_form.anios_diferidos,
-        tiene_conyuge=conyuge is not None,
-        n_hijos=len(hijos),
-        con_garantia_aumento=bool(
-            simulador_form.meses_garantizados or simulador_form.meses_aumento_temporal
-        ),
+        porcentaje_rvd=simulador_form.porcentaje_rvd,
     )
 
+
+def _responder_pagina(
+    request: Request,
+    lead_id: str,
+    lead: dict[str, Any] | None,
+    form: Mapping[str, Any],
+    *,
+    fecha_simulacion: date,
+    simulador_form: SimuladorForm,
+    resultado: Resultado,
+    escenario: Escenario,
+    sin_lead: bool,
+):
+    """«Simular»: muestra el resultado en la misma pagina, sin persistir ni auditar (AC-4)."""
+    return _render_simulador(
+        request,
+        lead_id,
+        lead,
+        form,
+        fecha_simulacion=fecha_simulacion,
+        resumen=_resumen_desde(simulador_form, fecha_simulacion),
+        resultado=_resultado_desde(resultado, simulador_form),
+        escenario=escenario,
+        sin_lead=sin_lead,
+    )
+
+
+def _auditar_descarga(
+    user: AuthenticatedUser,
+    lead_id: str,
+    *,
+    sin_lead: bool,
+    codigo: str,
+    fecha_simulacion: date,
+    simulador_form: SimuladorForm,
+    resultado: Resultado,
+    escenario: Escenario,
+    causante: Persona,
+    conyuge: Persona | None,
+    hijos: tuple[Hijo, ...],
+) -> Response | None:
+    """Registra el evento append-only de auditoría (AC-11); devuelve 500 si falla."""
     try:
-        resultado = sim_service.simular(
+        SimuladorService().record_event(
+            id_lead=None if sin_lead else lead_id,
+            actor=user,
+            tipo_escenario=escenario.tipo,
+            codigo=codigo,
             fecha_simulacion=fecha_simulacion,
             saldo_uf=simulador_form.saldo_uf,
             tasa_venta_pct=simulador_form.tasa_venta_pct,
-            causante=causante,
-            conyuge=conyuge,
-            hijos=hijos,
+            valor_uf=simulador_form.valor_uf,
             meses_garantizados=simulador_form.meses_garantizados,
             meses_aumento_temporal=simulador_form.meses_aumento_temporal,
             porcentaje_aumento_temporal=simulador_form.porcentaje_aumento_temporal,
             anios_diferidos=simulador_form.anios_diferidos,
             porcentaje_rvd=simulador_form.porcentaje_rvd,
+            causante=causante,
+            conyuge=conyuge,
+            hijos=hijos,
+            resultado=resultado,
         )
-    except SimulacionInvalidaError as exc:
-        return _render_simulador(
-            request,
-            lead_id,
-            lead,
-            form,
-            fecha_simulacion=fecha_simulacion,
-            errores=[str(exc)],
-            status_code=422,
-            sin_lead=sin_lead,
+    except Exception:
+        return PlainTextResponse(
+            "No fue posible generar el PDF. Intenta nuevamente.", status_code=500
         )
+    return None
 
-    # «Simular»: muestra el resultado en la misma pagina, sin persistir ni auditar (AC-4).
-    if intent == "simular":
-        return _render_simulador(
-            request,
-            lead_id,
-            lead,
-            form,
-            fecha_simulacion=fecha_simulacion,
-            resumen=_resumen_desde(simulador_form, fecha_simulacion),
-            resultado=_resultado_desde(resultado, simulador_form),
-            escenario=escenario,
-            sin_lead=sin_lead,
-        )
 
-    # «Descargar PDF»: genera el PDF en memoria y registra el evento append-only de auditoría.
+def _responder_pdf(
+    user: AuthenticatedUser,
+    lead_id: str,
+    *,
+    sin_lead: bool,
+    nombre_cliente: str,
+    fecha_simulacion: date,
+    simulador_form: SimuladorForm,
+    resultado: Resultado,
+    escenario: Escenario,
+    causante: Persona,
+    conyuge: Persona | None,
+    hijos: tuple[Hijo, ...],
+):
+    """«Descargar PDF»: genera el PDF en memoria y registra el evento append-only de auditoría."""
     codigo = codigo_verificacion(
         fecha_simulacion=fecha_simulacion,
         saldo_uf=simulador_form.saldo_uf,
@@ -709,33 +739,22 @@ def _simulador_accion(
             "No fue posible generar el PDF. Intenta nuevamente.", status_code=500
         )
 
-    # AC-11: evento append-only tras un PDF generado con éxito (fail-closed: sin auditoría
-    # no se entrega el PDF). El detalle guarda las entradas y el resultado como evidencia
-    # de solo escritura (SIM-EVIDENCIA-ENTRADAS). En el flujo sin lead, ``id_lead`` es NULL.
-    try:
-        sim_service.record_event(
-            id_lead=None if sin_lead else lead_id,
-            actor=user,
-            tipo_escenario=escenario.tipo,
-            codigo=codigo,
-            fecha_simulacion=fecha_simulacion,
-            saldo_uf=simulador_form.saldo_uf,
-            tasa_venta_pct=simulador_form.tasa_venta_pct,
-            valor_uf=simulador_form.valor_uf,
-            meses_garantizados=simulador_form.meses_garantizados,
-            meses_aumento_temporal=simulador_form.meses_aumento_temporal,
-            porcentaje_aumento_temporal=simulador_form.porcentaje_aumento_temporal,
-            anios_diferidos=simulador_form.anios_diferidos,
-            porcentaje_rvd=simulador_form.porcentaje_rvd,
-            causante=causante,
-            conyuge=conyuge,
-            hijos=hijos,
-            resultado=resultado,
-        )
-    except Exception:
-        return PlainTextResponse(
-            "No fue posible generar el PDF. Intenta nuevamente.", status_code=500
-        )
+    # AC-11: evento append-only tras un PDF exitoso (fail-closed); en sin lead ``id_lead`` es NULL.
+    error = _auditar_descarga(
+        user,
+        lead_id,
+        sin_lead=sin_lead,
+        codigo=codigo,
+        fecha_simulacion=fecha_simulacion,
+        simulador_form=simulador_form,
+        resultado=resultado,
+        escenario=escenario,
+        causante=causante,
+        conyuge=conyuge,
+        hijos=hijos,
+    )
+    if error is not None:
+        return error
 
     return Response(
         content=pdf,
@@ -745,6 +764,119 @@ def _simulador_accion(
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
         },
+    )
+
+
+def _render_error(
+    request: Request,
+    lead_id: str,
+    lead: dict[str, Any] | None,
+    form: Mapping[str, Any],
+    *,
+    fecha_simulacion: date,
+    errores: list[str],
+    sin_lead: bool,
+):
+    """Renderiza el formulario con errores de validación en 422, conservando lo ingresado."""
+    return _render_simulador(
+        request,
+        lead_id,
+        lead,
+        form,
+        fecha_simulacion=fecha_simulacion,
+        errores=errores,
+        status_code=422,
+        sin_lead=sin_lead,
+    )
+
+
+def _clasificar_escenario_form(
+    simulador_form: SimuladorForm, conyuge: Persona | None, hijos: tuple[Hijo, ...]
+) -> Escenario:
+    """Clasifica el escenario del formulario validado (para el PDF y la auditoría)."""
+    return clasificar_escenario(
+        anios_diferidos=simulador_form.anios_diferidos,
+        tiene_conyuge=conyuge is not None,
+        n_hijos=len(hijos),
+        con_garantia_aumento=bool(
+            simulador_form.meses_garantizados or simulador_form.meses_aumento_temporal
+        ),
+    )
+
+
+def _simulador_accion(
+    request: Request,
+    user: AuthenticatedUser,
+    *,
+    lead_id: str,
+    lead: dict[str, Any] | None,
+    causante: Persona,
+    nombre_cliente: str,
+    sin_lead: bool,
+    form: Mapping[str, Any],
+):
+    """Despacha un POST del simulador (con lead y sin lead): valida, calcula y responde.
+
+    ``causante`` y ``nombre_cliente`` vienen resueltos por el llamador; el resto es idéntico:
+    mismo motor, mismas validaciones, mismo PDF efímero y mismo evento de auditoría.
+    """
+    intent = _normalizar_intent(form)
+    fecha_simulacion = datetime.now(CRM_TZ).date()
+
+    try:
+        simulador_form = _parse_simulador_form(form)
+    except ValidationError as exc:
+        return _render_error(
+            request,
+            lead_id,
+            lead,
+            form,
+            fecha_simulacion=fecha_simulacion,
+            errores=_validation_error_messages(exc),
+            sin_lead=sin_lead,
+        )
+
+    conyuge, hijos = _conyuge_e_hijos(simulador_form)
+    escenario = _clasificar_escenario_form(simulador_form, conyuge, hijos)
+
+    try:
+        resultado = _calcular_resultado(simulador_form, causante, conyuge, hijos, fecha_simulacion)
+    except SimulacionInvalidaError as exc:
+        return _render_error(
+            request,
+            lead_id,
+            lead,
+            form,
+            fecha_simulacion=fecha_simulacion,
+            errores=[str(exc)],
+            sin_lead=sin_lead,
+        )
+
+    if intent == "simular":
+        return _responder_pagina(
+            request,
+            lead_id,
+            lead,
+            form,
+            fecha_simulacion=fecha_simulacion,
+            simulador_form=simulador_form,
+            resultado=resultado,
+            escenario=escenario,
+            sin_lead=sin_lead,
+        )
+
+    return _responder_pdf(
+        user,
+        lead_id,
+        sin_lead=sin_lead,
+        nombre_cliente=nombre_cliente,
+        fecha_simulacion=fecha_simulacion,
+        simulador_form=simulador_form,
+        resultado=resultado,
+        escenario=escenario,
+        causante=causante,
+        conyuge=conyuge,
+        hijos=hijos,
     )
 
 
