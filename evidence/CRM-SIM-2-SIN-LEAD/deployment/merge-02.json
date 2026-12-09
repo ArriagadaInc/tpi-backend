@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-SIM-2-SIN-LEAD",
+  "created_at": "2026-12-03T23:39:41Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612032338-deployer-sup448adb",
+  "pr_number": 161,
+  "reviewed_sha": "1a2dbcda9041484c00bdab3dfc0b59d18443a6c2",
+  "reviewed_tree": "046a86b00d8065c75fe5c6d1519bb268918d3536",
+  "release_sha": "e09cc5e98a4b8bfa85974d1ef268c854f9ca44f2",
+  "release_tree": "046a86b00d8065c75fe5c6d1519bb268918d3536",
+  "main_parent_sha": "9c2981e674a0e4c26878577f1ea1ea51a850d582",
+  "method": "squash",
+  "match_head_commit_used": true
+}

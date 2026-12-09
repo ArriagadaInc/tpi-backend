@@ -22,6 +22,69 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-04 - Calculadora sin lead desplegada en DEV, aceptada y cerrada (CRM-SIM-2-SIN-LEAD)
+
+- Qué quedó disponible en DEV: los Socios (`ceo`, `cto`) y los Coordinadores usan el simulador desde la barra superior (`/simulador`), con o sin lead. El simulador desde un lead no cambia.
+- Release: `e09cc5e` (PR 161, recortado sobre `9c2981e` para incluir las imágenes corregidas del PR 160); versión `h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1`; versión anterior sana: `h3-crm-sim-1-pagina-unica-6a2c46c-domainlocked-r1`.
+- Escaneo ECR: sin hallazgos en las dos imágenes (`candidate-01.json`). Cierra lo que quedaba «sin comprobar» en la entrada del PR 160 y el `zlib` pendiente desde el PR 156.
+- Despliegue (horas UTC): aprobación humana 00:01, cambio de versión de 00:03:54 a 00:04:27, sin rollback; environment `Ready/Green/Ok`.
+- Verificación `PASS`: 8 comprobaciones HTTP sin sesión y 8 patrones de error en logs con 0 coincidencias desde el despliegue.
+- Aceptación: el humano aceptó AC-7 a las 00:34, sin observaciones; la tarea cerró a las 00:38.
+- Límite: la descarga del PDF sin lead (AC-7 d) queda cubierta por la aceptación humana; la fila de auditoría en la base de DEV no se consultó por separado.
+- Base de datos: sin migración. Rollback: volver a la versión anterior; sus imágenes conservan los paquetes con hallazgos que corrigió el PR 160.
+- Pendiente:
+  - Desmontar las cuentas de prueba `coordinador.ejemplo1` y `coordinador.ejemplo2` (humano: `python scripts/dev_usuarios.py quitar --ejecutar` y `restart-app-server`). Son prioritarias: tienen una clave trivial en un entorno publicado en Internet.
+  - Alinear `.ebextensions/01-h2-2-aws-dev.config` a `t3.small` (todavía declara `t3.micro`).
+  - Decidir si el guardián debe cubrir la sesión interactiva del orquestador.
+  - Mantenimiento del Harness: el Deployer no debe esperar la publicación en segundo plano, y las sesiones de revisión no deben escribir identificadores de sesión inexistentes.
+
+### 2026-12-04 - Harness: tarea CRM-SIM-2-SIN-LEAD cerrada (DONE)
+
+- Titulo: CRM simulador 2: calculadora de pension sin lead para Socios y Coordinadores
+- Evidencia: `evidence/CRM-SIM-2-SIN-LEAD/` y `tasks/completed/CRM-SIM-2-SIN-LEAD.yaml`.
+- release_sha: `e09cc5e98a4b8bfa85974d1ef268c854f9ca44f2`
+- pr_number: `161`
+- application_version: `h3-crm-sim-2-sin-lead-e09cc5e-domainlocked-r1`
+- bundle_sha256: `f8e7c303957e9a9baefd0631e1914b26c6287f9b2dd70f09b6dadc178c023b62`
+- lkg: `h3-crm-sim-1-pagina-unica-6a2c46c-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `e09cc5e98a4b8bfa85974d1ef268c854f9ca44f2`
+- verification: `PASS`
+
+### 2026-12-03 - El escaneo de ECR detiene el release e83baac; imágenes corregidas con el PR 160
+
+- Con DEV en `t3.small`, el Deployer pasó la revisión previa y lanzó la publicación (run 47219779059). Falló en `Wait for ECR scans and fail closed on findings`: `tpi-dev-app` con 0 `CRITICAL` y 20 `HIGH` (`openssl`, `krb5`, `musl`, `busybox`); `tpi-dev-caddy`, consultado aparte, con 2 `HIGH` (`musl`, `busybox`). No lo causa la calculadora: son paquetes de las imágenes base; la versión anterior escaneó limpia el 2026-10-28.
+- Una primera sesión del Deployer terminó mientras esperaba la publicación en segundo plano (`worker exited without workflow progress`); la segunda registró el fallo (`evidence/CRM-SIM-2-SIN-LEAD/deployment/failure-03.json`) y la tarea quedó en `BLOCKED_HUMAN`. No hubo escrituras en AWS.
+- Riesgo (lectura de las descripciones del escáner, no una auditoría): no se vio una vía de ataque evidente para esta aplicación (QUIC, CMS, DANE, AES-GCM-SIV, Kerberos, `regcomp` y un `httpd` de busybox no se usan). Aun así se decidió corregir: el gate exige cero hallazgos graves y no se debilitó. Lo que corre hoy en DEV muy probablemente tiene los mismos paquetes hasta el despliegue.
+- Corrección (PR 160, mergeado a las 23:21 UTC como `9c2981e`, aprobado por el humano; CI 5/5): app con `openssl 3.5.10-r0`, `krb5-libs 1.22.3-r0`, `musl 1.2.6-r3`, `busybox 1.37.0-r32`; Caddy con `openssl 3.5.10-r0`, `musl 1.2.5-r24`, `busybox 1.37.0-r31` (versiones confirmadas en el log del CI). El control de paquetes del CI ahora imprime los cambios y los compara sin depender del orden.
+- Sin comprobar todavía: que ECR ya no informe hallazgos; el CI no ejecuta ese escaneo.
+- Observación sobre el Harness: la sesión interactiva del orquestador (abierta en la carpeta superior) no carga las reglas del guardián; según ellas, solo el Developer en `DEVELOPING` puede hacer commit con una tarea activa. El commit del PR 160 lo hizo esa sesión a pedido del humano, en una copia aparte. Queda por decidir si se quiere que el guardián la cubra.
+- Siguiente paso: el humano resuelve a `DEVELOPING` para recortar un release nuevo desde `9c2981e` (solo nota en `CHANGELOG.md`); después revisión, merge, publicación, aprobación humana y despliegue. Rollback del PR 160: revertirlo devuelve las imágenes a los paquetes anteriores, que el gate rechaza hoy.
+
+### 2026-12-03 - DEV pasa a t3.small y el despliegue de CRM-SIM-2-SIN-LEAD se retoma
+
+- Intento previo que no sirvió: el humano aceptó el parpadeo («acepto parpadeo») y el orquestador interactivo lo anotó en `progress/current.md`. El Deployer no lo tomó como autorización (ese archivo es cache; `harness/policies.yaml` y la skill `aws-read-preflight` no admiten la excepción) y la tarea volvió a `BLOCKED_HUMAN` a las 22:20 UTC (`evidence/CRM-SIM-2-SIN-LEAD/deployment/failure-02.json`). Ese archivo registra el reinicio de las 21:57 UTC como acción externa sin explicar: lo ejecutó el humano.
+- Decisión del humano: corregir la causa subiendo la instancia de DEV de `t3.micro` (1 GB) a `t3.small` (2 GB). Se descartó escribir la excepción en las reglas del Deployer, porque debilita un control para convivir con una instancia chica.
+- Comprobación previa (humano): las dos imágenes de la versión en ejecución seguían en ECR (`tpi-dev-app` `sha256:41314c9e…`, `tpi-dev-caddy` `sha256:cefbeef4…`); la instancia nueva las necesita.
+- Cambio de infraestructura (humano, 22:26:21 UTC): `aws elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --option-settings "Namespace=aws:ec2:instances,OptionName=InstanceTypes,Value=t3.small" --profile tpi-dev --region us-east-2`. Reemplaza la instancia; EB informó unos 3 minutos de actualización y `Ok` a las 22:30:39 UTC.
+- Verificado a las 22:34 UTC: environment `Ready/Green/Ok` con la misma versión (`h3-crm-sim-1-pagina-unica-6a2c46c-domainlocked-r1`); instancia `t3.small` sin causas, CPU 89 % libre, carga 0,12; ningún evento `WARN` desde el cambio (el último fue a las 22:23:40 UTC, antes de él). La IP pública no cambió.
+- Certificados: los volúmenes de Caddy se perdieron con la instancia anterior y se emitieron certificados nuevos de Let's Encrypt para los dos dominios de DEV; ambos sitios responden con TLS válido (público 200, back-office 307).
+- Límites de la verificación: la ventana sin avisos observada es de pocos minutos (antes aparecían cada 2-5 min); no se midió el porcentaje de memoria de la instancia nueva; el costo adicional no se verificó.
+- Base de datos y adjuntos: sin cambios (RDS y S3 están fuera de la instancia).
+- Rollback: el mismo comando con `Value=t3.micro`. Vuelve a reemplazar la instancia y a emitir certificados (Let's Encrypt limita las emisiones repetidas).
+- Estado y siguiente paso: el humano resolvió a `PREPARING_DEPLOYMENT` a las 22:33 UTC y se relanza el orquestador para publicar el release `e83baac`.
+- Pendiente aparte: `.ebextensions/01-h2-2-aws-dev.config` todavía declara `t3.micro`. La opción puesta directamente en el environment tiene prioridad, pero conviene alinearlo con un PR después del cierre de la tarea (un environment creado desde cero volvería a 1 GB). Esta entrada se versiona con ese cierre.
+
+### 2026-12-03 - DEV: el parpadeo de salud es por memoria y detiene el despliegue de CRM-SIM-2-SIN-LEAD
+
+- Contexto: el PR 159 se mergeó (`e83baac`) y el despliegue quedó detenido en `PREPARING_DEPLOYMENT`. El Deployer hace STOP si el environment `tpi-backoffice-dev-green` no está `Ready/Green/Ok` (skill `aws-read-preflight`) y lo encontró en `Ready/Yellow/Warning`.
+- Causa (hasta hoy «no confirmada», ver la verificación de `CRM-SIM-1` del 2026-11-18): `90 % of memory is in use` en la instancia `t3.micro`, con CPU 99 % libre y carga 0,12. Capturada a las 21:55 UTC con `describe-instances-health` durante un Warning; `describe-environment-health` solo dice que la instancia está afectada.
+- Reinicio: el humano ejecutó `restart-app-server` (21:57:54 UTC). No lo resolvió: entre 21:59 y 22:10 UTC hubo Warning a las 22:02, 22:03, 22:04, 22:05, 22:07 y 22:08 (muestras cada ~35 s), con memoria entre 90 % y 93 %. Por lo tanto no es una acumulación que se limpie reiniciando la aplicación; la hipótesis inicial de crecimiento con los días queda descartada como causa principal. Por qué subió la frecuencia (cada 20-30 min en noviembre, cada 2-5 min hoy) sigue sin explicación.
+- Estado: DEV sigue con `h3-crm-sim-1-pagina-unica-6a2c46c-domainlocked-r1`; no se publicó ni desplegó nada del release `e83baac`. Los únicos cambios en AWS fueron el despacho del publish (fallido) y el reinicio del humano.
+- Otros tropiezos del mismo despliegue: sesión AWS vencida (resuelta con `aws login --profile tpi-dev --remote`); publish de imágenes fallido al compilar Caddy porque `sum.golang.org` respondió `INTERNAL_ERROR` (run 47208660084, pasajero; el humano resolvió a `PREPARING_DEPLOYMENT`); dos sesiones de revisión escribieron un identificador de sesión inexistente en `start_review` y el clasificador de permisos lo bloqueó (las transiciones registradas tienen la sesión correcta).
+- Decisión pendiente (humano): aceptar el parpadeo conocido para este release, o ajustar primero la memoria (instancia mayor o menor consumo) antes de desplegar.
+- Siguiente paso: según la decisión, relanzar el orquestador. Queda como pendiente aparte dimensionar la instancia de DEV (cambio de infraestructura, no incluido en esta tarea). Esta entrada se versiona con el cierre de la tarea: no se mueve `main` mientras el release está en vuelo.
+
 ### 2026-12-03 - Implementada: CRM-SIM-2-SIN-LEAD (calculadora sin lead)
 
 - Qué se hizo: nueva ruta `GET`/`POST /simulador` que reutiliza la página única de `CRM-SIM-1` sin lead. La regla de acceso sin lead (`SimuladorService.can_simulate_sin_lead`: `ceo`/`cto`/`coordinator`) vive en un solo lugar y la usan la ruta y el enlace «Simulador» de la barra (template global en `app/web/main.py`). El `executive` conserva el simulador desde un lead exactamente como hoy.
