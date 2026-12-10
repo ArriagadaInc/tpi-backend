@@ -57,6 +57,7 @@ from app.services.simulador_service import (
 from app.simulador_pension import Hijo, Persona, Resultado
 from app.web.dependencies import resolve_estudio_pension_service
 from app.web.routes.leads import (
+    _can_view_executive_dashboard,
     _get_csrf_token,
     _pop_flash,
     _require_web_user,
@@ -1685,6 +1686,9 @@ def estudios_sin_lead_lista(request: Request):
         "estudios": estudios,
         "csrf_token": _get_csrf_token(request),
         "flash_message": _pop_flash(request),
+        "can_view_executive_dashboard": _can_view_executive_dashboard(user),
+        "web_env_label": getattr(request.app.state, "web_env_label", ""),
+        "public_site_url": getattr(request.app.state, "web_public_site_url", None),
     }
     return request.app.state.templates.TemplateResponse(request, "estudios_guardados.html", context)
 

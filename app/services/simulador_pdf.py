@@ -248,7 +248,7 @@ def _banda(estilos: dict[str, ParagraphStyle], ficha: _Ficha, ancho: float) -> T
             [
                 Paragraph(nombre_banda, estilos["banda_nombre"]),
                 Paragraph("ESTUDIO DE PENSIÓN", estilos["banda_titulo"]),
-                Paragraph(_esc(ficha.fecha_hora.strftime("%d-%m-%Y")), estilos["banda_fecha"]),
+                Paragraph(_esc(ficha.fecha_hora.strftime("%d/%m/%Y")), estilos["banda_fecha"]),
             ]
         ],
         colWidths=[ancho // 3] * 3,
@@ -273,7 +273,7 @@ def _fila_datos(estilos: dict[str, ParagraphStyle], ficha: _Ficha, ancho: float)
     """b) Fila de datos bajo la banda (celdas con borde; la del valor UF va destacada)."""
     celdas = [
         Paragraph(
-            f"FECHA DE NAC: {ficha.causante_nacimiento.strftime('%Y/%m/%d')}", estilos["dato"]
+            f"FECHA DE NAC: {ficha.causante_nacimiento.strftime('%d/%m/%Y')}", estilos["dato"]
         )
     ]
     if ficha.tiene_conyuge:
@@ -796,7 +796,7 @@ def _fila_datos_estudio(
 ) -> Table:
     """Fila de datos del estudio: FECHA DE NAC, CÓNYUGE y VALOR UF (sin T, que es por bloque)."""
     celdas = [
-        Paragraph(f"FECHA DE NAC: {causante_nacimiento.strftime('%Y/%m/%d')}", estilos["dato"])
+        Paragraph(f"FECHA DE NAC: {causante_nacimiento.strftime('%d/%m/%Y')}", estilos["dato"])
     ]
     if tiene_conyuge:
         celdas.append(Paragraph("CÓNYUGE: Sí", estilos["dato"]))

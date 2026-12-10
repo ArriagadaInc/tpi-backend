@@ -550,6 +550,25 @@ def test_estudios_guardados_lista() -> None:
     assert "Estudios de pensión" in response.text
 
 
+def test_estudios_guardados_barra_superior_segun_rol() -> None:
+    # AC-6 (CRM-UI-2): «Estudios guardados» muestra la misma barra superior que el resto:
+    # «Dashboard Ejecutivo» solo para quien tiene acceso (ceo) y el distintivo del ambiente
+    # siempre. El coordinador puede abrir la página pero no ve el enlace del dashboard.
+    ceo, estudio_service = _client("ceo")
+    _estudio_guardado(estudio_service)
+    body = ceo.get("/simulador/estudios").text
+    assert 'href="/dashboard"' in body
+    assert "Dashboard Ejecutivo" in body
+    assert "Ambiente DEV" in body
+
+    coordinador, estudio_service = _client("coordinator")
+    _estudio_guardado(estudio_service)
+    body = coordinador.get("/simulador/estudios").text
+    assert 'href="/dashboard"' not in body
+    assert "Dashboard Ejecutivo" not in body
+    assert "Ambiente DEV" in body
+
+
 def test_eliminar_estudio_guardado() -> None:
     client, estudio_service = _client("ceo")
     eid = _estudio_guardado(estudio_service)

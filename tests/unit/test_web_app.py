@@ -1237,8 +1237,10 @@ def test_detail_timeline_renders_simulation_with_summary_and_full_detail() -> No
     assert "5.23" in detail.text
     assert "abc123def456" in detail.text
     assert "Ver detalle de la simulación" in detail.text
-    assert "1960-01-15" in detail.text
-    assert "1995-06-01" in detail.text
+    # AC-7 (CRM-UI-2): las fechas visibles del historial se muestran en dd/mm/aaaa
+    # aunque la auditoría conserve el ISO.
+    assert "15/01/1960" in detail.text
+    assert "01/06/1995" in detail.text
     # The evidence carries no direct PII (names, RUT, email, phone) from the simulation.
     assert "común" in detail.text
 

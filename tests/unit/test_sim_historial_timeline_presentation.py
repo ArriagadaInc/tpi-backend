@@ -77,6 +77,17 @@ def test_simulation_item_exposes_complete_entradas_and_resultado() -> None:
     assert item["meses_diferidos"] == 0
 
 
+def test_simulation_entradas_dates_are_formatted_ddmmaaaa() -> None:
+    # AC-7 (CRM-UI-2): las fechas visibles del historial de simulaciones se muestran
+    # en dd/mm/aaaa aunque la auditoría las conserve en ISO.
+    items = build_timeline_items([], [], [], [_simulation(datetime(2026, 9, 5, 12, 0, tzinfo=_TZ))])
+
+    entradas = items[0]["entradas"]
+    assert entradas["fecha_simulacion"] == "15/10/2026"
+    assert entradas["causante"]["fecha_nacimiento"] == "15/01/1960"
+    assert entradas["beneficiarios"][0]["fecha_nacimiento"] == "20/03/1962"
+
+
 def test_simulation_timestamp_is_displayed_in_america_santiago() -> None:
     utc_time = datetime(2026, 8, 5, 14, 30, tzinfo=UTC)
     items = build_timeline_items([], [], [], [_simulation(utc_time)])
