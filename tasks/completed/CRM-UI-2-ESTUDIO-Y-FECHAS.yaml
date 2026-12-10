@@ -1,0 +1,85 @@
+schema_version: 1
+task:
+  id: CRM-UI-2-ESTUDIO-Y-FECHAS
+  title: 'Diseño antes de pruebas TPI: estudio de pensión coherente y fechas en día/mes/año'
+  objective: 'Dejar el CRM listo para que TPI lo pruebe: la ficha del lead y el estudio de pension siguen
+    el mismo diseno que las demas secciones y toda fecha visible se muestra como dia/mes/año. Defectos
+    verificados en AWS DEV el 2026-12-10.'
+  source:
+    type: story
+    ref: Definida con el asistente de tareas el 2026-12-10
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Ficha del lead, tarjeta «Estudios de pensión»: mismo relleno y encabezado que las demas
+      tarjetas (titulo 18px peso 600 como «Contacto»); tabla, aviso vacio y error dentro del margen, en
+      claro y oscuro. Hoy .estudios-card y .card-head-row no tienen CSS.'
+    verification: both
+  - id: AC-2
+    description: 'Ficha del lead, tarjeta «Estudio de pensión»: desde 1024px «Abrir estudio de pensión»
+      queda a la derecha en la misma franja, como «Guardar estado»; etiqueta y valor en una linea y la
+      descripcion debajo, sin cursiva; en celular se apila sin cortes.'
+    verification: both
+  - id: AC-3
+    description: 'Simulador, «Opciones de la renta»: a 1280, 1440 y 1920px «Meses de aumento temporal»
+      se lee en una linea y las cuatro casillas quedan a la misma altura; a 375px las casillas de una
+      misma fila quedan alineadas.'
+    verification: both
+  - id: AC-4
+    description: 'Simulador con un estudio de 6 filas, desde 1280px: la tabla «Simulaciones del estudio»
+      muestra todas sus columnas, incluidas pension y «Eliminar», sin desplazamiento horizontal y con
+      «Opción I» y «Opción II» en una linea.'
+    verification: both
+  - id: AC-5
+    description: 'Simulador: desde 1024px «Simular» y «Agregar al estudio de pensión» quedan en la misma
+      fila y a la misma altura; en celular, apilados con el mismo ancho.'
+    verification: both
+  - id: AC-6
+    description: '«Estudios guardados» muestra la misma barra superior que las demas paginas para el mismo
+      usuario: «Dashboard Ejecutivo» (solo con acceso) y el distintivo del ambiente. Una prueba cubre
+      un rol con acceso y otro sin el.'
+    verification: both
+  - id: AC-7
+    description: 'Toda fecha visible es dd/mm/aaaa: pantallas (el historial de simulaciones del lead hoy
+      muestra aaaa-mm-dd), PDF de estudio y de simulacion (hoy «FECHA DE NAC» aaaa/mm/dd y encabezado
+      con guiones), XLSX y avisos por correo. Con prueba automatica.'
+    verification: both
+  - id: AC-8
+    description: A 375px no vuelve el desplazamiento horizontal de pagina en el estudio de 6 filas, la
+      tarjeta «Estudios de pensión» y «Estudios guardados»; la prueba de .table-wrap sigue pasando.
+    verification: both
+  - id: AC-9
+    description: 'Solo presentacion: mismas cifras y codigos de verificacion; URL, campos ocultos, nombres
+      de archivo y auditoria siguen en ISO. Una prueba existente solo cambia si fijaba el formato de fecha
+      o el marcado anterior, y se lista en la evidencia.'
+    verification: automated
+  constraints:
+  - Sin librerias nuevas, migraciones ni cambios de modelo de datos, rutas, autorizacion o calculos. Las
+    casillas de fecha (input type=date) se dejan como estan.
+  - Usar los tokens y componentes de docs/UI_DESIGN_SYSTEM.md (seccion 5); no crear estilos de boton nuevos
+    ni cambiar el diseno de las demas tarjetas.
+  - El PDF de un estudio de 6 filas con una sola tasa sigue en una pagina; el baseline de tests/unit/test_quality_gates.py
+    no crece.
+  - Sin datos personales reales en pruebas, evidencia ni capturas.
+  dependencies: []
+  risk:
+    level: low
+    notes: Plantillas, CSS y formato de fechas; sin datos ni autorizacion. Hay pruebas que fijan el formato
+      antiguo.
+  status: closed
+closure:
+  closed_at: '2026-12-10T13:21:12Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-UI-2-ESTUDIO-Y-FECHAS
+  release:
+    release_sha: 8d5c8a165a389206d4be224be97b88d8d359436a
+    pr_number: 179
+    application_version: h3-crm-ui-2-estudio-y-fechas-8d5c8a1-domainlocked-r1
+    bundle_sha256: d8e036e324ace12b096142d059e05e218d6dc09bf1cd8391f110d7f226f220b9
+    lkg: h3-crm-sim-3-ajustes-c6551f3-domainlocked-r1
+    deployment: success
+    deployed_commit: 8d5c8a165a389206d4be224be97b88d8d359436a
+    verification: PASS
+  rework_rounds: 0

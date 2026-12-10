@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "kind": "acceptance",
+  "task_id": "CRM-UI-2-ESTUDIO-Y-FECHAS",
+  "created_at": "2026-12-10T13:19:31Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "decision": "accepted",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "accepted"
+    },
+    {
+      "id": "AC-2",
+      "status": "accepted"
+    },
+    {
+      "id": "AC-3",
+      "status": "accepted"
+    },
+    {
+      "id": "AC-4",
+      "status": "accepted"
+    },
+    {
+      "id": "AC-5",
+      "status": "accepted"
+    },
+    {
+      "id": "AC-6",
+      "status": "accepted"
+    },
+    {
+      "id": "AC-7",
+      "status": "accepted"
+    },
+    {
+      "id": "AC-8",
+      "status": "accepted"
+    }
+  ],
+  "notes": "AC-8: la ficha del lead mide 377 px por las notas, ajeno a este cambio."
+}

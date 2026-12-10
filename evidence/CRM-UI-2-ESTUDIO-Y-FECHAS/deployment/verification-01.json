@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-UI-2-ESTUDIO-Y-FECHAS",
+  "created_at": "2026-12-10T13:14:54Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612101306-deployer-supfd1917",
+  "verification_scope": "VERIFYING del release 8d5c8a1: infraestructura, identidad de runtime, smoke sin credenciales y conteos de logs PASS; criterios visuales AC-1..AC-8 pendientes de aceptacion humana en AWS DEV.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "8d5c8a165a389206d4be224be97b88d8d359436a",
+  "deployed_commit": "8d5c8a165a389206d4be224be97b88d8d359436a",
+  "application_version": "h3-crm-ui-2-estudio-y-fechas-8d5c8a1-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-ui-2-estudio-y-fechas-8d5c8a1-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-10T13:09:59Z",
+    "observed_at": "2026-12-10T13:11Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "update completed successfully 13:09:59Z; sin WARN ni error."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "simulador_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "estudios_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200; contiene las reglas .estudios-card y .card-head-row"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirige a dominios legacy; el CSS no los referencia"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-10T13:09:24Z",
+    "method": "aws_guard logs filter-log-events con --query length(events); sin leer lineas. Traceback: 0 coincidencias."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Ficha del lead, tarjeta Estudios de pension, claro y oscuro. El CSS servido contiene .estudios-card y .card-head-row."
+    },
+    {
+      "id": "AC-2",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Ficha del lead, tarjeta Estudio de pension, desde 1024 px y en celular."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Simulador, Opciones de la renta, a 1280/1440/1920 y 375 px."
+    },
+    {
+      "id": "AC-4",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Simulador con estudio de 6 filas, desde 1280 px, sin scroll horizontal."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Simulador, botones Simular y Agregar al estudio, desde 1024 px y en celular."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Barra superior de Estudios guardados; requiere sesion (smoke sin credenciales). Prueba automatica en review-01."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Fechas dd/mm/aaaa en pantallas, PDF, XLSX; requiere sesion. Prueba automatica en review-01."
+    },
+    {
+      "id": "AC-8",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Sin desplazamiento horizontal de pagina a 375 px."
+    },
+    {
+      "id": "AC-9",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde (PR 179)."
+    }
+  ],
+  "warnings": [
+    "AC-1..AC-8 requieren aceptacion humana (approve.py accept); el Deployer no declara DONE sin ella."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": true,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

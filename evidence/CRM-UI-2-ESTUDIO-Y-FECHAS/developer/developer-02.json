@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-2-ESTUDIO-Y-FECHAS",
+  "created_at": "2026-12-10T12:25:18Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612101133-developer-sup15c06a",
+  "head_sha": "943e613e4fcabe3e2abec9ac8125c2af5d9edad2",
+  "branch": "harness/CRM-UI-2-ESTUDIO-Y-FECHAS-ui-fechas",
+  "pr_number": 179,
+  "change_class": "A",
+  "tests": {
+    "command": "Worktree .harness-worktrees/CRM-UI-2-ESTUDIO-Y-FECHAS-developer-7cc1270 (base origin/main 7cc1270). Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_crm_ui2_presentacion_css.py tests/unit/test_sim_historial_timeline_presentation.py tests/unit/test_sim_rv_pdf.py tests/unit/test_sim_rv_pdf_caracterizacion.py tests/unit/test_lead_notifications.py tests/unit/test_estudio_pension_web.py tests/unit/test_sim_wizard.py tests/unit/test_sim_rv_web_caracterizacion.py tests/unit/test_web_app.py::test_detail_timeline_renders_simulation_with_summary_and_full_detail tests/security/test_notifications_security.py tests/unit/test_table_wrap_css.py --no-cov -q -> PASS. Suite completa de unidad local --no-cov: 1356 passed, 12 fallos ajenos (sin PostgreSQL en test_executive_dashboard_service/render y MIME de .woff2 en Windows en test_web_app::test_typography_...). ruff check app/ tests/ scripts/ deployment/: PASS; black --check app/ tests/ scripts/ deployment/: PASS; mypy app/ --ignore-missing-imports: PASS; bandit -r app/ --severity-level medium --confidence-level medium: PASS (No issues). CI PR #179 sobre 943e613e4fca: 5 jobs success (Lint & Format, Tests, Security Audit, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_verification",
+      "evidence": "app/web/static/css/app.css agrega .estudios-card al grupo de tarjetas canonicas (padding: var(--space-5)) y la regla .estudios-card .card-head-row h3 con font-size: var(--text-lg) y font-weight: var(--weight-semibold) (18px/600 como «Contacto»). Prueba automatizada: tests/unit/test_crm_ui2_presentacion_css.py (encabezado canonico y padding). La confirmacion visual en claro/oscuro queda para la aceptacion humana (verification: both)."
+    },
+    {
+      "id": "AC-2",
+      "status": "pending_verification",
+      "evidence": "simulador_panel.html cambia la descripcion a <p class=\"state-desc\"> y app.css agrega flex-wrap: wrap a .state-info y la regla .state-desc (flex-basis: 100%, sin font-style italic). «Abrir estudio de pensión» queda a la derecha por .state-control-bar (justify-content: space-between) y se apila en celular por el corte de 800px. Prueba automatizada: test_descripcion_del_panel_no_es_cursiva. Confirmacion visual humana (verification: both)."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_verification",
+      "evidence": "app.css: .sim-grid-4 usa repeat(2, minmax(0, 1fr)) con align-items: end (2 columnas en todos los anchos, sin nowrap, casillas alineadas por abajo), siguiendo el hallazgo de AWS DEV (a 4 columnas «Meses de aumento temporal» invadia «% aumento temporal» y a 375px las casillas de distinta altura quedaban a 20px). Prueba automatizada: test_sim_grid_4_usa_dos_columnas_y_casillas_alineadas_abajo. Confirmacion visual humana a 1280/1440/1920 y 375px (verification: both)."
+    },
+    {
+      "id": "AC-4",
+      "status": "pending_verification",
+      "evidence": "simulador.html saca <section class=\"estudio-list\"> del aside a todo el ancho de .sim-layout y app.css agrega .sim-layout > .estudio-list { grid-column: 1 / -1 }, siguiendo el hallazgo de AWS DEV (la tabla necesitaba 666px y el aside solo daba 346px). Pruebas automatizadas: test_estudio_list_ocupa_todo_el_ancho_del_simulador, test_estudio_table_no_fuerza_ancho_minimo y test_opcion_no_envuelve_en_una_linea. Confirmacion visual humana (verification: both)."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_verification",
+      "evidence": "app.css: .sim-submit-bar { flex-wrap: wrap } para que las acciones bajen juntas a su propia linea, y @media (min-width: 1024px) { .sim-submit-actions { flex-wrap: nowrap } } para que «Simular» y «Agregar al estudio de pensión» no se apilen desde 1024px, siguiendo el hallazgo de AWS DEV. Prueba automatizada: test_barra_de_acciones_puede_bajar_y_botones_quedan_en_una_fila. Confirmacion visual humana (verification: both)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "app/web/routes/simulador.py: estudios_sin_lead_lista ahora pasa can_view_executive_dashboard (via _can_view_executive_dashboard de leads.py), web_env_label y public_site_url al contexto, de modo que la barra superior de «Estudios guardados» es identica a las demas. Prueba automatizada: tests/unit/test_estudio_pension_web.py::test_estudios_guardados_barra_superior_segun_rol cubre ceo (con acceso: href=/dashboard y «Dashboard Ejecutivo») y coordinator (sin acceso al enlace) y ambos con «Ambiente DEV»."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "Fechas visibles en dd/mm/aaaa: (1) historial de simulaciones del lead — app/web/presentation.py _format_fecha_visible formatea fecha_simulacion, causante.fecha_nacimiento y beneficiarios[].fecha_nacimiento; (2) PDF de simulacion y de estudio — app/services/simulador_pdf.py encabezado %d/%m/%Y y FECHA DE NAC %d/%m/%Y; (3) aviso por correo — app/notifications/sns.py Fecha en America/Santiago %d/%m/%Y %H:%M (con hora, como el resto del CRM). El XLSX ya usaba dd/mm/yyyy (EXPORT_COLUMNS created_at). Pruebas automatizadas: test_simulation_entradas_dates_are_formatted_ddmmaaaa, test_ficha_opcion_i_simple (FECHA DE NAC y encabezado), test_email_notification_uses_visible_ddmmaaaa_date y test_pdf_caracterizacion (golden actualizado)."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "evidence": "No se modifico la regla base de .table-wrap (overflow-x: auto + position: relative). tests/unit/test_table_wrap_css.py::test_regla_base_table_wrap_tiene_position_relative sigue pasando; la tabla del estudio ahora ocupa todo el ancho (sin scroll horizontal). Confirmacion visual a 375px queda para la aceptacion humana (verification: both)."
+    },
+    {
+      "id": "AC-9",
+      "status": "met",
+      "evidence": "Solo presentacion: no cambian cifras, codigos de verificacion, rutas, campos ocultos, nombres de archivo ni calculos. La auditoria sigue en ISO: simulador_auditoria.py no se toca y las pruebas que leen el detalle ISO (tests/unit/test_sim_rv_auditoria.py, tests/integration/test_sim_rv_web.py, tests/integration/test_audit_simulation_view.py) siguen validas. Pruebas existentes que fijaban el formato de fecha o el marcado anterior y se actualizaron (listadas): tests/unit/test_sim_rv_pdf.py::test_ficha_opcion_i_simple, tests/unit/fixtures/simulador_pdf_caracterizacion.json (golden) y tests/unit/test_web_app.py::test_detail_timeline_renders_simulation_with_summary_and_full_detail."
+    }
+  ],
+  "files_changed": [
+    "app/web/static/css/app.css (estudios-card/card-head-row, state-desc, sim-grid-4 2 columnas, estudio-list full-width, sim-submit-bar/actions)",
+    "app/web/templates/simulador_panel.html (state-desc en el panel «Estudio de pensión»)",
+    "app/web/templates/simulador.html (seccion «Simulaciones del estudio» fuera del aside, a todo el ancho)",
+    "app/web/routes/simulador.py (contexto de barra superior en estudios_sin_lead_lista)",
+    "app/web/presentation.py (_format_fecha_visible en _normalize_simulation_entradas)",
+    "app/services/simulador_pdf.py (encabezado y FECHA DE NAC en dd/mm/aaaa)",
+    "app/notifications/sns.py (Fecha del correo en dd/mm/aaaa HH:MM, America/Santiago)",
+    "tests/unit/test_crm_ui2_presentacion_css.py (nuevo, AC-1..AC-5)",
+    "tests/unit/test_estudio_pension_web.py (AC-6, barra superior por rol)",
+    "tests/unit/test_lead_notifications.py (AC-7, fecha del correo)",
+    "tests/unit/test_sim_historial_timeline_presentation.py (AC-7, fechas del historial)",
+    "tests/unit/test_sim_rv_pdf.py (AC-7, FECHA DE NAC y encabezado)",
+    "tests/unit/test_web_app.py (AC-7, fechas del detalle del timeline)",
+    "tests/unit/fixtures/simulador_pdf_caracterizacion.json (golden con fechas dd/mm/aaaa)"
+  ],
+  "assumptions": [
+    "Base origin/main 7cc1270. Sin librerias nuevas, migraciones ni cambios de modelo, rutas, autorizacion o calculos (clase A).",
+    "Las casillas de fecha (input type=date) se dejan como estan (ISO), segun la restriccion de la tarea.",
+    "El entorno local no tiene PostgreSQL ni Docker: la suite completa y la cobertura (--cov-fail-under=85) las valida el CI del PR #179 (Tests: success); localmente se corrieron las pruebas unitarias que no requieren base de datos.",
+    "AC-3, AC-4 y AC-5 se corrigieron segun la medicion del orquestador en AWS DEV (2 columnas con casillas alineadas abajo; tabla del estudio a todo el ancho; barra de acciones con wrap y botones sin apilar desde 1024px). La verificacion visual final es humana.",
+    "El corte responsive min-width: 1024px de AC-5 es explicito en la tarea; no agrega un corte max-width nuevo (el auditor de CSS no lo cuenta en cortes_responsive).",
+    "Sin secretos, credenciales ni PII real en el repositorio, pruebas ni evidencia."
+  ],
+  "migrations_included": false
+}

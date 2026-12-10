@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-2-ESTUDIO-Y-FECHAS",
+  "created_at": "2026-12-10T12:38:44Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612101236-reviewer-supf4f8c9",
+  "reviewed_sha": "75555bd72e2abfe38a818cde35f2e8a97d46ac95",
+  "reviewed_tree": "49a00c17f1aa3fa9199bf58b862a1c75e078c2a2",
+  "pr_number": 179,
+  "ci": {
+    "run_id": "48545724274",
+    "conclusion": "success",
+    "head_sha": "75555bd72e2abfe38a818cde35f2e8a97d46ac95",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "tests/unit/test_crm_ui2_presentacion_css.py",
+      "summary": "Las pruebas de AC-1 a AC-5 verifican por contenido del CSS (no hay render); los criterios visuales (1024/1280/1440/1920/375 px, claro y oscuro) quedan para la aceptacion humana (verification: both).",
+      "required_action": "Ninguna en revision de software; validar visualmente en AWS DEV."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "app/notifications/sns.py",
+      "summary": "El aviso por correo pasa a dd/mm/aaaa HH:MM en America/Santiago; occurred_at es siempre timezone-aware (validado en LeadCreatedEvent), asi que astimezone es seguro. El payload del evento sigue en ISO.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-03; base == origin/main 7cc1270; mergeStateStatus CLEAN",
+      "result": "PASS"
+    },
+    {
+      "name": "ci_green_exact_sha: run 48545724274 success sobre 75555bd; 5 jobs pass (incluye cobertura >= 85)",
+      "result": "PASS"
+    },
+    {
+      "name": "diff_limitado_a_14 archivos dentro del scope (CSS, 2 plantillas, presentacion de fechas, PDF, aviso, contexto de barra superior, pruebas); sin rutas nuevas, modelo, migraciones, dependencias ni cambios de autorizacion o calculo",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: estudios_sin_lead_lista aporta can_view_executive_dashboard, etiqueta de ambiente y URL del sitio con los mismos origenes que las demas rutas; prueba cubre rol con acceso y sin acceso",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: fechas del historial, PDF de simulacion y de estudio (encabezado y FECHA DE NAC) y correo en dd/mm/aaaa; el resto de pantallas y el XLSX ya usaban ese formato; sin otras fechas ISO visibles en app/web/templates",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-9: la auditoria, data-fecha-simulacion, campos ocultos y nombres de archivo siguen en ISO; pruebas modificadas limitadas a las que fijaban formato de fecha o marcado y listadas en la evidencia del Developer",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4/AC-8: tabla del estudio movida fuera del aside a todo el ancho; regla base de .table-wrap intacta",
+      "result": "PASS"
+    },
+    {
+      "name": "sin_secretos_ni_PII_en_el_diff",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Los ajustes de rejilla y barra de acciones (AC-2 a AC-5) solo se pueden confirmar visualmente: validar en la aceptacion humana en AWS DEV a 375, 1024, 1280, 1440 y 1920 px, en claro y oscuro."
+  ]
+}

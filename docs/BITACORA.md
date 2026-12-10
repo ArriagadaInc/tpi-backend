@@ -22,6 +22,19 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-10 - Harness: tarea CRM-UI-2-ESTUDIO-Y-FECHAS cerrada (DONE)
+
+- Titulo: Diseño antes de pruebas TPI: estudio de pensión coherente y fechas en día/mes/año
+- Evidencia: `evidence/CRM-UI-2-ESTUDIO-Y-FECHAS/` y `tasks/completed/CRM-UI-2-ESTUDIO-Y-FECHAS.yaml`.
+- release_sha: `8d5c8a165a389206d4be224be97b88d8d359436a`
+- pr_number: `179`
+- application_version: `h3-crm-ui-2-estudio-y-fechas-8d5c8a1-domainlocked-r1`
+- bundle_sha256: `d8e036e324ace12b096142d059e05e218d6dc09bf1cd8391f110d7f226f220b9`
+- lkg: `h3-crm-sim-3-ajustes-c6551f3-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `8d5c8a165a389206d4be224be97b88d8d359436a`
+- verification: `PASS`
+
 ### 2026-12-10 - Harness: tarea CRM-SIM-3-AJUSTES cerrada (DONE)
 
 - Titulo: SIM-3 ajustes: desborde en celular y pagina sobrante del PDF del estudio
@@ -3017,3 +3030,6 @@ Siguiente paso:
 
 - ...
 ```
+- Aceptado por el humano: AC-1 a AC-8 en AWS DEV; la ficha del lead mide 377 px por las notas (ajeno a este cambio).
+- Observado despues de desplegar, sin tarea aun: (1) `/static` no envia Cache-Control ni versiona los enlaces, y el navegador sigue usando
+  los estilos anteriores durante horas; (2) guardar un estudio no aparece en el Seguimiento del lead (asi lo definio CRM-SIM-3: solo el PDF).
