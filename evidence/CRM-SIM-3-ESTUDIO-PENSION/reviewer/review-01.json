@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-09T22:28:30Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612092226-reviewer-sup81c7a6",
+  "reviewed_sha": "965c6eea7a18da0d8bab1b4161c809bfdd939286",
+  "reviewed_tree": "9c3866c22857c120802e5aeb144ff470ebdf3a16",
+  "pr_number": 174,
+  "ci": {
+    "run_id": "48418341879",
+    "conclusion": "success",
+    "head_sha": "965c6eea7a18da0d8bab1b4161c809bfdd939286",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "major",
+      "file": "app/services/estudio_pension_service.py",
+      "summary": "guardar() usa el campo oculto estudio_id del formulario para decidir la actualizacion, pero no comprueba que el id_lead del estudio guardado coincida con el lead de la ruta (ni que un estudio sin lead se guarde en la ruta sin lead). Quien sea autor del estudio o Socio puede enviar a la ruta de otro lead (o a la ruta sin lead) el estudio_id de un estudio ajeno a esa ruta y sobrescribir sus datos fijos y simulaciones con los datos del lead actual; el evento de auditoria queda con el id_lead del estudio original. AC-11 exige que el id_lead salga de la ruta y se compruebe contra el estudio. Ninguna prueba cubre este caso (las pruebas de otro lead solo cubren GET abrir y eliminar).",
+      "required_action": "En _estudio_guardar o en EstudioPensionService.guardar, tratar el estudio abierto como valido solo si su id_lead coincide con el de la ruta (o ambos son NULL en la ruta sin lead); si no coincide, no actualizar (insertar como copia propia o responder 404/422 con el texto del estudio no encontrado). Agregar pruebas unitarias para: estudio_id de otro lead en ruta de lead, estudio_id de un lead en la ruta sin lead y estudio_id sin lead en la ruta de un lead, con un autor y con un Socio."
+    },
+    {
+      "id": "R2",
+      "severity": "minor",
+      "file": "app/web/routes/simulador.py",
+      "summary": "En _eliminar_estudio_guardado la comprobacion de permiso de autor/Socio (403) ocurre antes de comprobar que el estudio pertenece a la ruta o es visible para el usuario. Un Coordinador que no es autor de un estudio sin lead ajeno, o de un estudio de otro lead, recibe 403 en vez de 404, lo que revela que el id existe (AC-10 y AC-9 piden 404 con el mismo texto cuando no puede verlo).",
+      "required_action": "Resolver primero la visibilidad (ruta/lead y, sin lead, autor o Socio) con 404 y solo despues el permiso de eliminar con 403. Agregar la prueba."
+    },
+    {
+      "id": "R3",
+      "severity": "minor",
+      "file": "app/web/routes/simulador.py",
+      "summary": "La ruta de eliminar un estudio de un lead solo exige can_simulate y no aplica el alcance del detalle del lead (cartera del Runner o del Coordinador) que AC-11 pide para abrir, listar y guardar; GET abrir y POST guardar si pasan por get_solicitud_detalle_masked. Limitado por el permiso de autor/Socio, pero inconsistente con la matriz.",
+      "required_action": "Aplicar el mismo alcance del lead en la ruta de eliminar (404 si no lo tiene) y cubrirlo con una prueba."
+    },
+    {
+      "id": "R4",
+      "severity": "info",
+      "file": "tasks/current.yaml",
+      "summary": "AC-15 (aceptacion humana en AWS DEV con la migracion 012) queda pendiente por diseno. Las pruebas de integracion contra PostgreSQL corrieron en CI (2469 passed, cobertura 90,50 por ciento segun evidencia del Developer y CI verde en el SHA exacto).",
+      "required_action": "Ninguna en revision de software."
+    }
+  ],
+  "checks": [
+    {
+      "name": "ci_green_exact_sha: run 48418341879 success sobre 965c6ee; 5 jobs pass",
+      "result": "PASS"
+    },
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-01 (965c6ee), base main",
+      "result": "PASS"
+    },
+    {
+      "name": "alcance_de_archivos_dentro_de_scope; sin cambios en app/simulador_pension, app/auth ni scripts",
+      "result": "PASS"
+    },
+    {
+      "name": "repositorio_con_consultas_parametrizadas_y_escrituras_en_transaccion_con_evento",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-11_id_lead_de_la_ruta_comprobado_contra_el_estudio_en_guardar",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-10_404_antes_que_403_en_eliminar",
+      "result": "FAIL"
+    }
+  ],
+  "risks": [
+    "Sobrescritura de un estudio de otro lead desde una ruta distinta (R1) mezcla datos de clientes entre leads.",
+    "AC-15 requiere verificacion humana en AWS DEV tras el deploy."
+  ]
+}

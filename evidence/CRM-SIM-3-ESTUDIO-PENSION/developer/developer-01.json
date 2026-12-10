@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-09T22:26:06Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612092120-developer-sup860258",
+  "head_sha": "965c6eea7a18da0d8bab1b4161c809bfdd939286",
+  "branch": "harness/CRM-SIM-3-ESTUDIO-PENSION-estudio-pension",
+  "pr_number": 174,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, sin PostgreSQL): ruff check app/ tests/ PASS; black --check app/ tests/ PASS; mypy app/ --ignore-missing-imports PASS; bandit -r app/ --severity-level medium --confidence-level medium PASS (0 issues); python -m pytest tests/unit/test_estudio_pension_service.py tests/unit/test_estudio_pension_web.py tests/unit/test_estudio_pension_pdf.py tests/unit/test_quality_gates.py tests/unit/test_sim_rv_pdf.py tests/unit/test_sim_rv_web.py tests/unit/test_sim_sin_lead.py --no-cov -q -> 98 passed. Los tests de integracion (tests/integration/test_estudio_pension.py) requieren PostgreSQL y corren en CI. CI PR #174 (ubuntu) sobre 965c6ee: Tests PASS (2469 passed, coverage 90.50%), Lint & Format PASS, Security Audit PASS, Docker Build PASS, Release Tooling Validation PASS.",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_service.py y tests/unit/test_estudio_pension_web.py: agregar (intent agregar), duplicada 422, 11ª 422, renta temporal diferida 422, estudio malformado 422."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_web.py: eliminar fila y limpiar, fila inexistente 422."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_service.py (huella, parse, 8KB) y tests/unit/test_estudio_pension_web.py (cambio de datos fijos 422, estudio malformado 422)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_service.py: paridad parametrizada con 8 combinaciones (simple, garantia 10/15/20, aumento 36/48/60 al 100%/80%)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_pdf.py y tests/unit/test_sim_rv_pdf.py: Valor Futuro sobre la base (224.973, ya no 449.946)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_pdf.py: ficha multi-fila con Opcion I y Opcion II y leyenda con codigos."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "app/services/simulador_auditoria.py record_simulacion_events_multi (N eventos en una transaccion) y tests/integration/test_estudio_pension.py."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "evidence": "tests/integration/test_estudio_pension.py (guardar/actualizar) y tests/unit/test_estudio_pension_web.py (guardar)."
+    },
+    {
+      "id": "AC-9",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_web.py (abrir, listar, 404) y tests/integration/test_estudio_pension.py (obtener/listar)."
+    },
+    {
+      "id": "AC-10",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_web.py (eliminar, no autor 403)."
+    },
+    {
+      "id": "AC-11",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_web.py (404 de otro lead, 403 de no autor)."
+    },
+    {
+      "id": "AC-12",
+      "status": "met",
+      "evidence": "tests/integration/test_estudio_pension.py (guardar atomico si falla el evento: no queda la fila)."
+    },
+    {
+      "id": "AC-13",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_web.py (labels, CSRF) y templates (Estudio de pension en barra, boton del lead y titulo)."
+    },
+    {
+      "id": "AC-14",
+      "status": "met",
+      "evidence": "Las pruebas existentes pasan salvo las tres listadas: labels (Simulador -> Estudio de pension), Valor Futuro (449.946 -> 224.973) y Opcion I repetida en aumento (cubierta por el generador multi-fila). test_sim_rv_pdf.py modificada con motivo. app/simulador_pension/** y app/auth/** sin tocar; sin dependencias nuevas."
+    },
+    {
+      "id": "AC-15",
+      "status": "pending_verification",
+      "evidence": "Aceptacion humana en AWS DEV (requiere la migracion 012 aplicada)."
+    }
+  ],
+  "files_changed": [
+    "app/repositories/estudio_pension_repository.py (nuevo)",
+    "app/services/estudio_pension_service.py (nuevo)",
+    "app/services/simulador_service.py",
+    "app/services/simulador_pdf.py",
+    "app/services/simulador_auditoria.py",
+    "app/web/dependencies.py",
+    "app/web/main.py",
+    "app/web/routes/simulador.py",
+    "app/web/routes/leads.py",
+    "app/web/templates/simulador.html",
+    "app/web/templates/simulador_panel.html",
+    "app/web/templates/lead_detail_panel.html",
+    "app/web/templates/estudios_guardados.html (nuevo)",
+    "app/web/templates/base.html",
+    "app/web/static/js/simulador_wizard.js",
+    "app/web/static/css/app.css",
+    "tests/unit/test_estudio_pension_service.py (nuevo)",
+    "tests/unit/test_estudio_pension_web.py (nuevo)",
+    "tests/unit/test_estudio_pension_pdf.py (nuevo)",
+    "tests/unit/test_sim_rv_pdf.py (Valor Futuro corregido)",
+    "tests/integration/test_estudio_pension.py (nuevo)",
+    "docs/SIMULADOR_USO.md",
+    "docs/specs/SIM_FICHA_PDF_SPEC.md",
+    "docs/BITACORA.md",
+    "CHANGELOG.md"
+  ],
+  "assumptions": [
+    "La tabla tpi.estudios_pension y sus privilegios los crea la migracion 012 (CRM-SIM-3-ESTUDIO-MIGRACION), aplicada por el humano en AWS DEV.",
+    "El porcentaje_rvd de cada fila del estudio es 100.0 (renta inmediata), igual que la simulacion individual por defecto.",
+    "El estudio solo admite renta vitalicia inmediata (anios_diferidos=0); la renta temporal con RVD se sigue simulando/descargando sola.",
+    "El nombre del cliente no es dato fijo (no entra en la huella); el PDF usa el valor vigente.",
+    "Sin secretos, claves ni usuarios reales en el repositorio; los ejemplos son ficticios."
+  ],
+  "migrations_included": false
+}

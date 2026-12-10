@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-10T03:21:58Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612100319-reviewer-sup9664ae",
+  "release_sha": "28837211ae4765d4be046df88f224bb9fda69313",
+  "reviewed_tree": "b1322857564c96dc7410b93e019f6a4dd299488f",
+  "release_tree": "b1322857564c96dc7410b93e019f6a4dd299488f",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse release^{tree} = b1322857..., igual al reviewed_tree de review-03 y al release_tree de merge-02; padre del squash = main previo e4548b7"
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "merge-base --is-ancestor release_sha origin/main tras git fetch: exit 0"
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 48454758387: conclusion success, headSha = release_sha"
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ECR describe-images: app 8f04a312... y caddy 116b641c... ACTIVE, tag = release_sha, un solo tag cada una"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "describe-image-scan-findings app y caddy: status COMPLETE, findingSeverityCounts vacio (0 HIGH, 0 CRITICAL)"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "build_domain_locked_bundle con template del release (git diff vacio vs release_sha) y digests del candidate: sha256 da28d309... identico al candidate; 4917 bytes"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "zip con solo docker-compose.yml; sin build:, sin genialabs, dominio literal dev.tupensioninteligente.cl presente"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object: ChecksumSHA256 2ijTCTed... FULL_OBJECT, ContentLength 4917, igual al base64 del sha256 reconstruido"
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions: SourceBundle bucket+key = s3 del candidate, UNPROCESSED"
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "commit -> digests -> bundle sha256 -> key S3 (contiene el sha256) -> AV label (contiene short SHA 2883721)"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments: VersionLabel = LKG h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1, Ready/Green/Ok, sin operacion abortable"
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV del LKG existe con SourceBundle key igual al de candidate-02"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "ECR describe-images: app 5673cbdc... y caddy 2a7368fd... ACTIVE"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "Inspeccion estructural: el compose reconstruido usa referencias a variables, sin valores sensibles literales; candidate-02 sin credenciales ni URLs prefirmadas. Sin scan auxiliar humano; limitacion declarada: no se ejecutaron busquedas por shell de secretos."
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "smoke con rutas autenticadas, estudios, identidad runtime, log_counts y aceptacion humana AC-15"
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "un unico update-environment con --version-label; sin option-settings, template, platform ni tier"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "inspeccion del plan contra policies.yaml del Deployer en DEPLOYING; no se ejecuto dry-run"
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "un comando de promocion; espera por polling de solo lectura"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "rollback version-only al LKG nombrado, max_attempts 1, condicionado a rollback_authorization"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "ninguna operacion IAM/DNS/secretos/migraciones; la migracion 012 es precondicion humana declarada"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "smoke con conteos solamente en logs; sin nombre de cliente ni fechas de nacimiento"
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "S3 y AV ya creados y verificados; el environment no cambio (VersionLabel y DateUpdated sin cambio)"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "rollback_plan.conditions: un defecto funcional o visual no autoriza rollback"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "tasks/current.yaml",
+      "summary": "La migracion 012 y AC-15 dependen del humano en AWS DEV; el Harness no puede verificarla.",
+      "required_action": "El humano confirma la migracion 012 antes de aprobar el Human Gate."
+    },
+    {
+      "id": "C2",
+      "severity": "info",
+      "file": "evidence/CRM-SIM-3-ESTUDIO-PENSION/deployment/candidate-02.json",
+      "summary": "El bundle del artifact del publish usa el template no domain-locked y no es el desplegable; el desplegable es el domain-locked reconstruido por el Reviewer con los digests del manifest.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Migracion 012 no verificable por el Harness: sin ella Guardar/Abrir/listados de estudios fallan, el resto del simulador sigue funcionando.",
+    "Posible falsa alarma del indicador de secretos en logs de acceso de Caddy (riesgo conocido).",
+    "AC-15 d: el PDF con 6 y 10 filas puede mostrar una pagina extra cosmetica (R3 de review-03)."
+  ]
+}

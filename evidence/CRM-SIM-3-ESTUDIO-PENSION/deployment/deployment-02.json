@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kind": "deployment",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-10T03:38:14Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612100336-deployer-sup01d16c",
+  "approved_commit": "28837211ae4765d4be046df88f224bb9fda69313",
+  "deployed_commit": "28837211ae4765d4be046df88f224bb9fda69313",
+  "application_version": "h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "update_accepted": true,
+  "result": "success",
+  "started_at": "2026-12-10T03:35:15Z",
+  "finished_at": "2026-12-10T03:35:48Z",
+  "failure_class": null,
+  "previous_version_label": "h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1",
+  "final_state": {
+    "version_label": "h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "observed_at": "2026-12-10T03:40:00Z"
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "application_version_status": "UNPROCESSED",
+    "s3_key": "tpi-backoffice/dev-releases/h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1/da28d309379db098f2c8ab2e3948d22d6864981a89d711b706e287b0d294cd13.zip",
+    "s3_checksum_sha256_b64": "2ijTCTedsJjyyKsuOUjSLWhkmBqJ1xG3BuKHsNKUzRM=",
+    "s3_content_length": 4917,
+    "bundle_sha256": "da28d309379db098f2c8ab2e3948d22d6864981a89d711b706e287b0d294cd13",
+    "note": "describe-environments: VersionLabel = aprobada. describe-application-versions: SourceBundle = key del candidate-02. head-object: ChecksumSHA256 = base64 del bundle_sha256 aprobado (bundle reproducido de forma independiente en candidate-02 y aprobado en candidate_review-02), cuyo compose fija los digests app 8f04a312... / caddy 116b641c... segun approval-02 y candidate-02. No se inspecciono el contenedor en ejecucion: la identidad de imagen se infiere de la cadena."
+  },
+  "preflight": {
+    "at": "2026-12-10T03:38Z",
+    "result": "PASS",
+    "checks": [
+      "sts get-caller-identity: cuenta 821656895812",
+      "AV candidata UNPROCESSED con SourceBundle = key aprobada",
+      "approval-02 coincide con candidate-02"
+    ]
+  },
+  "cutover": {
+    "mechanism": "update-environment version-label only, ejecutado por el HUMANO en su terminal (excepcion del guard), no por el Deployer",
+    "executed_by": "human (excepcion al guard aws_guard 'un release, una promocion')",
+    "deployer_update_attempts": 1,
+    "deployer_update_denied_by_guard": true,
+    "updates_applied": 1,
+    "retries": 0,
+    "option_settings": false,
+    "restart_app_server": false,
+    "rollback_executed": false,
+    "convergence": "exitosa en ~33 s (aceptado 03:35:15Z, Environment update completed successfully 03:35:48Z; salud Ok 03:37:13Z)"
+  },
+  "events": {
+    "levels_observed": [
+      "INFO"
+    ],
+    "errors": 0,
+    "note": "describe-events (ultimos 20): update starting, deploy All at Once a 1 instancia, instance deployment completed, new version deployed, update completed successfully, salud Info->Ok. Sin WARN ni error."
+  },
+  "warnings": [
+    "El update-environment de este release lo ejecuto el humano por la excepcion del guard (no el Deployer); la auditoria de aws_guard muestra el intento denegado de la sesion claude-202612100332-deployer-sup8e898a (03:33:23Z). El Deployer solo verifico con lecturas.",
+    "Conteos de logs (aws-observability) y smoke HTTP corresponden a VERIFYING; no se ejecutaron en DEPLOYING.",
+    "AC-15 (aceptacion humana en AWS DEV, con la migracion 012 aplicada por el humano) sigue pendiente."
+  ]
+}

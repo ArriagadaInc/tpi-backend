@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "kind": "candidate",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-10T02:26:18Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612100210-deployer-sup94599f",
+  "release_sha": "28837211ae4765d4be046df88f224bb9fda69313",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "environment": "tpi-backoffice-dev-green",
+  "publish_run": {
+    "run_id": 48454758387,
+    "conclusion": "success",
+    "status": "completed",
+    "head_sha": "28837211ae4765d4be046df88f224bb9fda69313",
+    "source_sha": "28837211ae4765d4be046df88f224bb9fda69313",
+    "workflow": "Publish immutable DEV images to ECR",
+    "url": "https://github.com/ArriagadaInc/tpi-backend/actions/runs/48454758387",
+    "event": "workflow_dispatch",
+    "run_attempt": 1,
+    "jobs": "6/6 completed/success",
+    "artifact": {
+      "name": "tpi-dev-ecr-28837211ae4765d4be046df88f224bb9fda69313",
+      "manifest_runtime_git_sha": "28837211ae4765d4be046df88f224bb9fda69313",
+      "generated_at": "2026-12-10T02:23:36Z"
+    },
+    "note": "Un unico dispatch para este release SHA. El bundle embebido en el artifact usa el template no domain-locked y no es el desplegable; el desplegable es el domain-locked construido localmente con los digests del manifest."
+  },
+  "images": {
+    "app": {
+      "repository": "tpi-dev-app",
+      "digest": "sha256:8f04a3123491a947f73e61bbd4b1d6f1886c1e4c624ea19e09be44588412121d",
+      "tag": "28837211ae4765d4be046df88f224bb9fda69313",
+      "manifest_media_type": "application/vnd.docker.distribution.manifest.v2+json",
+      "scan": {
+        "status": "COMPLETE",
+        "completed_at": "2026-12-10T02:23:16Z",
+        "critical": 0,
+        "high": 0
+      }
+    },
+    "caddy": {
+      "repository": "tpi-dev-caddy",
+      "digest": "sha256:116b641cc70fe57f69b7c9c364efa9b4af4bb199a1755bcde9bf7603e9c34108",
+      "tag": "28837211ae4765d4be046df88f224bb9fda69313",
+      "manifest_media_type": "application/vnd.docker.distribution.manifest.v2+json",
+      "scan": {
+        "status": "COMPLETE",
+        "completed_at": "2026-12-10T02:23:20Z",
+        "critical": 0,
+        "high": 0
+      }
+    }
+  },
+  "bundle": {
+    "sha256": "da28d309379db098f2c8ab2e3948d22d6864981a89d711b706e287b0d294cd13",
+    "checksum_sha256_b64": "2ijTCTedsJjyyKsuOUjSLWhkmBqJ1xG3BuKHsNKUzRM=",
+    "artifact_type": "domain-locked",
+    "reproducible": true,
+    "size_bytes": 4917,
+    "entries": [
+      "docker-compose.yml"
+    ],
+    "path": ".harness-release/h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1.zip",
+    "builder_manifest": ".harness-release/h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1.manifest.json",
+    "runtime_git_sha": "28837211ae4765d4be046df88f224bb9fda69313",
+    "reverification": "Segunda construccion independiente (check-h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1.zip) con los mismos digests del manifest del publish run: sha256 identico. El template de deployment/ del arbol de trabajo es identico al del release SHA (git diff vacio)."
+  },
+  "s3": {
+    "bucket": "elasticbeanstalk-us-east-2-821656895812",
+    "key": "tpi-backoffice/dev-releases/h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1/da28d309379db098f2c8ab2e3948d22d6864981a89d711b706e287b0d294cd13.zip",
+    "checksum_sha256": "2ijTCTedsJjyyKsuOUjSLWhkmBqJ1xG3BuKHsNKUzRM=",
+    "checksum_type": "FULL_OBJECT",
+    "version_id": null,
+    "content_length": 4917,
+    "etag": "3d6aa25e8b167fb88788cb8827b5c9d0",
+    "server_side_encryption": "AES256",
+    "if_none_match": "*",
+    "key_absent_before_put": true,
+    "absence_check": "describe-application-versions previo devolvio lista vacia para el label; put-object con --if-none-match * (key nueva, content-addressed) aceptado.",
+    "post_put_head_object": "ChecksumSHA256 2ijTCTedsJjyyKsuOUjSLWhkmBqJ1xG3BuKHsNKUzRM= (== base64 del sha256 del bundle local), ContentLength 4917, FULL_OBJECT."
+  },
+  "application_version": {
+    "label": "h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1",
+    "status": "UNPROCESSED",
+    "created_at": "2026-12-10T02:25:33Z",
+    "flags": "--no-process --no-auto-create-application",
+    "label_absent_before_create": true,
+    "source_bundle": {
+      "bucket": "elasticbeanstalk-us-east-2-821656895812",
+      "key": "tpi-backoffice/dev-releases/h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1/da28d309379db098f2c8ab2e3948d22d6864981a89d711b706e287b0d294cd13.zip"
+    },
+    "source_bundle_matches_s3": true
+  },
+  "environment_observed": {
+    "version_label": "h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-10T00:23:57Z",
+    "platform": "64bit Amazon Linux 2023 v4.13.6 running Docker",
+    "caller_account": "821656895812",
+    "note": "Observado al inicio del preflight y de nuevo tras crear la AV: VersionLabel y DateUpdated sin cambio. CodePipeline tpi-backoffice-dev-promotion: transicion inbound de Promote deshabilitada."
+  },
+  "lkg": {
+    "version_label": "h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1",
+    "status": "UNPROCESSED",
+    "release_sha": "e4548b7a380e0bf93c14f54abf4d767a888130c5",
+    "images": [
+      {
+        "repository": "tpi-dev-app",
+        "digest": "sha256:5673cbdc6a3f64080a16c7d74897a21c4fc5f63ac1cce90928fc84a344de3b33",
+        "present": true
+      },
+      {
+        "repository": "tpi-dev-caddy",
+        "digest": "sha256:2a7368fdac7c5d51471936a14774185b57a66c3793c774f21ae2b7616e908c81",
+        "present": true
+      }
+    ],
+    "option_settings_required": false,
+    "source_bundle": {
+      "bucket": "elasticbeanstalk-us-east-2-821656895812",
+      "key": "tpi-backoffice/dev-releases/h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1/c64fe6158d01e9c38467615073494cc2cf62aeff17b11dbe4331a85e7d50be06.zip",
+      "checksum_sha256": "xk/mFY0B6cOEZ2FQc0lMws9irv8XsR2+QzGoXn1QvgY=",
+      "bundle_sha256": "c64fe6158d01e9c38467615073494cc2cf62aeff17b11dbe4331a85e7d50be06",
+      "content_length": 4917
+    },
+    "digests_source": "evidence/CRM-SIM-3-ESTUDIO-PENSION/deployment/candidate-01.json; re-verificados en esta sesion: ECR describe-images (ACTIVE, tag e4548b7, ambos digests) y AV SourceBundle (describe-application-versions, mismo key).",
+    "selected_by": "observacion de describe-environments en el preflight (no por timestamp ni por documento)"
+  },
+  "smoke_plan": [
+    {
+      "name": "public_https",
+      "method": "GET",
+      "url": "https://dev.tupensioninteligente.cl/",
+      "expect_status": 200
+    },
+    {
+      "name": "backoffice_login",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/login",
+      "expect_status": 200
+    },
+    {
+      "name": "api_catalogs",
+      "method": "GET",
+      "url": "https://dev.tupensioninteligente.cl/api/v1/catalogs",
+      "expect_status": 200
+    },
+    {
+      "name": "simulador_requires_auth",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/simulador",
+      "expect": "sin sesion: redirect 307 a /login (nunca 200 ni formulario)"
+    },
+    {
+      "name": "estudios_requires_auth",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/simulador/estudios",
+      "expect": "sin sesion: redirect 307 a /login (nunca 200 ni listado)"
+    },
+    {
+      "name": "leads_requires_auth",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/leads",
+      "expect": "redirect a /login o 401/403"
+    },
+    {
+      "name": "static_css",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/static/css/app.css",
+      "expect_status": 200
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "check": "ninguna respuesta redirige a genialabs.cl"
+    },
+    {
+      "name": "runtime_identity_chain",
+      "check": "VersionLabel = h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1 -> AV SourceBundle = key S3 del candidate -> ChecksumSHA256 2ijTCTedsJjyyKsuOUjSLWhkmBqJ1xG3BuKHsNKUzRM= -> digests app 8f04a312... / caddy 116b641c..."
+    },
+    {
+      "name": "log_counts",
+      "check": "aws-observability: solo conteos de indicadores de PII/variables sensibles y de errores en logs; ausencia de Traceback en api y backoffice. Riesgo conocido: posible falsa alarma del indicador fuerte de secretos por lineas de acceso de Caddy (HARNESS-LOGS-FALSOS-POSITIVOS-CADDY). El nombre del cliente y las fechas de nacimiento no deben aparecer en logs."
+    },
+    {
+      "name": "human_AC-15",
+      "check": "Aceptacion humana en AWS DEV con la migracion 012 aplicada (dependencia declarada de la tarea; el Harness no la aplica ni la verifica en la base): puntos (a) a (n) de AC-15, como Socio y Coordinador (y Runner en el punto k), escritorio y celular, tema claro y oscuro. Pendiente de approve.py accept."
+    }
+  ],
+  "deployment_plan": {
+    "commands": [
+      "python scripts/harness/aws_guard.py elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1"
+    ],
+    "type": "version-only",
+    "option_settings_used": false,
+    "environment_properties_required": [],
+    "database_changes": "Ninguna desde el Harness (change_class A). La tarea depende de la migracion 012 (tpi.estudios_pension) aplicada por el humano en AWS DEV; el Harness no puede verificarla. Sin ella, Guardar, Abrir y los listados de estudios fallaran con el error generico de base, y el resto del simulador sigue funcionando.",
+    "preconditions": [
+      "Human Gate aprobado para release_sha 28837211ae4765d4be046df88f224bb9fda69313 y AV h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1.",
+      "El humano confirma que la migracion 012 esta aplicada en AWS DEV antes de aprobar.",
+      "Preflight inmediato antes del cutover: cuenta, region, environment Ready/Green/Ok con VersionLabel = LKG (h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1), sin update en curso, AV existe, digests del candidate y del LKG presentes en ECR."
+    ],
+    "wait": "describe-environments cada 30 s, maximo 30 min; describe-events --max-records 20; exito = VersionLabel exacta h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1 + Ready/Green/Ok."
+  },
+  "rollback_plan": {
+    "version_label": "h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1",
+    "commands": [
+      "python scripts/harness/aws_guard.py elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1"
+    ],
+    "max_attempts": 1,
+    "lkg_bundle_intact": true,
+    "database": "Sin reversa de base de datos; los estudios ya guardados quedan en la tabla sin uso (el LKG los lee: ya incluye la funcion de estudios).",
+    "conditions": "Un unico rollback version-only al LKG, solo si se cumplen las 7 condiciones de harness/policies.yaml rollback_authorization. Un defecto puramente funcional o visual no autoriza rollback."
+  }
+}

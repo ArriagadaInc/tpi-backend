@@ -22,6 +22,32 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-10 - Harness: tarea CRM-SIM-3-ESTUDIO-PENSION cerrada (DONE)
+
+- Titulo: CRM simulador 3b: estudio de pension con varias simulaciones, guardado e historial, en una sola ficha PDF
+- Evidencia: `evidence/CRM-SIM-3-ESTUDIO-PENSION/` y `tasks/completed/CRM-SIM-3-ESTUDIO-PENSION.yaml`.
+- release_sha: `28837211ae4765d4be046df88f224bb9fda69313`
+- pr_number: `175`
+- application_version: `h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1`
+- bundle_sha256: `da28d309379db098f2c8ab2e3948d22d6864981a89d711b706e287b0d294cd13`
+- lkg: `h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `28837211ae4765d4be046df88f224bb9fda69313`
+- verification: `PASS`
+- Aceptacion humana (AC-15): rechazada en la primera ronda (release e4548b7) y aceptada con una observacion en la segunda
+  (release 2883721). La primera ronda se probo en AWS DEV como Socio, Runner y Coordinador y dejo siete hallazgos: F1
+  «Limpiar estudio» fallaba con el saldo cambiado, F2 desborde horizontal en celular, F3 sin aviso al salir de un estudio
+  guardado modificado, F4 sin enlace a «Estudios guardados», F5 la tasa vacia bloqueaba Eliminar fila, Limpiar, Descargar y
+  Guardar, F6 el 422 mostraba la tabla vacia y F7 pagina extra del PDF con 6 filas. El retrabajo (PR 175) corrigio F1, F3,
+  F4, F5 y F6, comprobados en DEV. Quedan F2 (el texto oculto `.sr-only` de la columna «Acciones» escapa de `.table-wrap`
+  porque solo `.sim-card .table-wrap` es `position: relative`; arreglo de una linea en `app/web/static/css/app.css`) y F7
+  (cosmetico), que pasan a una tarea de seguimiento de clase A.
+- Texto de AC-15 (k): el Runner no tiene simulador (igual que AC-11); el caso «abrir el estudio de otro autor, guardar una
+  copia propia y no poder eliminarlo» se prueba con Coordinador. Corregido en `tasks/current.yaml` durante el retrabajo.
+- Excepcion del guard: el segundo despliegue de la misma tarea fue negado por `aws_guard` («un release, una promocion»).
+  El humano ejecuto una sola vez el `update-environment` aprobado (2026-12-10T03:35:15Z) y el Deployer verifico con
+  lecturas; `deployment-02` lo declara. Leccion: para arreglos posteriores a un despliegue conviene una tarea nueva de clase A.
+
 ### 2026-12-09 - Estudio de pensión con varias simulaciones, guardado e historial (CRM-SIM-3-ESTUDIO-PENSION, en desarrollo)
 
 - Qué se hace: la herramienta pasa a llamarse «Estudio de pensión» y acumula hasta 10 simulaciones de renta vitalicia
@@ -37,8 +63,8 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   guardado). La escritura de la fila y su evento de auditoría van en una sola transacción (todo o nada).
 - Corrección de fórmula (AC-5): el Valor Futuro se calcula sobre la pensión base (no la aumentada), según el Excel de la
   oficina. Con aumento del 100% el PDF anterior mostraba el doble.
-- Seguridad/privacidad: autorización por fila de la base y rol (actualizar/eliminar solo el autor o un Socio; un Runner
-  solo puede guardar una copia propia); 404 que no revela existencia; eventos `estudio_pension_*` con detalle sin datos
+- Seguridad/privacidad: autorización por fila de la base y rol (actualizar/eliminar solo el autor o un Socio; un
+  Coordinador que abre el estudio de otro autor solo puede guardar una copia propia; el Runner no tiene acceso); 404 que no revela existencia; eventos `estudio_pension_*` con detalle sin datos
   personales (solo `id_estudio`, cantidad y `sin_lead`); los datos del estudio no van a logs, URL, auditoría, nombre de
   archivo, sesión ni almacenamiento del navegador.
 - Rollback: version-only (revertir el PR); los estudios ya guardados quedan en la tabla sin uso. La tabla y sus

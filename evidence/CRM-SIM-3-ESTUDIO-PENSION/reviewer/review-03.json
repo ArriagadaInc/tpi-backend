@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-10T02:10:25Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612100207-reviewer-supb6adc4",
+  "reviewed_sha": "b7ee24bc6b545c97f6139292f358906ff639f235",
+  "reviewed_tree": "b1322857564c96dc7410b93e019f6a4dd299488f",
+  "pr_number": 175,
+  "ci": {
+    "run_id": "48452248897",
+    "conclusion": "success",
+    "head_sha": "b7ee24bc6b545c97f6139292f358906ff639f235",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "app/web/routes/simulador.py",
+      "summary": "Limpiar estudio ya no valida la huella de datos fijos (coherente con AC-2/AC-3: AC-3 no lista limpiar); agregar, eliminar, guardar y descargar siguen validandola antes de despachar. Cubierto por test_limpiar_con_datos_fijos_cambiados_200.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "app/web/routes/simulador.py",
+      "summary": "La tasa solo se exige en simular, agregar y descarga individual; en los demas intents se usa un valor de relleno solo para validar el formulario y cada fila usa su propia tasa. Si el usuario escribe una tasa, se valida igual. Contraprueba en test_simular_y_agregar_exigen_tasa.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": "app/web/routes/simulador.py",
+      "summary": "F7 (pagina extra del PDF con solo logo/pie para 6 filas) queda fuera por decision del Developer; es cosmetico y queda para la aceptacion humana AC-15 d.",
+      "required_action": "Ninguna en revision de software."
+    },
+    {
+      "id": "R4",
+      "severity": "info",
+      "file": "tasks/current.yaml",
+      "summary": "AC-15 (aceptacion humana en AWS DEV) queda pendiente por diseno; el rework no toca motor, auth, repositorios ni dependencias.",
+      "required_action": "Ninguna en revision de software."
+    }
+  ],
+  "checks": [
+    {
+      "name": "ci_green_exact_sha: run 48452248897 success sobre b7ee24b; 5 jobs pass",
+      "result": "PASS"
+    },
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-03; base == origin/main e4548b7; mergeable",
+      "result": "PASS"
+    },
+    {
+      "name": "diff_limitado_a_5_archivos_dentro_del_scope (simulador.py, simulador.html, app.css, test, CHANGELOG)",
+      "result": "PASS"
+    },
+    {
+      "name": "pruebas_locales_en_worktree_del_SHA: 33 passed (estudio web + quality gates) y 81 passed (-k simulador/estudio); ruff PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "huella_y_validacion_servidor_intactas_para_agregar_eliminar_guardar_descargar",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "AC-15 requiere re-aceptacion humana en AWS DEV tras el deploy, incluido el PDF con 6 y 10 filas (F7 cosmetico)."
+  ]
+}
