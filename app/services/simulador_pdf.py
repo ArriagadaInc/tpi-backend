@@ -21,6 +21,7 @@ from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import (
     Image,
+    KeepTogether,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -220,6 +221,17 @@ def _estilos_comunes() -> dict[str, ParagraphStyle]:
         "pie_texto": _ps("PieTexto", font="Helvetica", size=8, leading=10),
         "leyenda": _ps(
             "Leyenda", font="Helvetica", size=8, leading=10, color=colors.grey, align=TA_CENTER
+        ),
+        # Leyenda del estudio (varias simulaciones): mismo texto que "leyenda" pero con
+        # interlineado menor, para que el PDF de hasta 10 filas no desborde de página y la
+        # banda del logo no quede sola en una hoja de sobra (CRM-SIM-3-AJUSTES, AC-3).
+        "leyenda_estudio": _ps(
+            "LeyendaEstudio",
+            font="Helvetica",
+            size=8,
+            leading=8,
+            color=colors.grey,
+            align=TA_CENTER,
         ),
     }
 
@@ -797,8 +809,8 @@ def _fila_datos_estudio(
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 6),
         ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]
     if valor_uf is not None:
         estilo_datos.append(("BACKGROUND", (len(celdas) - 1, 0), (len(celdas) - 1, 0), _HIGHLIGHT))
@@ -839,8 +851,8 @@ def _bloque_opcion_i_estudio(
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 5),
         ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-        ("TOPPADDING", (0, 0), (-1, -1), 3),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
     ]
     for grupo in _agrupar_por_tasa(filas):
         capital_idx = len(rows)
@@ -952,7 +964,7 @@ def _bloque_opcion_ii_estudio(
     filas: list[FilaEstudioPDF],
 ) -> list[Any]:
     """OPCIÓN II con una fila por simulación con aumento (columnas como el Excel)."""
-    bloques: list[Any] = [Spacer(1, 8), Paragraph("OPCIÓN II", estilos["opcion_titulo"])]
+    bloques: list[Any] = [Spacer(1, 6), Paragraph("OPCIÓN II", estilos["opcion_titulo"])]
     rows: list[list[Any]] = [
         [
             Paragraph("Aumento Temporal de Pensión", estilos["cabecera"]),
@@ -990,8 +1002,8 @@ def _bloque_opcion_ii_estudio(
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 4),
         ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-        ("TOPPADDING", (0, 0), (-1, -1), 3),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
     ]
     for grupo in _agrupar_por_tasa(filas):
         capital_idx = len(rows)
@@ -1019,23 +1031,44 @@ def _leyenda_estudio(estilos: dict[str, ParagraphStyle], codigos: list[str]) -> 
         Paragraph("Supuestos y advertencias", estilos["nota"]),
         Paragraph(
             "Los resultados de esta simulación son valores referenciales y no vinculantes.",
-            estilos["leyenda"],
+            estilos["leyenda_estudio"],
         ),
-        Paragraph("Estimación referencial no vinculante", estilos["leyenda"]),
+        Paragraph("Estimación referencial no vinculante", estilos["leyenda_estudio"]),
     ]
     for codigo in codigos:
         items.append(
             Paragraph(
                 f"Versión del modelo: {MODELO_VERSION} — Código de verificación: {codigo}",
-                estilos["leyenda"],
+                estilos["leyenda_estudio"],
             )
         )
     items.append(
         Paragraph(
-            "Documento referencial no vinculante — Tu Pensión Inteligente", estilos["leyenda"]
+            "Documento referencial no vinculante — Tu Pensión Inteligente",
+            estilos["leyenda_estudio"],
         )
     )
     return items
+
+
+def _footer_estudio(
+    estilos: dict[str, ParagraphStyle], ficha: _Ficha, ancho: float, filas: list[FilaEstudioPDF]
+) -> KeepTogether:
+    """Pie, leyenda (un código por fila) y banda del logo, juntos en un KeepTogether.
+
+    El KeepTogether evita que la banda del logo quede sola en una página de sobra cuando el
+    estudio pasa a una segunda hoja (CRM-SIM-3-AJUSTES, AC-3).
+    """
+    footer: list[Any] = [
+        _pie(estilos, ficha, ancho),
+        Spacer(1, 4),
+        *_leyenda_estudio(estilos, [f.codigo for f in filas]),
+        Spacer(1, 4),
+    ]
+    banda_inferior = _banda_inferior(ancho)
+    if banda_inferior is not None:
+        footer.append(banda_inferior)
+    return KeepTogether(footer)
 
 
 def generar_pdf_estudio(
@@ -1083,7 +1116,7 @@ def generar_pdf_estudio(
 
     story: list[Any] = [
         _banda(estilos, ficha, ancho),
-        Spacer(1, 8),
+        Spacer(1, 6),
         _fila_datos_estudio(
             estilos,
             causante_nacimiento=causante_nacimiento,
@@ -1091,7 +1124,7 @@ def generar_pdf_estudio(
             valor_uf=valor_uf,
             ancho=ancho,
         ),
-        Spacer(1, 10),
+        Spacer(1, 6),
     ]
     if opcion_i:
         story.extend(
@@ -1104,14 +1137,8 @@ def generar_pdf_estudio(
             )
         )
 
-    story.append(Spacer(1, 10))
-    story.append(_pie(estilos, ficha, ancho))
     story.append(Spacer(1, 6))
-    story.extend(_leyenda_estudio(estilos, [f.codigo for f in filas]))
-    story.append(Spacer(1, 6))
-    banda_inferior = _banda_inferior(ancho)
-    if banda_inferior is not None:
-        story.append(banda_inferior)
+    story.append(_footer_estudio(estilos, ficha, ancho, filas))
 
     doc.build(story)
     return buf.getvalue()
