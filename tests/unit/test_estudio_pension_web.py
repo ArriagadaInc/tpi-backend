@@ -561,3 +561,164 @@ def test_eliminar_estudio_guardado() -> None:
     )
     assert response.status_code == 303
     assert eid not in estudio_service.studies
+
+
+# --- Rework AC-15 (hallazgos F1, F3, F4, F5, F6) -------------------------------
+
+
+def _campos_estudio(body: str) -> dict[str, str]:
+    """Extrae los campos ocultos del estudio desde el HTML renderizado."""
+    campos: dict[str, str] = {}
+    for campo in ("estudio", "estudio_huella", "estudio_id"):
+        match = re.search(rf'name="{campo}" value="([^"]*)"', body)
+        campos[campo] = html.unescape(match.group(1)) if match else ""
+    return campos
+
+
+def test_limpiar_con_datos_fijos_cambiados_200() -> None:
+    # F1: «Limpiar estudio» no valida la huella de datos fijos: vacía el estudio y conserva
+    # lo escrito en el formulario (saldo cambiado incluido).
+    client, _ = _client()
+    csrf = _csrf(client)
+    estudio = _estudio_json(client, csrf)
+    huella = _huella(client, csrf)
+    with patch("app.services.simulador_service.record_simulacion_event"):
+        response = client.post(
+            f"/leads/{LEAD_ID_STR}/simulador",
+            data=_form(
+                csrf, intent="limpiar", saldo_uf="4000", estudio=estudio, estudio_huella=huella
+            ),
+        )
+    assert response.status_code == 200
+    assert "Simulaciones del estudio" not in response.text
+    assert 'name="saldo_uf" value="4000"' in response.text
+
+
+def test_intents_de_estudio_con_tasa_vacia() -> None:
+    # F5: la tasa de venta no es dato fijo; con un estudio en curso, eliminar, limpiar,
+    # guardar y descargar_pdf no la exigen (recalculan por fila).
+    client, estudio_service = _client()
+    csrf = _csrf(client)
+    for intent, extra in [
+        ("eliminar", {"fila": "1"}),
+        ("limpiar", {}),
+        ("guardar", {}),
+        ("descargar_pdf", {}),
+    ]:
+        estudio = _estudio_json(client, csrf)
+        huella = _huella(client, csrf)
+        with patch("app.services.simulador_service.record_simulacion_event"):
+            with patch("app.services.simulador_service.record_simulacion_events_multi"):
+                response = client.post(
+                    f"/leads/{LEAD_ID_STR}/simulador",
+                    data=_form(
+                        csrf,
+                        intent=intent,
+                        tasa_venta_pct="",
+                        estudio=estudio,
+                        estudio_huella=huella,
+                        **extra,
+                    ),
+                )
+        assert response.status_code == 200, f"{intent} con tasa vacía debe responder 200"
+    assert len(estudio_service.saved) == 1
+
+
+def test_simular_y_agregar_exigen_tasa() -> None:
+    # F5 (contraprueba): «simular» y «agregar» siguen exigiendo la tasa.
+    client, _ = _client()
+    csrf = _csrf(client)
+    for intent in ("simular", "agregar"):
+        with patch("app.services.simulador_service.record_simulacion_event"):
+            response = client.post(
+                f"/leads/{LEAD_ID_STR}/simulador",
+                data=_form(csrf, intent=intent, tasa_venta_pct=""),
+            )
+        assert response.status_code == 422, f"{intent} sin tasa debe responder 422"
+
+
+def test_agregar_sobre_estudio_guardado_marca_no_guardado() -> None:
+    # F3: al abrir un estudio guardado el aviso de salida está apagado; al agregar una fila
+    # sobre ese estudio se enciende (hay cambios sin guardar).
+    client, estudio_service = _client()
+    eid = _estudio_guardado(estudio_service)
+    body = client.get(f"/leads/{LEAD_ID_STR}/simulador?estudio={eid}").text
+    assert 'data-estudio-no-guardado="1"' not in body
+    campos = _campos_estudio(body)
+    assert campos["estudio_id"] == eid
+    csrf = _csrf(client)
+    with patch("app.services.simulador_service.record_simulacion_event"):
+        response = client.post(
+            f"/leads/{LEAD_ID_STR}/simulador",
+            data=_form(
+                csrf,
+                intent="agregar",
+                tasa_venta_pct="5.0",
+                estudio=campos["estudio"],
+                estudio_huella=campos["estudio_huella"],
+                estudio_id=eid,
+            ),
+        )
+    assert response.status_code == 200
+    assert 'data-estudio-no-guardado="1"' in response.text
+
+
+def test_guardar_apaga_no_guardado() -> None:
+    # F3: tras guardar, el estudio queda vinculado y el aviso de salida se apaga.
+    client, _ = _client()
+    csrf = _csrf(client)
+    estudio = _estudio_json(client, csrf)
+    huella = _huella(client, csrf)
+    with patch("app.services.simulador_service.record_simulacion_event"):
+        response = client.post(
+            f"/leads/{LEAD_ID_STR}/simulador",
+            data=_form(csrf, intent="guardar", estudio=estudio, estudio_huella=huella),
+        )
+    assert response.status_code == 200
+    assert 'data-estudio-no-guardado="1"' not in response.text
+    assert 'name="estudio_id" value="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"' in response.text
+
+
+def test_encabezado_sin_lead_enlaza_estudios_guardados() -> None:
+    # F4: el encabezado del estudio sin lead enlaza a «Estudios guardados».
+    client, _ = _client("coordinator")
+    response = client.get("/simulador")
+    assert response.status_code == 200
+    assert 'href="/simulador/estudios"' in response.text
+    assert "Estudios guardados" in response.text
+
+
+def test_encabezado_desde_lead_no_enlaza_estudios_guardados() -> None:
+    # F4 (contraprueba): desde un lead no aparece el enlace sin lead.
+    client, _ = _client()
+    response = client.get(f"/leads/{LEAD_ID_STR}/simulador")
+    assert response.status_code == 200
+    assert 'href="/simulador/estudios"' not in response.text
+
+
+def test_error_422_muestra_filas_y_boton_editable() -> None:
+    # F6: un 422 con estudio en curso muestra sus filas (no una tabla vacía) y el botón de
+    # guardar respeta si el autor puede actualizar (no dice «Guardar como copia mía»).
+    client, estudio_service = _client("ceo")
+    eid = _estudio_guardado(estudio_service)
+    body = client.get(f"/leads/{LEAD_ID_STR}/simulador?estudio={eid}").text
+    campos = _campos_estudio(body)
+    csrf = _csrf(client)
+    with patch("app.services.simulador_service.record_simulacion_event"):
+        response = client.post(
+            f"/leads/{LEAD_ID_STR}/simulador",
+            data=_form(
+                csrf,
+                intent="agregar",
+                saldo_uf="4000",
+                estudio=campos["estudio"],
+                estudio_huella=campos["estudio_huella"],
+                estudio_id=eid,
+            ),
+        )
+    assert response.status_code == 422
+    assert "no se pueden cambiar con un estudio en curso" in response.text
+    assert "Simulaciones del estudio" in response.text
+    assert "Opción I" in response.text
+    assert "Guardar como copia mía" not in response.text
+    assert "Guardar estudio" in response.text

@@ -240,6 +240,7 @@ select {
   border: 1px solid rgba(217, 226, 234, 0.95);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  min-width: 0;
 }
 
 .filters {
@@ -3685,6 +3686,10 @@ a.ev:focus-visible {
 .sim-head h2 {
   margin: 2px 0 var(--space-3);
 }
+.sim-head-link {
+  display: inline-block;
+  margin-bottom: var(--space-3);
+}
 .sim-client {
   display: flex;
   flex-wrap: wrap;
@@ -3924,6 +3929,9 @@ a.ev:focus-visible {
 .estudio-list {
   border-top: 1px solid var(--border);
   padding-top: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
 }
 .estudio-list h3 {
   margin: 0 0 var(--space-2);

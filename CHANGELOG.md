@@ -37,6 +37,14 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ### 🐛 Corregido
 
+- **Rework del estudio de pensión tras la aceptación en AWS DEV** (CRM-SIM-3-ESTUDIO-PENSION, retrabajo de AC-15)
+  - «Limpiar estudio» ya no valida la huella de datos fijos: con un saldo, valor UF o grupo familiar cambiado vacía el estudio y conserva lo escrito en el formulario (antes respondía 422).
+  - La tasa de venta no es dato fijo: al reabrir un estudio guardado, «Eliminar», «Limpiar», «Guardar» y «Descargar PDF» funcionan con la tasa vacía (botones con `formnovalidate` y el servidor solo exige la tasa para «Simular», «Agregar» y la descarga de una simulación individual).
+  - El aviso del navegador al salir se enciende al modificar un estudio guardado (agregar o eliminar una fila) y se apaga al guardar y al abrir un estudio.
+  - El encabezado del estudio sin lead enlaza a «Estudios guardados» (`/simulador/estudios`).
+  - En pantallas angostas (375 px) las tablas del estudio y de las listas de estudios guardados se desplazan dentro de su contenedor, sin barra horizontal en la página.
+  - Un 422 con un estudio en curso muestra sus filas (no una tabla vacía) y el botón de guardar respeta si el autor puede actualizar (no dice «Guardar como copia mía» cuando no corresponde).
+
 - **Imagen de la aplicación con 3 vulnerabilidades `HIGH` en `sqlite`** (publicación a ECR detenida el 2026-12-09, release `1c12319` de `CRM-CALIDAD-3-REFACTOR-SIMULADOR`)
   - El escaneo de ECR informó `CVE-2026-119373`, `CVE-2026-119374` y `CVE-2026-119379` (desbordamientos de memoria en FTS5 y en la extensión de sesiones) en `sqlite-libs 3.53.4-r0`, corregidas desde SQLite 3.54.0. No las causa la aplicación: vienen del paquete de la imagen base de Alpine 3.24. El `Dockerfile` fija `sqlite-libs=3.54.1-r0`, la versión vigente de Alpine 3.24 (el gate de escaneo no se debilitó).
   - Se actualizan `EXPECTED_PACKAGES` de `tests/security/test_app_image_supply_chain.py` y el control `Verify runtime Alpine package contracts` del CI (diff de paquetes frente a la base y `apk info -e sqlite-libs=3.54.1-r0`). La imagen de Caddy no trae `sqlite` y usa `apk upgrade`, por lo que no cambia.
