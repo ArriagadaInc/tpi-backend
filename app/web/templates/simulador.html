@@ -287,43 +287,6 @@
             </div>
           {% endif %}
 
-          {% if estudio_no_vacio %}
-            <section class="estudio-list" aria-labelledby="estudio-list-title">
-              <h3 id="estudio-list-title">Simulaciones del estudio</h3>
-              <div class="table-wrap">
-                <table class="board-table wizard-table estudio-table">
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Opción</th>
-                      <th>Tasa</th>
-                      <th>Años garantizados</th>
-                      <th>Aumento temporal</th>
-                      <th>Pensión mensual (UF)</th>
-                      <th><span class="sr-only">Acciones</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {% for fila in estudio_filas %}
-                      <tr>
-                        <td>{{ fila.numero }}</td>
-                        <td>{{ fila.opcion_label }}</td>
-                        <td>{{ fila.tasa }}%</td>
-                        <td>{{ fila.garantia }}</td>
-                        <td>{% if fila.aumento_anios != '—' %}{{ fila.aumento_anios }} años · {{ fila.aumento_pct }}%{% else %}—{% endif %}</td>
-                        <td>{{ fila.pension_uf }}</td>
-                        <td>
-                          <button class="sim-row-action sim-row-action-danger" type="submit" name="intent" value="eliminar" data-estudio-fila="{{ fila.numero }}" aria-label="Eliminar fila {{ fila.numero }}" formnovalidate>Eliminar</button>
-                        </td>
-                      </tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
-              </div>
-              <button class="secondary" type="submit" name="intent" value="limpiar" formnovalidate>Limpiar estudio</button>
-            </section>
-          {% endif %}
-
           {% if resultado or estudio_no_vacio %}
             <button class="primary sim-pdf" type="submit" name="intent" value="descargar_pdf" formnovalidate>{% if estudio_no_vacio %}Descargar estudio de pensión (PDF){% else %}Descargar PDF{% endif %}</button>
             {% if estudio_no_vacio %}
@@ -332,6 +295,43 @@
             <p class="sim-result-note">Si cambias algún dato, vuelve a presionar Simular. El PDF recalcula con los datos del formulario.</p>
           {% endif %}
         </aside>
+
+        {% if estudio_no_vacio %}
+          <section class="estudio-list sim-card" aria-labelledby="estudio-list-title">
+            <h3 id="estudio-list-title">Simulaciones del estudio</h3>
+            <div class="table-wrap">
+              <table class="board-table wizard-table estudio-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Opción</th>
+                    <th>Tasa</th>
+                    <th>Años garantizados</th>
+                    <th>Aumento temporal</th>
+                    <th>Pensión mensual (UF)</th>
+                    <th><span class="sr-only">Acciones</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for fila in estudio_filas %}
+                    <tr>
+                      <td>{{ fila.numero }}</td>
+                      <td>{{ fila.opcion_label }}</td>
+                      <td>{{ fila.tasa }}%</td>
+                      <td>{{ fila.garantia }}</td>
+                      <td>{% if fila.aumento_anios != '—' %}{{ fila.aumento_anios }} años · {{ fila.aumento_pct }}%{% else %}—{% endif %}</td>
+                      <td>{{ fila.pension_uf }}</td>
+                      <td>
+                        <button class="sim-row-action sim-row-action-danger" type="submit" name="intent" value="eliminar" data-estudio-fila="{{ fila.numero }}" aria-label="Eliminar fila {{ fila.numero }}" formnovalidate>Eliminar</button>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            <button class="secondary" type="submit" name="intent" value="limpiar" formnovalidate>Limpiar estudio</button>
+          </section>
+        {% endif %}
       </form>
     {% endif %}
   </div>

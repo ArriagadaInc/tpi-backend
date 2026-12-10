@@ -2494,7 +2494,8 @@ textarea:focus {
 }
 .info-card-v2,
 .story-card,
-.dev-tools-card {
+.dev-tools-card,
+.estudios-card {
   border-radius: var(--radius-card);
   padding: var(--space-5);
 }
@@ -2506,6 +2507,15 @@ textarea:focus {
 .story-card h3,
 .dev-tools-card h3 {
   margin: 0 0 var(--space-4);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+}
+.estudios-card .card-head-row {
+  margin-bottom: var(--space-4);
+}
+.estudios-card .card-head-row h3 {
+  margin: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
   letter-spacing: -0.01em;
@@ -2744,6 +2754,13 @@ textarea:focus {
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.state-desc {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 .state-action-group {
   display: flex;
@@ -3790,7 +3807,8 @@ a.ev:focus-visible {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .sim-grid-4 {
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
 }
 .sim-page .wizard-field {
   align-content: start;
@@ -3910,6 +3928,7 @@ a.ev:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
+  flex-wrap: wrap;
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--tone-accent-bd);
   border-radius: var(--radius-card);
@@ -3924,6 +3943,7 @@ a.ev:focus-visible {
   min-width: 170px;
   min-height: 44px;
   font-size: var(--text-md);
+  white-space: nowrap;
 }
 
 .sim-submit-actions {
@@ -3931,19 +3951,37 @@ a.ev:focus-visible {
   gap: var(--space-2);
   flex-wrap: wrap;
 }
+@media (min-width: 1024px) {
+  .sim-submit-actions {
+    flex-wrap: nowrap;
+  }
+}
 .estudio-list {
-  border-top: 1px solid var(--border);
-  padding-top: var(--space-3);
   min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
+}
+/* La tabla del estudio ocupa todo el ancho de .sim-layout (fuera del panel de resultado)
+   para que no compita con el ancho angosto del aside y no necesite scroll horizontal. */
+.sim-layout > .estudio-list {
+  grid-column: 1 / -1;
+}
+/* «Limpiar estudio» conserva su ancho natural: dentro de una tarjeta (grid) se estiraria
+   a todo el ancho de la celda. */
+.estudio-list .secondary {
+  justify-self: start;
 }
 .estudio-list h3 {
   margin: 0 0 var(--space-2);
   font-size: var(--text-md);
 }
+.estudio-table {
+  min-width: 0;
+}
 .estudio-table td {
   white-space: normal;
+}
+.estudio-table th:nth-child(2),
+.estudio-table td:nth-child(2) {
+  white-space: nowrap;
 }
 .estudio-delete-confirm {
   display: inline-block;

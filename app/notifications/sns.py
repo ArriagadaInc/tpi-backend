@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from typing import Any, Protocol
+from zoneinfo import ZoneInfo
 
 import boto3
 
@@ -11,6 +12,10 @@ from app.notifications.events import LeadCreatedEvent
 from app.notifications.publisher import PublishResult
 
 _SNS_SUBJECT = "[TPI DEV] Nuevo lead recibido"
+
+# El aviso por correo muestra la fecha en la convención visible del CRM (dd/mm/aaaa)
+# y en la zona del negocio (America/Santiago), no en ISO UTC.
+_CRM_TZ = ZoneInfo("America/Santiago")
 
 
 class SnsClient(Protocol):
@@ -65,7 +70,7 @@ def format_email_notification(event: LeadCreatedEvent) -> str:
             "",
             f"Ambiente: {_display_environment(event.environment)}",
             f"ID Lead: {event.lead_id}",
-            f"Fecha: {event.occurred_at.isoformat()}",
+            f"Fecha: {event.occurred_at.astimezone(_CRM_TZ).strftime('%d/%m/%Y %H:%M')}",
             "",
             "Ingresa al backoffice TPI para revisar la solicitud.",
         )

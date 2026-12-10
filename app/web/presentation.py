@@ -254,6 +254,33 @@ def _timeline_sort_key(item: dict) -> tuple[datetime, int]:
     return (item["timestamp"], -_SOURCE_RANK[item["kind"]])
 
 
+def _format_fecha_visible(value: object) -> str | None:
+    """Format a stored ISO date into the visible ``DD/MM/YYYY`` convention.
+
+    The simulation evidence keeps dates in ISO (``YYYY-MM-DD``) inside ``tpi.auditoria``
+    (see AC-9 of CRM-UI-2); only the presentation layer translates them to the CRM's
+    ``dd/mm/aaaa``. ``None`` stays ``None`` and unparseable values pass through untouched.
+    """
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.strftime("%d/%m/%Y")
+    if isinstance(value, date):
+        return value.strftime("%d/%m/%Y")
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            return date.fromisoformat(text).strftime("%d/%m/%Y")
+        except ValueError:
+            try:
+                return datetime.fromisoformat(text).strftime("%d/%m/%Y")
+            except ValueError:
+                return value
+    return str(value)
+
+
 def _normalize_simulation_entradas(entradas: dict | None) -> dict:
     """Normalize a simulation ``entradas`` payload into a template-safe shape.
 
@@ -262,13 +289,14 @@ def _normalize_simulation_entradas(entradas: dict | None) -> dict:
     empty beneficiarios, null dates). Every leaf is normalized to a fixed key with a
     ``None`` fallback so the Jinja template never chains attribute access on an
     undefined value (``item.entradas.causante.sexo`` would otherwise raise
-    ``UndefinedError``).
+    ``UndefinedError``). Dates are translated to the visible ``dd/mm/aaaa`` form here;
+    the audit keeps the ISO form.
     """
     data = entradas or {}
     causante = data.get("causante") or {}
     beneficiarios = data.get("beneficiarios") or []
     return {
-        "fecha_simulacion": data.get("fecha_simulacion"),
+        "fecha_simulacion": _format_fecha_visible(data.get("fecha_simulacion")),
         "saldo_uf": data.get("saldo_uf"),
         "tasa_venta_pct": data.get("tasa_venta_pct"),
         "valor_uf": data.get("valor_uf"),
@@ -279,13 +307,13 @@ def _normalize_simulation_entradas(entradas: dict | None) -> dict:
         "porcentaje_rvd": data.get("porcentaje_rvd"),
         "causante": {
             "sexo": causante.get("sexo"),
-            "fecha_nacimiento": causante.get("fecha_nacimiento"),
+            "fecha_nacimiento": _format_fecha_visible(causante.get("fecha_nacimiento")),
         },
         "beneficiarios": [
             {
                 "parentesco": b.get("parentesco"),
                 "sexo": b.get("sexo"),
-                "fecha_nacimiento": b.get("fecha_nacimiento"),
+                "fecha_nacimiento": _format_fecha_visible(b.get("fecha_nacimiento")),
                 "invalidez": b.get("invalidez"),
                 "comun": b.get("comun"),
             }

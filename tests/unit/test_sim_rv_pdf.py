@@ -177,7 +177,8 @@ def test_tratamiento_y_anios() -> None:
 def test_ficha_opcion_i_simple() -> None:
     texto = _texto_pdf(_pdf(resultado=_resultado(pension=10.0), valor_uf=37000.0))
     assert b"ESTUDIO DE PENSI" in texto
-    assert b"FECHA DE NAC: 1960/01/15" in texto
+    assert b"FECHA DE NAC: 15/01/1960" in texto
+    assert b"14/10/2026" in texto  # encabezado con fecha visible dd/mm/aaaa (AC-7)
     assert b"Renta Vitalicia Inmediata" in texto
     assert b"Rescate Total" in texto
     assert b"Capital: 3.000,00 UF" in texto
