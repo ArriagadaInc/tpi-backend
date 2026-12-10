@@ -22,6 +22,28 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-10 - Harness: tarea CRM-SIM-3-AJUSTES cerrada (DONE)
+
+- Titulo: SIM-3 ajustes: desborde en celular y pagina sobrante del PDF del estudio
+- Evidencia: `evidence/CRM-SIM-3-AJUSTES/` y `tasks/completed/CRM-SIM-3-AJUSTES.yaml`.
+- release_sha: `c6551f389e962b122f04f956ed11809adfde27fe`
+- pr_number: `177`
+- application_version: `h3-crm-sim-3-ajustes-c6551f3-domainlocked-r1`
+- bundle_sha256: `e31d9bf7138b687d277d8d6dd34cef293b7deb36da764bbc6ec596de3504828c`
+- lkg: `h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `c6551f389e962b122f04f956ed11809adfde27fe`
+- verification: `PASS`
+- Que se corrigio: desplazamiento horizontal en celular (`position: relative` en `.table-wrap`, que contiene al
+  texto `.sr-only`) y la hoja con solo el logo en el PDF del estudio.
+- Excepcion aceptada (AC-3): con filas de tasas distintas (2 tasas en cada opcion, o 3 en una) el PDF de 6 filas
+  usa 2 paginas; la segunda lleva contacto, advertencias y logo, sin filas partidas. Con una sola tasa cabe en 1.
+  Medido generando 87 PDF ficticios con el codigo anterior y el nuevo: texto identico.
+- Excepcion aceptada (AC-1): la ficha de un lead con muchas notas de seguimiento mide 377 px a 375 px de ancho
+  (`article.timeline-item`); ya ocurria antes y no depende de las tablas. Sin el arreglo media 571 px.
+- Incidente: la sesion AWS vencio en PREPARING_DEPLOYMENT; `aws_guard` denego 2 lecturas y el orquestador se
+  detuvo. Se resolvio con `aws login --profile tpi-dev --remote` y relanzando, sin cambios en AWS entre medio.
+
 ### 2026-12-10 - Harness: tarea CRM-SIM-3-ESTUDIO-PENSION cerrada (DONE)
 
 - Titulo: CRM simulador 3b: estudio de pension con varias simulaciones, guardado e historial, en una sola ficha PDF

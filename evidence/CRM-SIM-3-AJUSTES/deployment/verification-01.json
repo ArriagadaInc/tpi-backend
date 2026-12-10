@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-SIM-3-AJUSTES",
+  "created_at": "2026-12-10T11:06:02Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612101059-deployer-sup8e8771",
+  "verification_scope": "VERIFYING del release c6551f3 tras el cutover version-only ejecutado por el Deployer. Infraestructura, smoke sin credenciales y conteos de logs PASS; AC-1 y AC-3 esperan aceptacion humana visual en AWS DEV.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "c6551f389e962b122f04f956ed11809adfde27fe",
+  "deployed_commit": "c6551f389e962b122f04f956ed11809adfde27fe",
+  "application_version": "h3-crm-sim-3-ajustes-c6551f3-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-sim-3-ajustes-c6551f3-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-10T11:01:33Z",
+    "observed_at": "2026-12-10T11:05Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Observados en DEPLOYING (describe-events); update completed successfully 11:01:33Z, sin WARN ni error."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "simulador_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "estudios_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200; contiene regla .table-wrap con position: relative"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirige a dominios legacy; el CSS no los referencia"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-10T11:00:58Z",
+    "method": "aws_guard logs filter-log-events con --query length(events); sin leer lineas. Traceback: 0 coincidencias."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Sin desplazamiento horizontal de pagina a 375 px (estudio de 6 filas con y sin lead, tarjeta Estudios de pension del lead, Estudios guardados; claro y oscuro). Pendiente de approve.py accept."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde (PR 177); el CSS servido contiene .table-wrap con position: relative."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "PDF del estudio de 6 filas en una sola pagina. Pendiente de approve.py accept."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde (PR 177)."
+    }
+  ],
+  "warnings": [
+    "AC-1 y AC-3 requieren aceptacion humana visual en AWS DEV (approve.py accept)."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [
+      "update-environment (cutover aprobado, 1 intento)"
+    ],
+    "update_environment_in_this_session": true,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}
