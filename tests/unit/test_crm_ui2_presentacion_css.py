@@ -97,6 +97,12 @@ def test_estudio_list_ocupa_todo_el_ancho_del_simulador() -> None:
     assert "grid-column: 1 / -1" in body
 
 
+def test_limpiar_estudio_conserva_ancho_natural() -> None:
+    body = _regla(_css(), ".estudio-list .secondary")
+    assert body is not None, "falta la regla .estudio-list .secondary"
+    assert "justify-self: start" in body
+
+
 # --- AC-5: botones «Simular» / «Agregar al estudio de pensión» ------------------------
 
 

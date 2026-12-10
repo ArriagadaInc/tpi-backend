@@ -3957,16 +3957,17 @@ a.ev:focus-visible {
   }
 }
 .estudio-list {
-  border-top: 1px solid var(--border);
-  padding-top: var(--space-3);
   min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
 }
 /* La tabla del estudio ocupa todo el ancho de .sim-layout (fuera del panel de resultado)
    para que no compita con el ancho angosto del aside y no necesite scroll horizontal. */
 .sim-layout > .estudio-list {
   grid-column: 1 / -1;
+}
+/* «Limpiar estudio» conserva su ancho natural: dentro de una tarjeta (grid) se estiraria
+   a todo el ancho de la celda. */
+.estudio-list .secondary {
+  justify-self: start;
 }
 .estudio-list h3 {
   margin: 0 0 var(--space-2);
