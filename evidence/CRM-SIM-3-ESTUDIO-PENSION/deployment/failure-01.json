@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "kind": "failure",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-10T01:13:16Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612100111-deployer-sup156f7e",
+  "state": "VERIFY_FAILED",
+  "action": "clasificacion del fallo de verificacion de CRM-SIM-3-ESTUDIO-PENSION tras el rechazo humano de AC-15; sin operaciones AWS nuevas",
+  "resource": "environment tpi-backoffice-dev-green con VersionLabel h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1 (Ready/Green/Ok segun verification-01)",
+  "principal": "ninguno (sin llamadas AWS en esta sesion)",
+  "error": "approve.py accept registro decision rejected para AC-15 (acceptance-01, notes: hay desconformidades). Smoke 8/8 PASS y conteos de logs en 0 en verification-01. Los puntos concretos rechazados no estan detallados en la evidencia.",
+  "failure_class": "functional",
+  "classification": "Defecto funcional o desconformidad de producto, no degradacion de infraestructura: environment sano, identidad de runtime verificada. Segun contrato seccion 9 y rollback condicionado no aplica rollback (defecto puramente funcional); el release puede quedar en DEV.",
+  "recommendation": "El humano detalla las desconformidades de AC-15 y decide la resolucion via human_resolve (por ejemplo a DEVELOPING para corregir). No se hizo rollback.",
+  "residues": [],
+  "access_denied": false,
+  "rollback_executed": false,
+  "environment_mutated": false,
+  "aws_writes": [],
+  "github_writes": []
+}

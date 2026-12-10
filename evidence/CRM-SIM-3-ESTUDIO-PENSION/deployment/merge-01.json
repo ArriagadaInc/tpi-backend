@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-09T22:50:14Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612092248-deployer-supd9db2c",
+  "pr_number": 174,
+  "reviewed_sha": "0bf25ea292dd5875ecf437cc891578d1c4607230",
+  "reviewed_tree": "f08f4bcbfbef95685014ab231ca46d4ddb4430cb",
+  "release_sha": "e4548b7a380e0bf93c14f54abf4d767a888130c5",
+  "release_tree": "f08f4bcbfbef95685014ab231ca46d4ddb4430cb",
+  "main_parent_sha": "ec1d3188b5ed5c400bac1cb0bac73fe8215cb8cc",
+  "method": "squash",
+  "match_head_commit_used": true
+}

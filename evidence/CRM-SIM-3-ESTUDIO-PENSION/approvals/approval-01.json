@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "approval",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-10T00:21:44Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "approved_commit": "e4548b7a380e0bf93c14f54abf4d767a888130c5",
+  "app_digest": "sha256:5673cbdc6a3f64080a16c7d74897a21c4fc5f63ac1cce90928fc84a344de3b33",
+  "caddy_digest": "sha256:2a7368fdac7c5d51471936a14774185b57a66c3793c774f21ae2b7616e908c81",
+  "bundle_sha256": "c64fe6158d01e9c38467615073494cc2cf62aeff17b11dbe4331a85e7d50be06",
+  "s3_key": "tpi-backoffice/dev-releases/h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1/c64fe6158d01e9c38467615073494cc2cf62aeff17b11dbe4331a85e7d50be06.zip",
+  "application_version": "h3-crm-sim-3-estudio-pension-e4548b7-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "lkg_version_label": "h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1",
+  "candidate_evidence": {
+    "path": "evidence/CRM-SIM-3-ESTUDIO-PENSION/deployment/candidate-01.json",
+    "sha256": "c957d83ce1d35ef33853122ab46082b92f042c84b97ade3ae72661f29f36d019"
+  },
+  "rollback_authorization": {
+    "scope": "single_version_only_rollback_to_named_lkg",
+    "max_attempts": 1,
+    "lkg_version_label": "h3-crm-calidad-3-refactor-simulador-1e5426a-domainlocked-r1",
+    "conditions": [
+      "update_environment_accepted",
+      "environment_degraded_inconsistent_or_not_expected_state",
+      "lkg_application_version_usable",
+      "lkg_images_present_in_ecr",
+      "no_option_settings_required",
+      "not_purely_functional_defect",
+      "no_previous_rollback_attempt"
+    ]
+  },
+  "decision": "approved"
+}

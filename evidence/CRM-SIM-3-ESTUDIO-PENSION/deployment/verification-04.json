@@ -1,0 +1,225 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-10T03:44:37Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612100343-deployer-sup74d317",
+  "verification_scope": "VERIFYING del release 2883721 tras la aceptacion humana de AC-15 (acceptance-02). Infraestructura y smoke repetidos PASS; el Deployer solo hizo lecturas y smoke. El cutover lo ejecuto el humano por la excepcion del guard.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "28837211ae4765d4be046df88f224bb9fda69313",
+  "deployed_commit": "28837211ae4765d4be046df88f224bb9fda69313",
+  "application_version": "h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-10T03:35:48Z",
+    "observed_at": "2026-12-10T03:40Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Observados en verification-03 (03:40Z); sin cambios de despliegue posteriores."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Cadena verificada en deployment-02 y verification-03."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "simulador_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "estudios_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirige a dominios legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-10T03:35:15Z",
+    "method": "Conteos de verification-03 (aws_guard logs filter-log-events con --query length(events); sin leer lineas); sin cambios de despliegue posteriores."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-9",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-10",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-11",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-12",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-13",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-14",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde (PR 175)."
+    },
+    {
+      "id": "AC-15",
+      "status": "met",
+      "method": "human",
+      "evidence": "acceptance-02 (approve.py, decision accepted, 2026-12-10T03:43:03Z). Nota del humano: F2 pendiente (.table-wrap sin position:relative), no bloqueante."
+    }
+  ],
+  "warnings": [
+    "El update-environment lo ejecuto el humano por la excepcion del guard (ver deployment-02); el Deployer no mutó AWS.",
+    "Nota humana de la aceptacion: F2 pendiente (.table-wrap sin position:relative); seguimiento fuera de esta tarea."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": false,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

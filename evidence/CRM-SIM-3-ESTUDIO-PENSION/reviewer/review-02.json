@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-09T22:48:28Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612092247-reviewer-sup76643a",
+  "reviewed_sha": "0bf25ea292dd5875ecf437cc891578d1c4607230",
+  "reviewed_tree": "f08f4bcbfbef95685014ab231ca46d4ddb4430cb",
+  "pr_number": 174,
+  "ci": {
+    "run_id": "48422579076",
+    "conclusion": "success",
+    "head_sha": "0bf25ea292dd5875ecf437cc891578d1c4607230",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "app/services/estudio_pension_service.py",
+      "summary": "Resuelto: guardar() solo actualiza si el id_lead del estudio coincide con el de la ruta (pertenece_a_ruta) y el usuario es autor o Socio; si no, guarda copia propia. Cubierto por tests/unit/test_estudio_pension_guardar.py.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "app/web/routes/simulador.py",
+      "summary": "Resuelto: eliminar resuelve visibilidad (404) antes que permiso (403) con _estudio_visible. Cubierto por pruebas nuevas en test_estudio_pension_web.py.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": "app/web/routes/simulador.py",
+      "summary": "Resuelto: eliminar aplica el alcance del lead (_lead_en_alcance, 404 fuera de alcance) igual que abrir y guardar.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R4",
+      "severity": "info",
+      "file": "tasks/current.yaml",
+      "summary": "AC-15 (aceptacion humana en AWS DEV con la migracion aplicada) queda pendiente por diseno.",
+      "required_action": "Ninguna en revision de software."
+    }
+  ],
+  "checks": [
+    {
+      "name": "ci_green_exact_sha: run 48422579076 success sobre 0bf25ea; 5 jobs pass",
+      "result": "PASS"
+    },
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-02 (0bf25ea), base main, main contenido en la rama, mergeable",
+      "result": "PASS"
+    },
+    {
+      "name": "diff_de_rework_limitado_a_R1_R2_R3: 2 archivos app y 2 de tests, dentro del scope",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-11_id_lead_de_la_ruta_comprobado_contra_el_estudio_en_guardar",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-10_404_antes_que_403_y_alcance_del_lead_en_eliminar",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "AC-15 requiere verificacion humana en AWS DEV tras el deploy, con la migracion 012 aplicada."
+  ]
+}

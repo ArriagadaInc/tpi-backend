@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-10T02:05:18Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612100122-developer-sup548af8",
+  "head_sha": "b7ee24bc6b545c97f6139292f358906ff639f235",
+  "branch": "harness/CRM-SIM-3-ESTUDIO-PENSION-estudio-pension-rework",
+  "pr_number": 175,
+  "change_class": "A",
+  "tests": {
+    "command": "Worktree .harness-worktrees/CRM-SIM-3-ESTUDIO-PENSION-developer-e4548b7 (base origin/main e4548b7). Local: python -m pytest tests/unit --no-cov -q -> 1341 passed, 12 fallos preexistentes ajenos a este cambio (test_executive_dashboard_* por DATABASE_HOST ausente y test_web_app::test_typography por MIME font/woff2). Suite simulador/estudio: 242 passed. tests/unit/test_estudio_pension_web.py: 29 passed. ruff check app/ tests/ scripts/ deployment/ PASS; black --check (mismos) PASS; mypy app/ --ignore-missing-imports PASS (80 files); bandit -r app/web/routes/simulador.py PASS; scripts/ui_css_audit.py sin subir (colores sueltos 64/124 y espaciados 63). CI PR #175 sobre b7ee24b: 5 jobs success (Tests con --cov-fail-under=85, Lint & Format, Security Audit, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Sin cambios en este rework; pruebas de agregar/duplicada/límite/RVD intactas (tests/unit/test_estudio_pension_web.py)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Nueva prueba test_limpiar_con_datos_fijos_cambiados_200 (F1): «Limpiar» ya no valida la huella y conserva lo escrito."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "La tasa nunca fue dato fijo; se explicita en _tasa_es_requerida. Huella de datos fijos intacta."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Paridad por fila intacta (tests/unit/test_estudio_pension_service.py)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Fórmulas intactas (tests/unit/test_estudio_pension_pdf.py, Valor Futuro 224.973)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "PDF del estudio intacto (tests/unit/test_estudio_pension_pdf.py y test_estudio_pension_web.py::test_descargar_estudio_pdf_varias_filas)."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "Auditoría por fila intacta (record_simulacion_events_multi)."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "evidence": "Guardar intacto; nueva prueba test_guardar_apaga_no_guardado (F3)."
+    },
+    {
+      "id": "AC-9",
+      "status": "met",
+      "evidence": "Abrir/listar intactos; F4 agrega el enlace del encabezado sin lead a /simulador/estudios (test_encabezado_sin_lead_enlaza_estudios_guardados)."
+    },
+    {
+      "id": "AC-10",
+      "status": "met",
+      "evidence": "Eliminar intacto (test_eliminar_estudio_guardado y 403/404)."
+    },
+    {
+      "id": "AC-11",
+      "status": "met",
+      "evidence": "Matriz de autorización intacta; sin cambios en este rework."
+    },
+    {
+      "id": "AC-12",
+      "status": "met",
+      "evidence": "Auditoría de guardado/eliminación intacta; sin cambios en este rework."
+    },
+    {
+      "id": "AC-13",
+      "status": "met",
+      "evidence": "Nombres y navegación intactos; F4 agrega el enlace «Estudios guardados» del encabezado sin lead."
+    },
+    {
+      "id": "AC-14",
+      "status": "met",
+      "evidence": "app/simulador_pension/** y app/auth/** sin tocar; sin dependencias nuevas; ui_css_audit no sube; BASELINE de quality_gates sin crecer."
+    },
+    {
+      "id": "AC-15",
+      "status": "pending_verification",
+      "evidence": "Rework de los hallazgos F1-F6 (limpiar sin huella, tasa no fija, aviso al salir, enlace estudios guardados, overflow móvil 375 px, 422 con filas). F7 (página extra del PDF con solo logo/pie para 6 filas) queda fuera por cosmético/opcional. Requiere re-aceptación humana en AWS DEV."
+    }
+  ],
+  "files_changed": [
+    "app/web/routes/simulador.py (limpiar sin validar huella, tasa opcional por intent, _ctx_estudio_error con filas, _estudio_display_condiciones, no_guardado por intent, _tasa_es_requerida)",
+    "app/web/templates/simulador.html (enlace «Estudios guardados» sin lead, formnovalidate en eliminar/limpiar/descargar/guardar)",
+    "app/web/static/css/app.css (.sim-head-link, .estudio-list min-width/max-width/overflow-x, .card min-width)",
+    "tests/unit/test_estudio_pension_web.py (8 pruebas nuevas del rework: F1, F3, F4, F5, F6)",
+    "CHANGELOG.md (entrada del rework)"
+  ],
+  "assumptions": [
+    "Base del rework: origin/main e4548b7 (release desplegado); solo se corrigen los hallazgos F1-F6 de AC-15.",
+    "La tabla tpi.estudios_pension y sus privilegios los crea la migración 012 (CRM-SIM-3-ESTUDIO-MIGRACION), aplicada por el humano en AWS DEV; no se toca el modelo de datos.",
+    "Los 12 fallos locales de tests/unit son preexistentes y ajenos a este cambio: test_executive_dashboard_* (falta DATABASE_HOST en el entorno local) y test_web_app::test_typography (MIME font/woff2). El CI (Tests con --cov-fail-under=85) los valida.",
+    "F7 (página extra del PDF con solo logo/pie para 6 filas) es cosmético y opcional; queda fuera de este rework.",
+    "Sin secretos, claves ni usuarios reales en el repositorio; los ejemplos son ficticios."
+  ],
+  "migrations_included": false
+}

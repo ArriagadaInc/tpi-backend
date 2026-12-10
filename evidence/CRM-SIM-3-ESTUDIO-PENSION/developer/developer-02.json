@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-SIM-3-ESTUDIO-PENSION",
+  "created_at": "2026-12-09T22:46:59Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612092228-developer-sup2b1566",
+  "head_sha": "0bf25ea292dd5875ecf437cc891578d1c4607230",
+  "branch": "harness/CRM-SIM-3-ESTUDIO-PENSION-estudio-pension",
+  "pr_number": 174,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, sin PostgreSQL): ruff check app/services/estudio_pension_service.py app/web/routes/simulador.py tests/unit/test_estudio_pension_guardar.py tests/unit/test_estudio_pension_web.py PASS; black --check (mismos archivos) PASS; mypy app/ --ignore-missing-imports PASS (80 source files); python -m pytest tests/unit/test_estudio_pension_guardar.py tests/unit/test_estudio_pension_web.py --no-cov -q -> 31 passed. Suite unit completa local: 1333 passed y 12 fallos preexistentes por falta de DATABASE_HOST (test_executive_dashboard_*, test_web_app) ajenos a este cambio. CI PR #174 sobre 0bf25ea: 5 jobs success (Tests, Lint & Format, Security Audit, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_service.py y tests/unit/test_estudio_pension_web.py: agregar, duplicada 422, 11ª 422, renta temporal diferida 422, estudio malformado 422."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_web.py: eliminar fila y limpiar, fila inexistente 422."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_service.py (huella, parse, 8KB) y tests/unit/test_estudio_pension_web.py (cambio de datos fijos 422, estudio malformado 422)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_service.py: paridad parametrizada con 8 combinaciones."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_pdf.py y tests/unit/test_sim_rv_pdf.py: Valor Futuro sobre la base (224.973)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_pdf.py: ficha multi-fila con Opción I y Opción II y leyenda con códigos."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "app/services/simulador_auditoria.py record_simulacion_events_multi y tests/integration/test_estudio_pension.py."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "evidence": "tests/integration/test_estudio_pension.py (guardar/actualizar) y tests/unit/test_estudio_pension_web.py (guardar). Corrección R1: tests/unit/test_estudio_pension_guardar.py comprueba que el estudio_id abierto solo se actualiza si su id_lead coincide con el de la ruta; si no, se guarda como copia propia."
+    },
+    {
+      "id": "AC-9",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_web.py (abrir, listar, 404) y tests/integration/test_estudio_pension.py (obtener/listar)."
+    },
+    {
+      "id": "AC-10",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_web.py: eliminar, no autor 403, estudio de otro lead 404 y estudio sin lead ajeno 404 (visibilidad 404 antes que permiso 403, corrección R2)."
+    },
+    {
+      "id": "AC-11",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_web.py (404 de otro lead, 403 de no autor, lead fuera de alcance 404) y tests/unit/test_estudio_pension_guardar.py (id_lead de la ruta comprobado contra el estudio). Correcciones R1 y R3."
+    },
+    {
+      "id": "AC-12",
+      "status": "met",
+      "evidence": "tests/integration/test_estudio_pension.py (guardar atomico si falla el evento: no queda la fila)."
+    },
+    {
+      "id": "AC-13",
+      "status": "met",
+      "evidence": "tests/unit/test_estudio_pension_web.py (labels, CSRF) y templates (Estudio de pensión en barra, botón del lead y título)."
+    },
+    {
+      "id": "AC-14",
+      "status": "met",
+      "evidence": "app/simulador_pension/** y app/auth/** sin tocar; sin dependencias nuevas. Pruebas modificadas listadas en la evidencia anterior (labels, Valor Futuro, Opción I repetida)."
+    },
+    {
+      "id": "AC-15",
+      "status": "pending_verification",
+      "evidence": "Aceptación humana en AWS DEV (requiere la migración 012 aplicada)."
+    }
+  ],
+  "files_changed": [
+    "app/services/estudio_pension_service.py (pertenece_a_ruta + guardar comprueba el id_lead de la ruta)",
+    "app/web/routes/simulador.py (_eliminar_estudio_guardado: visibilidad 404 antes que permiso 403 y alcance del lead)",
+    "tests/unit/test_estudio_pension_guardar.py (nuevo: 10 pruebas de la decisión guardar/actualizar por ruta)",
+    "tests/unit/test_estudio_pension_web.py (3 pruebas nuevas de 404/alcance en eliminar)"
+  ],
+  "assumptions": [
+    "La tabla tpi.estudios_pension y sus privilegios los crea la migración 012 (CRM-SIM-3-ESTUDIO-MIGRACION), aplicada por el humano en AWS DEV.",
+    "Este rework corrige únicamente los hallazgos R1, R2 y R3 de la revisión review-01; el resto del alcance queda como en el commit 965c6ee.",
+    "Un estudio_id de otra ruta se guarda como copia propia (no 404), coherente con AC-8 cuando el usuario no es autor ni Socio.",
+    "Sin secretos, claves ni usuarios reales en el repositorio; los ejemplos son ficticios."
+  ],
+  "migrations_included": false
+}
