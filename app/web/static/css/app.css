@@ -317,6 +317,11 @@ select:focus {
 
 .table-wrap {
   overflow-x: auto;
+  /* position: relative contiene al .sr-only (position: absolute) dentro de la
+     zona con overflow-x: auto; sin esto, el .sr-only se posiciona contra un
+     ancestro y escapa del contenedor, empujando la pagina hacia los lados en
+     celular (CRM-SIM-3-AJUSTES, AC-1/AC-2). */
+  position: relative;
   border-radius: var(--radius-inner);
   border: 1px solid rgba(217, 226, 234, 0.8);
 }

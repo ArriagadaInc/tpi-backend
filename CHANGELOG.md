@@ -37,6 +37,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ### 🐛 Corregido
 
+- **Desborde en celular y página sobrante del PDF del estudio** (CRM-SIM-3-AJUSTES)
+  - La regla base de `.table-wrap` declara `position: relative`: el `.sr-only` (`position: absolute`) de las tablas queda contenido dentro del contenedor con `overflow-x: auto` y a 375 px ya no hay desplazamiento horizontal de página en el estudio (con y sin lead), la tarjeta «Estudios de pensión» ni «Estudios guardados», en claro y oscuro.
+  - El PDF de un estudio de 6 filas (3 en Opción I y 3 en Opción II) vuelve a ocupar una sola página: la maquetación del estudio se compacta (interlineado de la leyenda y espaciados/paddings de las tablas) y el pie, la leyenda y la banda del logo se mantienen juntos (`KeepTogether`), de modo que de 1 a 10 filas ninguna página queda solo con la banda del logo. El PDF de una simulación individual no cambia.
+
 - **Rework del estudio de pensión tras la aceptación en AWS DEV** (CRM-SIM-3-ESTUDIO-PENSION, retrabajo de AC-15)
   - «Limpiar estudio» ya no valida la huella de datos fijos: con un saldo, valor UF o grupo familiar cambiado vacía el estudio y conserva lo escrito en el formulario (antes respondía 422).
   - La tasa de venta no es dato fijo: al reabrir un estudio guardado, «Eliminar», «Limpiar», «Guardar» y «Descargar PDF» funcionan con la tasa vacía (botones con `formnovalidate` y el servidor solo exige la tasa para «Simular», «Agregar» y la descarga de una simulación individual).
