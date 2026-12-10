@@ -95,6 +95,11 @@ _ESTUDIO_ELIMINADO_OK = "Estudio de pensión eliminado."
 # los 38.000 CLP; este tope descarta valores absurdos/infinitos sin restringir un uso legítimo.
 VALOR_UF_MAX = 1_000_000.0
 
+# Tasa de venta de relleno para los intents del estudio que no la usan (eliminar, limpiar,
+# guardar y la descarga del estudio). La tasa no es un dato fijo (AC-3) y cada fila guarda la
+# suya; este valor solo permite validar el resto del formulario sin exigir la tasa.
+_TASA_INNECESARIA = 4.7
+
 _TIPOS_PENSION = (("vejez_edad", "Vejez edad"),)
 
 _SEXO_LABEL = {"H": "Masculino", "M": "Femenino"}
@@ -318,10 +323,13 @@ def _simulacion_filename(now: datetime) -> str:
     return f"simulacion_rv_{now.strftime('%Y%m%d_%H%M%S')}.pdf"
 
 
-def _parse_simulador_form(raw: Mapping[str, Any]) -> SimuladorForm:
+def _parse_simulador_form(raw: Mapping[str, Any], *, tasa_opcional: bool = False) -> SimuladorForm:
+    tasa = raw.get("tasa_venta_pct")
+    if tasa_opcional and (tasa is None or str(tasa).strip() == ""):
+        tasa = _TASA_INNECESARIA
     data: dict[str, Any] = {
         "saldo_uf": raw.get("saldo_uf"),
-        "tasa_venta_pct": raw.get("tasa_venta_pct"),
+        "tasa_venta_pct": tasa,
         "valor_uf": raw.get("valor_uf") or None,
         "meses_garantizados": raw.get("meses_garantizados") or 0,
         "meses_aumento_temporal": raw.get("meses_aumento_temporal") or 0,
@@ -888,8 +896,40 @@ class _AccionCtx:
 
 
 def _ctx_estudio_error(ctx: _AccionCtx, errores: list[str]):
-    return _estudio_error_render(
-        ctx.request, ctx.lead_id, ctx.lead, ctx.form, ctx.fecha_simulacion, errores, ctx.sin_lead
+    # Muestra las filas del estudio (no una tabla vacía) y el estado editable correcto en un
+    # 422. Si las filas no se pueden recalcular (p. ej. datos fijos cambiados), se muestran
+    # igual con sus condiciones y la pensión en «—» (AC-15, hallazgo F6).
+    try:
+        filas = _recalcular_estudio(
+            ctx.condiciones,
+            ctx.fecha_simulacion,
+            ctx.simulador_form,
+            ctx.causante,
+            ctx.conyuge,
+            ctx.hijos,
+        )
+        estudio_filas = _estudio_display(filas)
+    except SimulacionInvalidaError:
+        estudio_filas = _estudio_display_condiciones(ctx.condiciones)
+    estudio = {
+        "estudio_json": _condiciones_json(ctx.condiciones),
+        "estudio_huella": ctx.huella_actual,
+        "estudio_id": _estudio_id_desde(ctx.form) or "",
+        "estudio_filas": estudio_filas,
+        "estudio_aviso": None,
+        "estudio_no_vacio": bool(ctx.condiciones),
+        "estudio_no_guardado": bool(ctx.condiciones),
+        "estudio_abierto_editable": _abierto_editable(ctx),
+    }
+    return _render_error(
+        ctx.request,
+        ctx.lead_id,
+        ctx.lead,
+        ctx.form,
+        fecha_simulacion=ctx.fecha_simulacion,
+        errores=errores,
+        sin_lead=ctx.sin_lead,
+        estudio=estudio,
     )
 
 
@@ -907,6 +947,22 @@ def _validar_huella_estudio(ctx: _AccionCtx):
 
 def _simulador_y_descargar(ctx: _AccionCtx, intent: str):
     """Resuelve «simular» (página) y «descargar_pdf» (individual o estudio)."""
+    # Descargar un estudio con filas recalcula por fila (no usa la tasa del formulario):
+    # se resuelve antes de calcular el resultado individual.
+    if intent == "descargar_pdf" and ctx.condiciones:
+        return _responder_pdf_estudio(
+            ctx.user,
+            ctx.lead_id,
+            sin_lead=ctx.sin_lead,
+            nombre_cliente=ctx.nombre_cliente,
+            fecha_simulacion=ctx.fecha_simulacion,
+            simulador_form=ctx.simulador_form,
+            causante=ctx.causante,
+            conyuge=ctx.conyuge,
+            hijos=ctx.hijos,
+            condiciones=ctx.condiciones,
+        )
+
     escenario = _clasificar_escenario_form(ctx.simulador_form, ctx.conyuge, ctx.hijos)
     try:
         resultado = _calcular_resultado(
@@ -952,19 +1008,7 @@ def _simulador_y_descargar(ctx: _AccionCtx, intent: str):
             estudio=estudio,
         )
 
-    if ctx.condiciones:
-        return _responder_pdf_estudio(
-            ctx.user,
-            ctx.lead_id,
-            sin_lead=ctx.sin_lead,
-            nombre_cliente=ctx.nombre_cliente,
-            fecha_simulacion=ctx.fecha_simulacion,
-            simulador_form=ctx.simulador_form,
-            causante=ctx.causante,
-            conyuge=ctx.conyuge,
-            hijos=ctx.hijos,
-            condiciones=ctx.condiciones,
-        )
+    # «descargar_pdf» individual (estudio vacío): usa el resultado recién calculado.
     return _responder_pdf(
         ctx.user,
         ctx.lead_id,
@@ -978,6 +1022,12 @@ def _simulador_y_descargar(ctx: _AccionCtx, intent: str):
         conyuge=ctx.conyuge,
         hijos=ctx.hijos,
     )
+
+
+def _tasa_es_requerida(intent: str, condiciones: list[CondicionesEstudio]) -> bool:
+    """La tasa de venta no es un dato fijo (cada fila guarda la suya): solo se exige para
+    «simular», «agregar» y la descarga de una simulación individual (sin estudio)."""
+    return intent in {"simular", "agregar"} or (intent == "descargar_pdf" and not condiciones)
 
 
 def _simulador_accion(
@@ -996,7 +1046,16 @@ def _simulador_accion(
     fecha_simulacion = datetime.now(CRM_TZ).date()
 
     try:
-        simulador_form = _parse_simulador_form(form)
+        condiciones = parse_estudio(form.get("estudio"))
+    except EstudioInvalidoError:
+        return _estudio_error_render(
+            request, lead_id, lead, form, fecha_simulacion, [_ESTUDIO_INVALIDO], sin_lead
+        )
+
+    try:
+        simulador_form = _parse_simulador_form(
+            form, tasa_opcional=not _tasa_es_requerida(intent, condiciones)
+        )
     except ValidationError as exc:
         return _render_error(
             request,
@@ -1009,13 +1068,6 @@ def _simulador_accion(
         )
 
     conyuge, hijos = _conyuge_e_hijos(simulador_form)
-
-    try:
-        condiciones = parse_estudio(form.get("estudio"))
-    except EstudioInvalidoError:
-        return _estudio_error_render(
-            request, lead_id, lead, form, fecha_simulacion, [_ESTUDIO_INVALIDO], sin_lead
-        )
 
     datos_fijos = datos_fijos_desde(
         saldo_uf=simulador_form.saldo_uf,
@@ -1041,6 +1093,11 @@ def _simulador_accion(
         sin_lead,
     )
 
+    # «Limpiar estudio» vacía el estudio sin exigir la huella de datos fijos (AC-15 e): permite
+    # recuperarse cuando el usuario cambió saldo/valor UF/grupo familiar con un estudio en curso.
+    if intent == "limpiar":
+        return _estudio_limpiar(ctx)
+
     error = _validar_huella_estudio(ctx)
     if error is not None:
         return error
@@ -1049,8 +1106,6 @@ def _simulador_accion(
         return _estudio_agregar(ctx)
     if intent == "eliminar":
         return _estudio_eliminar(ctx)
-    if intent == "limpiar":
-        return _estudio_limpiar(ctx)
     if intent == "guardar":
         return _estudio_guardar(ctx, datos_fijos)
 
@@ -1139,6 +1194,36 @@ def _estudio_display(filas: list[FilaEstudioPDF]) -> list[dict[str, Any]]:
     return rows
 
 
+def _estudio_display_condiciones(
+    condiciones: list[CondicionesEstudio],
+) -> list[dict[str, Any]]:
+    """Muestra las filas del estudio solo con sus condiciones (sin pensión recalculada).
+
+    Se usa como respaldo cuando un 422 no permite recalcular (datos fijos cambiados): la tabla
+    sigue mostrando las filas del estudio con la pensión en «—» en vez de quedar vacía.
+    """
+    rows: list[dict[str, Any]] = []
+    for i, c in enumerate(condiciones, 1):
+        opcion = clasificar_fila_estudio(c)
+        rows.append(
+            {
+                "numero": i,
+                "opcion": "I" if opcion == "opcion_i" else "II",
+                "opcion_label": "Opción I" if opcion == "opcion_i" else "Opción II",
+                "tasa": _fmt_uf(c.tasa_venta_pct),
+                "garantia": _anios(c.meses_garantizados) if c.meses_garantizados else "—",
+                "aumento_anios": (
+                    _anios(c.meses_aumento_temporal) if c.meses_aumento_temporal else "—"
+                ),
+                "aumento_pct": (
+                    _fmt_uf(c.porcentaje_aumento_temporal) if c.meses_aumento_temporal else "—"
+                ),
+                "pension_uf": "—",
+            }
+        )
+    return rows
+
+
 def _estudio_context(
     condiciones: list[CondicionesEstudio],
     filas: list[FilaEstudioPDF],
@@ -1147,7 +1232,10 @@ def _estudio_context(
     *,
     aviso: str | None = None,
     abierto_editable: bool = False,
+    no_guardado: bool | None = None,
 ) -> dict[str, Any]:
+    if no_guardado is None:
+        no_guardado = bool(condiciones) and not estudio_id
     return {
         "estudio_json": _condiciones_json(condiciones),
         "estudio_huella": huella,
@@ -1155,7 +1243,7 @@ def _estudio_context(
         "estudio_filas": _estudio_display(filas),
         "estudio_aviso": aviso,
         "estudio_no_vacio": bool(condiciones),
-        "estudio_no_guardado": bool(condiciones) and not estudio_id,
+        "estudio_no_guardado": no_guardado,
         "estudio_abierto_editable": abierto_editable,
     }
 
@@ -1226,6 +1314,7 @@ def _estudio_agregar(ctx: _AccionCtx):
         ctx.huella_actual,
         _estudio_id_desde(ctx.form),
         abierto_editable=_abierto_editable(ctx),
+        no_guardado=True,
     )
     return _responder_pagina(
         ctx.request,
@@ -1258,6 +1347,7 @@ def _estudio_eliminar(ctx: _AccionCtx):
         ctx.huella_actual,
         _estudio_id_desde(ctx.form),
         abierto_editable=_abierto_editable(ctx),
+        no_guardado=True,
     )
     return _render_simulador(
         ctx.request,
@@ -1319,6 +1409,7 @@ def _estudio_guardar(ctx: _AccionCtx, datos_fijos: dict[str, Any]):
         str(row["id_estudio"]),
         aviso=aviso or _ESTUDIO_GUARDADO_OK,
         abierto_editable=True,
+        no_guardado=False,
     )
     return _render_simulador(
         ctx.request,
@@ -1537,6 +1628,7 @@ def _abrir_estudio(
         str(estudio["id_estudio"]),
         aviso=aviso,
         abierto_editable=abierto_editable,
+        no_guardado=False,
     )
     form_values = _form_values_desde_datos_fijos(
         datos_fijos, sin_lead=sin_lead, nombre_cliente=estudio.get("nombre_cliente")
