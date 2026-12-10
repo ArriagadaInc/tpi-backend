@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "approval",
+  "task_id": "CRM-SIM-3-AJUSTES",
+  "created_at": "2026-12-10T10:59:14Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "approved_commit": "c6551f389e962b122f04f956ed11809adfde27fe",
+  "app_digest": "sha256:ea1f6f25d868c51d8a7fdbe0d47af32f7facb6f895832fb2ab02cdf7037b7f61",
+  "caddy_digest": "sha256:8c61cf221c5522b0e58c57ab7badc0f3332bb0001cbc3913e548c15478ba4ed3",
+  "bundle_sha256": "e31d9bf7138b687d277d8d6dd34cef293b7deb36da764bbc6ec596de3504828c",
+  "s3_key": "tpi-backoffice/dev-releases/h3-crm-sim-3-ajustes-c6551f3-domainlocked-r1/e31d9bf7138b687d277d8d6dd34cef293b7deb36da764bbc6ec596de3504828c.zip",
+  "application_version": "h3-crm-sim-3-ajustes-c6551f3-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "lkg_version_label": "h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1",
+  "candidate_evidence": {
+    "path": "evidence/CRM-SIM-3-AJUSTES/deployment/candidate-01.json",
+    "sha256": "04eaf7b886aacbef21405f9164654c7525d41cac57a430f2c057c196235e27bc"
+  },
+  "rollback_authorization": {
+    "scope": "single_version_only_rollback_to_named_lkg",
+    "max_attempts": 1,
+    "lkg_version_label": "h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1",
+    "conditions": [
+      "update_environment_accepted",
+      "environment_degraded_inconsistent_or_not_expected_state",
+      "lkg_application_version_usable",
+      "lkg_images_present_in_ecr",
+      "no_option_settings_required",
+      "not_purely_functional_defect",
+      "no_previous_rollback_attempt"
+    ]
+  },
+  "decision": "approved"
+}

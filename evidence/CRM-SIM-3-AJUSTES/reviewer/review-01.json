@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-SIM-3-AJUSTES",
+  "created_at": "2026-12-10T10:19:49Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612101017-reviewer-supa62417",
+  "reviewed_sha": "7f86bc240248e3e2204f45fb67faa4c58926f36c",
+  "reviewed_tree": "199e23046c5f147cee58f135f4047627f0b4fcb5",
+  "pr_number": 177,
+  "ci": {
+    "run_id": "48521813998",
+    "conclusion": "success",
+    "head_sha": "7f86bc240248e3e2204f45fb67faa4c58926f36c",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "tests/unit/test_estudio_pdf_maquetacion.py",
+      "summary": "La condicion 'ninguna fila partida' se apoya en el comportamiento por defecto de reportlab (splitByRow=1) y no tiene aserto propio; la confirmacion visual de AC-1 y AC-3 queda para la aceptacion humana (verification: both).",
+      "required_action": "Ninguna en revision de software."
+    }
+  ],
+  "checks": [
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-01; base == origin/main 5c47725; mergeStateStatus CLEAN",
+      "result": "PASS"
+    },
+    {
+      "name": "ci_green_exact_sha: run 48521813998 success sobre 7f86bc2; 5 jobs pass (incluye cobertura >= 85)",
+      "result": "PASS"
+    },
+    {
+      "name": "diff_limitado_a_5_archivos_dentro_del_scope (app.css, simulador_pdf.py, 2 tests nuevos, CHANGELOG); sin rutas, modelo, migraciones, dependencias ni autorizacion",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: la prueba falla si la regla base de .table-wrap pierde position: relative",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: estudio de 6 filas en 1 pagina; de 1 a 10 filas ninguna pagina sin texto; KeepTogether de pie, leyenda y banda",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: textos, cifras y codigos intactos (solo estilo leyenda_estudio y paddings); estilo leyenda de la simulacion individual sin tocar; pruebas existentes no modificadas",
+      "result": "PASS"
+    },
+    {
+      "name": "sin_secretos_ni_PII_en_el_diff",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Interlineado de la leyenda del estudio igual al tamano de fuente (8/8): legibilidad ajustada; validar en la aceptacion humana en AWS DEV junto con AC-1 (375 px, claro y oscuro) y AC-3 (PDF de 6 y 10 filas)."
+  ]
+}

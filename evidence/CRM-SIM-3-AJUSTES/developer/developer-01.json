@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-SIM-3-AJUSTES",
+  "created_at": "2026-12-10T10:16:49Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612100933-developer-sup85dcdd",
+  "head_sha": "7f86bc240248e3e2204f45fb67faa4c58926f36c",
+  "branch": "harness/CRM-SIM-3-AJUSTES-ajustes",
+  "pr_number": 177,
+  "change_class": "A",
+  "tests": {
+    "command": "Worktree .harness-worktrees/CRM-SIM-3-AJUSTES-developer-5c47725 (base origin/main 5c47725). Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_quality_gates.py tests/unit/test_estudio_pdf_maquetacion.py tests/unit/test_estudio_pension_pdf.py tests/unit/test_sim_rv_pdf.py tests/unit/test_sim_rv_pdf_caracterizacion.py tests/unit/test_table_wrap_css.py tests/unit/test_ui_css_audit.py --no-cov -q -> 34 passed; python -m pytest tests/unit/test_estudio_pension_service.py tests/unit/test_estudio_pension_guardar.py tests/unit/test_estudio_pension_web.py tests/unit/test_sim_rv_web.py tests/unit/test_sim_wizard.py --no-cov -q -> 89 passed. ruff check y black --check de los archivos tocados: PASS; mypy app/services/simulador_pdf.py: PASS. CI PR #177 sobre 7f86bc2: 5 jobs success (Lint & Format, Tests con --cov-fail-under=85, Security Audit, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_verification",
+      "evidence": "La regla base de .table-wrap en app/web/static/css/app.css declara position: relative, de modo que el .sr-only (position: absolute) queda contenido dentro del contenedor con overflow-x: auto y ya no escapa a la pagina en celular. El guard de regresion automatizado es el de AC-2 (tests/unit/test_table_wrap_css.py). La confirmacion visual a 375 px en claro y oscuro (estudio con y sin lead, tarjeta «Estudios de pensión» y «Estudios guardados») queda para la aceptacion humana en AWS DEV (verification: both)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "tests/unit/test_table_wrap_css.py::test_regla_base_table_wrap_tiene_position_relative falla si la regla base de .table-wrap (la que habilita overflow-x: auto) deja de declarar position: relative."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_verification",
+      "evidence": "tests/unit/test_estudio_pdf_maquetacion.py verifica que un estudio de 6 filas (3 Opción I + 3 Opción II) ocupa una sola pagina y que de 1 a 10 filas ninguna pagina queda solo con la banda del logo (cada pagina tiene texto). La maquetacion se compacto (interlineado de la leyenda del estudio, espaciados y paddings de sus tablas) y el pie + leyenda + banda del logo se envuelven en KeepTogether. «Ninguna fila partida» lo sostiene reportlab (Table.splitByRow=1 por defecto, parte entre filas); la confirmacion visual queda para la aceptacion humana (verification: both)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Solo maquetacion: mismas cifras, textos y codigos de verificacion. El PDF de una simulacion individual no cambia: tests/unit/test_sim_rv_pdf_caracterizacion.py (golden) y tests/unit/test_sim_rv_pdf.py pasan sin modificarse. tests/unit/test_estudio_pension_pdf.py pasa sin modificarse y el BASELINE de tests/unit/test_quality_gates.py no crece. Sin dependencias nuevas ni cambios en rutas/modelo/autorizacion."
+    }
+  ],
+  "files_changed": [
+    "app/web/static/css/app.css (regla base .table-wrap con position: relative)",
+    "app/services/simulador_pdf.py (import KeepTogether, estilo leyenda_estudio, paddings/spaciados del estudio, _footer_estudio con KeepTogether)",
+    "tests/unit/test_table_wrap_css.py (nuevo, AC-2)",
+    "tests/unit/test_estudio_pdf_maquetacion.py (nuevo, AC-3)",
+    "CHANGELOG.md (entrada CRM-SIM-3-AJUSTES)"
+  ],
+  "assumptions": [
+    "Base origin/main 5c47725 (release de CRM-SIM-3-ESTUDIO-PENSION ya cerrado).",
+    "Sin librerias nuevas, sin cambios en rutas, modelo de datos, migraciones ni autorizacion (clase A).",
+    "El entorno local no tiene PostgreSQL ni Docker: la suite completa y la cobertura (--cov-fail-under=85) las valida el CI del PR #177 (Tests: success); localmente se corrieron las pruebas unitarias que no requieren base de datos (123 passed).",
+    "«Ninguna fila partida entre dos hojas» es comportamiento por defecto de reportlab (Table.splitByRow=1); estos cambios no alteran ese parametro.",
+    "Sin secretos, credenciales ni PII en el repositorio ni en la evidencia."
+  ],
+  "migrations_included": false
+}

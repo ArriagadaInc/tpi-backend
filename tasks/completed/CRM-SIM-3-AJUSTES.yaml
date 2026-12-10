@@ -1,0 +1,55 @@
+schema_version: 1
+task:
+  id: CRM-SIM-3-AJUSTES
+  title: 'SIM-3 ajustes: desborde en celular y pagina sobrante del PDF del estudio'
+  objective: 'Corregir los dos defectos que quedaron de CRM-SIM-3-ESTUDIO-PENSION: desplazamiento horizontal
+    de pagina en celular en las vistas con tablas y una segunda pagina con solo el logo en el PDF del
+    estudio de 6 filas.'
+  source:
+    type: story
+    ref: Definida con el asistente de tareas el 2026-12-10
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'A 375 px de ancho no hay desplazamiento horizontal de pagina en: estudio con 6 filas
+      (con y sin lead), tarjeta «Estudios de pensión» del lead y «Estudios guardados», en claro y oscuro;
+      cada tabla se desplaza dentro de su contenedor. Causa: el .sr-only escapa de .table-wrap.'
+    verification: both
+  - id: AC-2
+    description: 'Una prueba automatica falla si la regla base de .table-wrap en app/web/static/css/app.css
+      deja de tener position: relative, para que el desborde en celular no vuelva.'
+    verification: automated
+  - id: AC-3
+    description: El PDF de un estudio de 6 filas (3 en Opción I y 3 en Opción II) ocupa una sola pagina;
+      de 1 a 10 filas ningun PDF de estudio deja una pagina que solo tenga la banda del logo ni corta
+      una fila.
+    verification: both
+  - id: AC-4
+    description: 'Solo cambia la maquetacion: mismas cifras, textos y codigos de verificacion en el PDF
+      del estudio; el PDF de una simulacion individual no cambia; las pruebas existentes pasan sin modificarse.'
+    verification: automated
+  constraints:
+  - Sin librerias nuevas y sin cambios en rutas, modelo de datos, migraciones ni autorizacion.
+  - No quitar columnas ni el texto para lectores de pantalla (.sr-only se mantiene).
+  - El baseline de tests/unit/test_quality_gates.py no crece.
+  dependencies: []
+  risk:
+    level: low
+    notes: CSS y maquetacion del PDF; sin datos, rutas ni autorizacion.
+  status: closed
+closure:
+  closed_at: '2026-12-10T11:12:13Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-SIM-3-AJUSTES
+  release:
+    release_sha: c6551f389e962b122f04f956ed11809adfde27fe
+    pr_number: 177
+    application_version: h3-crm-sim-3-ajustes-c6551f3-domainlocked-r1
+    bundle_sha256: e31d9bf7138b687d277d8d6dd34cef293b7deb36da764bbc6ec596de3504828c
+    lkg: h3-crm-sim-3-estudio-pension-2883721-domainlocked-r1
+    deployment: success
+    deployed_commit: c6551f389e962b122f04f956ed11809adfde27fe
+    verification: PASS
+  rework_rounds: 0
