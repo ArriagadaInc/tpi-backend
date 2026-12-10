@@ -70,7 +70,7 @@ def format_email_notification(event: LeadCreatedEvent) -> str:
             "",
             f"Ambiente: {_display_environment(event.environment)}",
             f"ID Lead: {event.lead_id}",
-            f"Fecha: {event.occurred_at.astimezone(_CRM_TZ).strftime('%d/%m/%Y')}",
+            f"Fecha: {event.occurred_at.astimezone(_CRM_TZ).strftime('%d/%m/%Y %H:%M')}",
             "",
             "Ingresa al backoffice TPI para revisar la solicitud.",
         )

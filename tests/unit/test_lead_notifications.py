@@ -288,12 +288,12 @@ def test_sns_payload_and_channel_formatters_exclude_request_pii() -> None:
 
 
 def test_email_notification_uses_visible_ddmmaaaa_date() -> None:
-    # AC-7 (CRM-UI-2): el aviso por correo muestra la fecha en dd/mm/aaaa (zona del
-    # negocio), no el ISO UTC del evento.
+    # AC-7 (CRM-UI-2): el aviso por correo muestra la fecha en dd/mm/aaaa HH:MM (zona
+    # del negocio), como el resto del CRM, no el ISO UTC del evento.
     from zoneinfo import ZoneInfo
 
     event = fixed_event()
-    expected = event.occurred_at.astimezone(ZoneInfo("America/Santiago")).strftime("%d/%m/%Y")
+    expected = event.occurred_at.astimezone(ZoneInfo("America/Santiago")).strftime("%d/%m/%Y %H:%M")
     rendered = format_email_notification(event)
 
     assert f"Fecha: {expected}" in rendered

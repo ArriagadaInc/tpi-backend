@@ -2,10 +2,10 @@
 
 Sostiene por contenido (sobre ``app/web/static/css/app.css``) los criterios AC-1..AC-5
 de la tarea: la tarjeta «Estudios de pensión» usa el encabezado canónico (18 px / 600),
-la descripción del panel de estudio no es cursiva, «Opciones de la renta» usa 4 columnas
-en escritorio y 2 en móvil, la tabla «Simulaciones del estudio» no fuerza scroll
-horizontal y los botones de acción no envuelven su texto. La verificación visual final
-queda para el smoke humano.
+la descripción del panel de estudio no es cursiva, «Opciones de la renta» usa 2 columnas
+con las casillas alineadas por abajo, la tabla «Simulaciones del estudio» ocupa todo el
+ancho del simulador (sin scroll horizontal) y los botones de acción se mantienen en una
+fila. La verificación visual final queda para el smoke humano.
 """
 
 from __future__ import annotations
@@ -65,21 +65,14 @@ def test_descripcion_del_panel_no_es_cursiva() -> None:
 # --- AC-3: «Opciones de la renta» ----------------------------------------------------
 
 
-def test_sim_grid_4_usa_dos_columnas_en_movil() -> None:
+def test_sim_grid_4_usa_dos_columnas_y_casillas_alineadas_abajo() -> None:
     body = _regla(_css(), ".sim-grid-4")
     assert body is not None, "falta la regla .sim-grid-4"
     assert "repeat(2, minmax(0, 1fr))" in body
-
-
-def test_sim_grid_4_usa_cuatro_columnas_en_escritorio_sin_envuelve_etiqueta() -> None:
-    css = _css()
-    bloque_900 = re.search(r"@media \(min-width: 900px\)\s*\{(?P<body>.*?)\n\}", css, re.DOTALL)
-    assert bloque_900 is not None, "falta el corte responsive de 900px"
-    cuerpo = bloque_900.group("body")
-    assert ".sim-grid-4" in cuerpo
-    assert "repeat(4, minmax(0, 1fr))" in cuerpo
-    # «Meses de aumento temporal» se lee en una línea.
-    assert "white-space: nowrap" in cuerpo
+    assert "align-items: end" in body
+    assert (
+        "white-space: nowrap" not in body
+    ), "las etiquetas de «Opciones de la renta» no deben forzar nowrap"
 
 
 # --- AC-4: tabla «Simulaciones del estudio» ------------------------------------------
@@ -98,6 +91,12 @@ def test_opcion_no_envuelve_en_una_linea() -> None:
     assert "white-space: nowrap" in bloque
 
 
+def test_estudio_list_ocupa_todo_el_ancho_del_simulador() -> None:
+    body = _regla(_css(), ".sim-layout > .estudio-list")
+    assert body is not None, "falta la regla .sim-layout > .estudio-list"
+    assert "grid-column: 1 / -1" in body
+
+
 # --- AC-5: botones «Simular» / «Agregar al estudio de pensión» ------------------------
 
 
@@ -105,3 +104,16 @@ def test_boton_simular_no_envuelve_texto() -> None:
     body = _regla(_css(), ".sim-submit")
     assert body is not None, "falta la regla .sim-submit"
     assert "white-space: nowrap" in body
+
+
+def test_barra_de_acciones_puede_bajar_y_botones_quedan_en_una_fila() -> None:
+    css = _css()
+    barra = _regla(css, ".sim-submit-bar")
+    assert barra is not None, "falta la regla .sim-submit-bar"
+    assert "flex-wrap: wrap" in barra
+
+    bloque_1024 = re.search(r"@media \(min-width: 1024px\)\s*\{(?P<body>.*?)\n\}", css, re.DOTALL)
+    assert bloque_1024 is not None, "falta el corte responsive de 1024px"
+    cuerpo = bloque_1024.group("body")
+    assert ".sim-submit-actions" in cuerpo
+    assert "flex-wrap: nowrap" in cuerpo
