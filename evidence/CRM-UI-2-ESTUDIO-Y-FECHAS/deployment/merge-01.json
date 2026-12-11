@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-UI-2-ESTUDIO-Y-FECHAS",
+  "created_at": "2026-12-10T12:40:49Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612101239-deployer-sup15f36d",
+  "pr_number": 179,
+  "reviewed_sha": "75555bd72e2abfe38a818cde35f2e8a97d46ac95",
+  "reviewed_tree": "49a00c17f1aa3fa9199bf58b862a1c75e078c2a2",
+  "release_sha": "8d5c8a165a389206d4be224be97b88d8d359436a",
+  "release_tree": "49a00c17f1aa3fa9199bf58b862a1c75e078c2a2",
+  "main_parent_sha": "7cc1270cb4610d15f7e7c4868bf4ebda251fdc48",
+  "method": "squash",
+  "match_head_commit_used": true
+}

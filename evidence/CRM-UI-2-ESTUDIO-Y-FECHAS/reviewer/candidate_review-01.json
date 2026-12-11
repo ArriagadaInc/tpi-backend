@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-UI-2-ESTUDIO-Y-FECHAS",
+  "created_at": "2026-12-10T13:03:38Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612101259-reviewer-sup63fcf6",
+  "release_sha": "8d5c8a165a389206d4be224be97b88d8d359436a",
+  "reviewed_tree": "49a00c17f1aa3fa9199bf58b862a1c75e078c2a2",
+  "release_tree": "49a00c17f1aa3fa9199bf58b862a1c75e078c2a2",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse 8d5c8a1^{tree} = 49a00c17 = reviewed_tree de review-01 y merge-01"
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "git fetch origin main; origin/main contiene 8d5c8a1; padre 7cc1270 = main_parent_sha de merge-01"
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 48548429436: conclusion success, headSha = release_sha"
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ECR describe-images: app d57bdc7f y caddy c2caec89 ACTIVE con tag = release_sha; digests sha256"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "describe-image-scan-findings: COMPLETE, findings vacios, findingSeverityCounts vacio en ambas imagenes"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "template y constructor sin diferencias respecto del release (git diff --quiet exit 0); reconstruccion independiente sha256 d8e036e3...20b9, 4917 bytes, igual al candidate"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "zip con una sola entrada docker-compose.yml; sin 'build:' ni dominio legado"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object ChecksumSHA256 2OA24ySs... FULL_OBJECT, ContentLength 4917, SSE AES256"
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions: SourceBundle bucket y key iguales a los del candidate; Status UNPROCESSED"
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "reviewed tree -> release SHA -> digests ECR -> bundle sha256 -> key S3 -> AV -> VersionLabel, todos verificados en esta sesion"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments: VersionLabel h3-crm-sim-3-ajustes-c6551f3-domainlocked-r1, Ready/Green/Ok, sin operacion abortable; coincide con el LKG del candidate"
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV del LKG existe con SourceBundle igual al declarado"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "ECR describe-images: digests del LKG app ea1f6f25 y caddy 8c61cf22 ACTIVE"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "Inspeccion estructural: el bundle contiene solo docker-compose.yml con referencias a imagenes por digest y valores literales de dominio; candidate y merge sin valores sensibles. No se ejecuto busqueda por shell de secretos. Evidencia propia revisada antes de registrarla."
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "candidate.smoke_plan con checks HTTP, identidad de runtime, conteo de logs y aceptacion humana"
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "un unico update-environment con --version-label; sin option-settings, template, platform ni tier"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "aws.modes.cutover y rollback de policies.yaml permiten elasticbeanstalk update-environment; plan limitado a ese comando en DEPLOYING. No se ejecuto dry-run."
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "un solo comando de cutover, sin reintentos"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "rollback_plan: un update-environment al LKG nombrado, max_attempts 1, sin option-settings; alineado con rollback_authorization"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "change_class A; database_changes ninguna; plan sin IAM, DNS, secretos ni migraciones"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "smoke_plan de logs solo por conteos; sin imprimir valores"
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "S3 y AV nuevos content-addressed, creados con if-none-match y no-process; rollback sin borrar AV ni objetos"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "rollback_plan.conditions: un defecto funcional o visual no autoriza rollback"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "evidence/CRM-UI-2-ESTUDIO-Y-FECHAS/deployment/candidate-01.json",
+      "summary": "Los digests del bundle se contrastaron con los del candidate (idénticos al manifest del publish run) y se verificaron en ECR; la reconstruccion se hizo con esos mismos digests.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "C2",
+      "severity": "info",
+      "file": "agents/reviewer/skills/tpi-release-readiness/SKILL.md",
+      "summary": "La verificacion visual de AC-1 a AC-8 queda pendiente de la aceptacion humana en AWS DEV (smoke_plan human_AC-1_to_AC-8).",
+      "required_action": "Aceptacion humana tras el despliegue."
+    }
+  ],
+  "risks": [
+    "Los criterios visuales solo se confirman en la aceptacion humana; un defecto visual no autoriza rollback.",
+    "ECR lifecycle keep-100: riesgo menor sobre digests del LKG, que hoy existen."
+  ]
+}

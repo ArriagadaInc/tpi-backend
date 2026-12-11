@@ -6,15 +6,16 @@
 - Tarea: ninguna
 - Proximo paso: Humano elige tarea: python scripts/harness/approve.py activate --task <ID>
 - Ultima transicion: close (DONE -> IDLE)
-- Actualizado: 2026-12-10T11:12:15Z
+- Actualizado: 2026-12-10T13:21:14Z
 <!-- harness:projection:end -->
-- Ultima sesion archivada: progress/sessions/2026-12-10-CRM-SIM-3-AJUSTES-closure.md
+- Ultima sesion archivada: progress/sessions/2026-12-10-CRM-UI-2-ESTUDIO-Y-FECHAS-closure.md
 
 ## Estado reciente
-- DECISION: Deployer (claude-202612101059-deployer-sup8e8771) ejecuto el cutover version-only de CRM-SIM-3-AJUSTES a `h3-crm-sim-3-ajustes-c6551f3-domainlocked-r1` (1 intento, sin option-settings): update completado 11:01:33Z, environment Ready/Green/Ok con la VersionLabel exacta; AV SourceBundle y S3 checksum coinciden con el candidate. Smoke, conteos de logs y AC-1/AC-3 humanos quedan para VERIFYING. Evidencia: `evidence/CRM-SIM-3-AJUSTES/deployment/deployment-01.json`.
-- DECISION: Deployer (claude-202612101059-deployer-sup8e8771) verifico CRM-SIM-3-AJUSTES en VERIFYING: smoke sin credenciales 8/8 PASS (CSS servido con `.table-wrap` position: relative), conteos de logs 0 en los 8 patrones y 0 Traceback, cadena de identidad completa. Evidencia: `evidence/CRM-SIM-3-AJUSTES/deployment/verification-01.json`.
-- DECISION: Deployer (claude-202612101110-deployer-supc1f35f) registro la verificacion final de CRM-SIM-3-AJUSTES: environment reconfirmado Ready/Green/Ok con la VersionLabel aprobada, AC-1 y AC-3 aceptados por el humano (`acceptance-01.json`; notas: PDF de 6 filas con tasas distintas usa 2 paginas; ficha del lead mide 377 px por las notas, ajeno a este cambio). Evidencia: `evidence/CRM-SIM-3-AJUSTES/deployment/verification-02.json`.
-- 2026-12-10: Tarea CRM-SIM-3-AJUSTES cerrada; resumen en tasks/completed/CRM-SIM-3-AJUSTES.yaml
+- DECISION: Deployer (claude-202612101306-deployer-supfd1917) ejecuto el cutover version-only de CRM-UI-2-ESTUDIO-Y-FECHAS a `h3-crm-ui-2-estudio-y-fechas-8d5c8a1-domainlocked-r1` (1 intento, sin option settings): update aceptado 13:09:24Z, completado 13:09:59Z, environment Ready/Green/Ok con la VersionLabel exacta; cadena VersionLabel -> AV -> S3 checksum -> digests verificada. Evidencia: `evidence/CRM-UI-2-ESTUDIO-Y-FECHAS/deployment/deployment-01.json`. Smoke y logs quedan para VERIFYING.
+- DECISION: Deployer (claude-202612101306-deployer-supfd1917) en VERIFYING: infraestructura Ready/Green/Ok con la VersionLabel exacta, smoke sin credenciales PASS (8/8), conteos de logs 0 (fuertes, debiles y Traceback). Evidencia: `evidence/CRM-UI-2-ESTUDIO-Y-FECHAS/deployment/verification-01.json`. AC-9 met (automatico); AC-1..AC-8 pendientes de aceptacion humana en AWS DEV.
+- DECISION: Deployer (claude-202612101319-deployer-sup24693d) registra la verificacion final `verification-02.json`: environment reconfirmado Ready/Green/Ok con la VersionLabel exacta; AC-1..AC-8 aceptados por el humano (acceptance-01.json; nota: la ficha del lead mide 377 px por las notas, ajeno a este cambio); AC-9 automatico. Emite `verified`.
+- (resuelto) PENDIENTE HUMANO: revisar en AWS DEV AC-1..AC-8 (ficha del lead, simulador, Estudios guardados, fechas dd/mm/aaaa en pantallas/PDF/XLSX, 375 px) y ejecutar en su terminal `python scripts/harness/approve.py accept --decision accept --criteria AC-1,AC-2,AC-3,AC-4,AC-5,AC-6,AC-7,AC-8`. Despues el Deployer registra la verificacion final y emite `verified`.
+- 2026-12-10: Tarea CRM-UI-2-ESTUDIO-Y-FECHAS cerrada; resumen en tasks/completed/CRM-UI-2-ESTUDIO-Y-FECHAS.yaml
 
 ## Bloqueos
 - Ninguno.
