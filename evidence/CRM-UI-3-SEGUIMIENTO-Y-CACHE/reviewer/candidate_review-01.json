@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-UI-3-SEGUIMIENTO-Y-CACHE",
+  "created_at": "2026-12-11T20:55:01Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612112051-reviewer-sup6ed8b1",
+  "release_sha": "f2e64ee7ea18242000d8fabac2654a93746dd445",
+  "reviewed_tree": "026adebfc9aed11e157eda207ccf1b3beef1775a",
+  "release_tree": "026adebfc9aed11e157eda207ccf1b3beef1775a",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse f2e64ee^{tree} = 026adebf = reviewed_tree de review-01 y release_tree de merge-01"
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "git fetch origin main; origin/main contiene f2e64ee; padre 42ff614 = main_parent_sha de merge-01"
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 48871234037: conclusion success, status completed, headSha = release_sha, 6 jobs success"
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ECR describe-images: app ff43fffc y caddy e300f398 ACTIVE con tag = release_sha; digests sha256"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "scan COMPLETE en ambas imagenes; caddy con findings vacios y findingSeverityCounts vacio. En app la consulta se hizo con un filtro --query de salida (desviacion de la plantilla, solo lectura): estado COMPLETE y conteos vacios."
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "git diff --quiet del template y constructor contra el release: exit 0; reconstruccion independiente con los digests del candidate: sha256 02b4bdba...b630, 4917 bytes, base64 ArS9uqyA... igual al candidate"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "zip con una sola entrada docker-compose.yml; sin 'build:' ni dominio legado"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object ChecksumSHA256 ArS9uqyA... FULL_OBJECT, ContentLength 4917, SSE AES256"
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions: SourceBundle bucket y key iguales a los del candidate; Status UNPROCESSED"
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "reviewed tree -> release SHA -> digests ECR -> bundle sha256 -> key S3 -> AV -> VersionLabel, verificados en esta sesion"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments: VersionLabel h3-crm-ui-2-estudio-y-fechas-8d5c8a1-domainlocked-r1, Ready/Green/Ok, sin operacion abortable; coincide con el LKG del candidate"
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV del LKG existe con SourceBundle igual al declarado"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "ECR describe-images: digests del LKG app d57bdc7f y caddy c2caec89 ACTIVE"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "Inspeccion estructural: el bundle contiene solo docker-compose.yml con referencias a variables, imagenes por digest y literales de dominio; candidate y merge sin valores sensibles. No se ejecuto busqueda por shell de secretos. Evidencia propia revisada antes de registrarla."
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "candidate.smoke_plan con checks HTTP, cabecera de cache, identidad de runtime, conteo de logs y aceptacion humana"
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "un unico update-environment con --version-label; sin option-settings, template, platform ni tier"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "aws.modes.cutover y rollback de policies.yaml permiten elasticbeanstalk update-environment; plan limitado a ese comando en DEPLOYING. No se ejecuto dry-run."
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "un solo comando de cutover, sin reintentos"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "un update-environment al LKG nombrado, max_attempts 1, sin option-settings; alineado con rollback_authorization"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "change_class A; database_changes ninguna; plan sin IAM, DNS, secretos ni migraciones"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "smoke_plan de logs solo por conteos; sin imprimir valores"
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "S3 y AV nuevos content-addressed, creados con if-none-match y no-process; rollback sin borrar AV ni objetos"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "rollback_plan.conditions: un defecto funcional o visual no autoriza rollback"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "evidence/CRM-UI-3-SEGUIMIENTO-Y-CACHE/deployment/candidate-01.json",
+      "summary": "Digests del bundle contrastados con los del candidate y verificados en ECR; la reconstruccion uso esos mismos digests.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "C2",
+      "severity": "info",
+      "file": "evidence/CRM-UI-3-SEGUIMIENTO-Y-CACHE/deployment/candidate-01.json",
+      "summary": "AC-1, AC-5 y AC-6 quedan pendientes de la aceptacion humana en AWS DEV (smoke_plan human_AC-1_AC-5_AC-6).",
+      "required_action": "Aceptacion humana tras el despliegue."
+    },
+    {
+      "id": "C3",
+      "severity": "info",
+      "file": "agents/reviewer/skills/tpi-release-readiness/SKILL.md",
+      "summary": "El reviewer agrego un filtro --query de salida a una consulta de scan de la imagen app, no presente en la plantilla; es de solo lectura y el resultado coincide con el de la imagen caddy consultada con la plantilla exacta.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "AC-5 y AC-6 solo se confirman en un navegador real tras el despliegue; un defecto visual no autoriza rollback.",
+    "ECR lifecycle keep-100: riesgo menor sobre digests del LKG, que hoy existen."
+  ]
+}

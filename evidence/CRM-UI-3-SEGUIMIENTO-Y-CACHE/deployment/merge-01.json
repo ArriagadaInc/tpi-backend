@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-UI-3-SEGUIMIENTO-Y-CACHE",
+  "created_at": "2026-12-11T20:18:37Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612112017-deployer-supcc7fb5",
+  "pr_number": 181,
+  "reviewed_sha": "0c65223a6497bb383becfc07e9c42c90b27dc7bb",
+  "reviewed_tree": "026adebfc9aed11e157eda207ccf1b3beef1775a",
+  "release_sha": "f2e64ee7ea18242000d8fabac2654a93746dd445",
+  "release_tree": "026adebfc9aed11e157eda207ccf1b3beef1775a",
+  "main_parent_sha": "42ff614dded232f6515cb1a81e5bfe9c96f84541",
+  "method": "squash",
+  "match_head_commit_used": true
+}

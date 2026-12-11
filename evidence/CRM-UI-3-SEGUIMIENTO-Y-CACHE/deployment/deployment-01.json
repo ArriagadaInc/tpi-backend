@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "kind": "deployment",
+  "task_id": "CRM-UI-3-SEGUIMIENTO-Y-CACHE",
+  "created_at": "2026-12-11T21:11:11Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612112058-deployer-sup1aaec0",
+  "approved_commit": "f2e64ee7ea18242000d8fabac2654a93746dd445",
+  "deployed_commit": "f2e64ee7ea18242000d8fabac2654a93746dd445",
+  "application_version": "h3-crm-ui-3-seguimiento-cache-f2e64ee-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "update_accepted": true,
+  "result": "success",
+  "started_at": "2026-12-11T21:00:13Z",
+  "finished_at": "2026-12-11T21:00:49Z",
+  "failure_class": null,
+  "previous_version_label": "h3-crm-ui-2-estudio-y-fechas-8d5c8a1-domainlocked-r1",
+  "final_state": {
+    "version_label": "h3-crm-ui-3-seguimiento-cache-f2e64ee-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "observed_at": "2026-12-11T21:03:00Z"
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "application_version_status": "UNPROCESSED",
+    "s3_key": "tpi-backoffice/dev-releases/h3-crm-ui-3-seguimiento-cache-f2e64ee-domainlocked-r1/02b4bdbaac80c943fde1383096c13c73c0e7e6eebdb701fd616115abdd25b630.zip",
+    "s3_checksum_sha256_b64": "ArS9uqyAyUP94TgwlsE8c8Dn5u69twH9YWEVq90ltjA=",
+    "s3_content_length": 4917,
+    "bundle_sha256": "02b4bdbaac80c943fde1383096c13c73c0e7e6eebdb701fd616115abdd25b630",
+    "note": "describe-environments: VersionLabel = aprobada. describe-application-versions: SourceBundle = key del candidate-01. head-object: ChecksumSHA256 = base64 del bundle_sha256 aprobado, cuyo compose fija los digests app ff43fffc... / caddy e300f398... segun approval-01 y candidate-01; ambos digests ACTIVE en ECR en el preflight. No se inspecciono el contenedor en ejecucion: la identidad de imagen se infiere de la cadena."
+  },
+  "preflight": {
+    "at": "2026-12-11T21:00Z",
+    "result": "PASS",
+    "checks": [
+      "sts get-caller-identity: cuenta 821656895812",
+      "environment Ready/Green/Ok con VersionLabel = LKG observado, sin update en curso",
+      "AV candidata UNPROCESSED con SourceBundle = key aprobada",
+      "ECR: digests app y caddy del candidate ACTIVE",
+      "approval-01 coincide con candidate-01"
+    ]
+  },
+  "cutover": {
+    "mechanism": "update-environment version-label only via aws_guard, ejecutado por el Deployer",
+    "deployer_update_attempts": 1,
+    "updates_applied": 1,
+    "retries": 0,
+    "option_settings": false,
+    "restart_app_server": false,
+    "rollback_executed": false,
+    "convergence": "exitosa en ~36 s (aceptado 21:00:13Z, Environment update completed successfully 21:00:49Z); Ready/Green/Ok observado"
+  },
+  "events": {
+    "levels_observed": [
+      "INFO"
+    ],
+    "errors": 0,
+    "note": "describe-events (ultimos 20): update starting, deploy All at Once a 1 instancia, instance deployment completed, new version deployed, update completed successfully, health Info a Ok. Sin WARN ni error."
+  },
+  "warnings": [
+    "Conteos de logs (aws-observability) y smoke HTTP corresponden a VERIFYING; no se ejecutaron en DEPLOYING.",
+    "AC-1, AC-5 y AC-6 (aceptacion humana en AWS DEV) siguen pendientes."
+  ]
+}

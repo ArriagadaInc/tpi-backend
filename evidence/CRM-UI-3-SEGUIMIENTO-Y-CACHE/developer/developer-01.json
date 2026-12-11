@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-3-SEGUIMIENTO-Y-CACHE",
+  "created_at": "2026-12-11T20:13:47Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612111939-developer-supdab8dd",
+  "head_sha": "0c65223a6497bb383becfc07e9c42c90b27dc7bb",
+  "branch": "harness/CRM-UI-3-SEGUIMIENTO-Y-CACHE-seguimiento-cache",
+  "pr_number": 181,
+  "change_class": "A",
+  "tests": {
+    "command": "Worktree .harness-worktrees/CRM-UI-3-SEGUIMIENTO-Y-CACHE-developer-42ff614 (base origin/main 42ff614). Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_crm_ui3_timeline_presentation.py tests/unit/test_crm_ui3_seguimiento_web.py tests/unit/test_crm_ui3_static_cache.py tests/unit/test_h3_3_7_theme.py tests/unit/test_sim_wizard.py tests/unit/test_estudio_pension_web.py tests/unit/test_web_app.py tests/unit/test_crm_ui2_presentacion_css.py tests/unit/test_table_wrap_css.py tests/unit/test_quality_gates.py --no-cov -q -> PASS (129). Suite unit completa local --no-cov: 1375 passed, 12 fallos ajenos (sin PostgreSQL en test_executive_dashboard_service/render y MIME de .woff2 en Windows en test_web_app::test_typography_..., ambos identicos en main). CI PR #181 sobre 0c65223a6497: 5 jobs success (Lint & Format, Tests, Security Audit, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_verification",
+      "evidence": "lead_detail_panel.html agrega la rama item.kind == 'study' en la linea de tiempo: 'Estudio de pensión guardado · N simulacion(es)' con enlace Abrir (/leads/{id}/simulador?estudio={id_estudio}); la meta muestra la fecha/hora dd/mm/aaaa HH:MM de Santiago (build_study_timeline_items usa _to_santiago sobre updated_at) y el autor (creado_por_nombre). Pruebas: tests/unit/test_crm_ui3_timeline_presentation.py y tests/unit/test_crm_ui3_seguimiento_web.py::test_detail_renders_study_in_timeline_with_author_count_and_link. Confirmacion visual final (claro/oscuro, orden con los demas eventos) queda para la aceptacion humana (verification: both)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Los estudios del Seguimiento se construyen solo con EstudioPensionService.listar_por_lead (la misma lectura de la tarjeta «Estudios de pensión», tpi.estudios_pension), nunca tpi.auditoria: _build_detail_timeline llama build_study_timeline_items(estudios_pension) y el item solo expone updated_at, autor, n_simulaciones e id_estudio (sin nombre_cliente, fechas de nacimiento, saldo ni cifras). Un estudio actualizado aparece una vez y uno eliminado deja de aparecer porque la lista refleja solo las filas que devuelve el repositorio. Solo lo ve quien ya ve la tarjeta (gate _can_simulate). Pruebas: test_study_timeline_entry_does_not_leak_client_name, test_non_simulate_role_does_not_see_study_timeline_entries, test_detail_renders_one_entry_per_saved_study y test_study_item_exposes_author_count_and_link_fields_but_no_client_data."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Si listar_por_lead falla, estudios_error=True y _build_detail_timeline no agrega entradas de estudio; la tarjeta conserva su aviso «No pudimos cargar los estudios guardados.» y el resto del Seguimiento (notas y demas entradas) se mantiene intacto. Prueba: tests/unit/test_crm_ui3_seguimiento_web.py::test_study_read_failure_keeps_card_notice_and_rest_of_timeline."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "app/web/static_assets.py versiona cada CSS/JS con un prefijo de SHA-256 del contenido (estable si no cambia, distinto si cambia) y base.html/simulador.html usan versioned_static('css/app.css'|'js/app.js'|'js/theme.js'|'js/simulador_wizard.js'). app/web/main.py monta /static con _NoCacheStaticFiles (Cache-Control: no-cache). Pruebas: tests/unit/test_crm_ui3_static_cache.py (version estable y derivada del contenido, plantillas sin enlaces sin version, Cache-Control no-cache, fuentes y logos siguen cargando con 200)."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_verification",
+      "evidence": "La URL de CSS/JS cambia solo cuando cambia el archivo (version de contenido) y /static responde Cache-Control: no-cache; juntos garantizan que tras desplegar un navegador con la version anterior muestre los estilos nuevos en la primera carga. Pruebas automatizadas de la version (test_real_css_and_js_assets_have_a_content_version, test_static_asset_version_is_stable_and_content_derived). La comprobacion real en un navegador tras el despliegue es humana (verification: both)."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_verification",
+      "evidence": "app/web/static/css/app.css agrega overflow-wrap: anywhere a .info-card-v2 dd/dt (correo de 40 caracteres), .timeline-text y .original-request-box (notas con palabra/URL larga), y min-width: 0 a .info-card-v2/.story-card/.dev-tools-card para que las tarjetas se encojan dentro de .detail-grid-v2. Pruebas de contenido CSS: test_contact_card_values_break_long_unbroken_text, test_timeline_notes_break_long_words_and_urls, test_detail_cards_allow_shrinking_inside_the_grid. La confirmacion visual a 375px (sin scroll horizontal) y a 1280px (igual que hoy) es humana (verification: both)."
+    }
+  ],
+  "files_changed": [
+    "app/web/presentation.py (build_study_timeline_items, merge_timeline_items, rank study en _SOURCE_RANK; build_timeline_items sin crecer)",
+    "app/web/routes/leads.py (_can_simulate, _build_detail_timeline; estudios en la linea de tiempo del detalle)",
+    "app/web/static_assets.py (nuevo: version de contenido para activos estaticos)",
+    "app/web/main.py (global Jinja versioned_static + _NoCacheStaticFiles con Cache-Control: no-cache)",
+    "app/web/templates/base.html (enlaces CSS/JS con version)",
+    "app/web/templates/simulador.html (enlace simulador_wizard.js con version)",
+    "app/web/templates/lead_detail_panel.html (rama study de la linea de tiempo)",
+    "app/web/static/css/app.css (overflow-wrap: anywhere, min-width: 0, .timeline-study-link)",
+    "tests/unit/test_crm_ui3_timeline_presentation.py (nuevo)",
+    "tests/unit/test_crm_ui3_seguimiento_web.py (nuevo)",
+    "tests/unit/test_crm_ui3_static_cache.py (nuevo)",
+    "tests/unit/test_h3_3_7_theme.py (regex del enlace theme.js con ?v=)",
+    "tests/unit/test_sim_wizard.py (referencia versionada de simulador_wizard.js)"
+  ],
+  "assumptions": [
+    "Base origin/main 42ff614. Clase A: sin librerias nuevas, migraciones ni cambios de modelo de datos, rutas, autorizacion o calculos.",
+    "El versionado usa un prefijo de SHA-256 (12 hex) en ?v=; Cache-Control: no-cache (no no-store) para permitir la revalidacion por ETag de los recursos no versionados (fuentes, logos).",
+    "El entorno local no tiene PostgreSQL ni Docker: la suite completa y la cobertura (--cov-fail-under=85) las valida el CI del PR #181 (Tests: success); localmente se corrieron las pruebas unitarias que no requieren base de datos.",
+    "Los 12 fallos de la suite unit local son preexistentes de entorno (test_executive_dashboard_service/render exigen base de datos; el content-type font/woff2 en Windows), verificados identicos en main.",
+    "AC-1, AC-5 y AC-6 requieren validacion visual humana (verification: both); la parte automatizada queda cubierta por las pruebas nuevas.",
+    "Sin secretos, credenciales ni datos personales reales en el repositorio, pruebas ni evidencia."
+  ],
+  "migrations_included": false
+}

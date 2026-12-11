@@ -1,0 +1,73 @@
+schema_version: 1
+task:
+  id: CRM-UI-3-SEGUIMIENTO-Y-CACHE
+  title: 'Antes de pruebas TPI: estudios en Seguimiento, estilos al día al desplegar y ficha en celular'
+  objective: 'Antes de que TPI pruebe el CRM: un estudio de pensión guardado queda a la vista en el Seguimiento
+    del lead, cada despliegue se ve de inmediato sin forzar la recarga y la ficha del lead no se desborda
+    en celular. Tres problemas verificados en AWS DEV el 2026-12-10.'
+  source:
+    type: story
+    ref: Definida con el asistente de tareas el 2026-12-10
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Ficha del lead, «Seguimiento y Notas Internas»: cada estudio de pensión guardado del
+      lead aparece como «Estudio de pensión guardado», con fecha y hora dd/mm/aaaa HH:MM de Chile de su
+      último guardado, autor, número de simulaciones y enlace «Abrir», ordenado con los demás eventos.'
+    verification: both
+  - id: AC-2
+    description: La entrada se arma solo con la lectura de tpi.estudios_pension que usa la tarjeta «Estudios
+      de pensión»; no lee tpi.auditoria. Un estudio actualizado aparece una vez y uno eliminado deja de
+      aparecer. La ve quien ya ve la tarjeta; sin nombre del cliente, fechas de nacimiento, saldo ni cifras.
+    verification: automated
+  - id: AC-3
+    description: Si la lectura de estudios falla, la ficha y el resto del Seguimiento se muestran igual
+      y la tarjeta conserva su aviso de error. «Simulación generada» al descargar el PDF y las demás entradas
+      no cambian.
+    verification: automated
+  - id: AC-4
+    description: 'Cada enlace a CSS y JS de las plantillas lleva una versión derivada del contenido del
+      archivo (cambia si el archivo cambia, igual si no) y las respuestas de /static llevan Cache-Control:
+      no-cache. Con pruebas automáticas, incluidas las fuentes y los logos que siguen cargando.'
+    verification: automated
+  - id: AC-5
+    description: Tras desplegar, un navegador que ya había abierto la versión anterior muestra los estilos
+      nuevos en la primera carga, sin Ctrl+F5.
+    verification: both
+  - id: AC-6
+    description: 'Ficha del lead a 375px sin desplazamiento horizontal (ancho de página 375), con un correo
+      de 40 caracteres y notas de seguimiento con una palabra o dirección web larga: el texto se parte
+      dentro de su tarjeta. A 1280px la ficha se ve igual que hoy.'
+    verification: both
+  constraints:
+  - Sin librerías nuevas, migraciones ni cambios de modelo de datos, rutas, autorización o cálculos; sin
+    tocar deployment/, Dockerfile ni .github/.
+  - 'Los eventos de auditoría estudio_pension_* siguen sin mostrarse ni leerse (CRM-SIM-3 AC-12): el Seguimiento
+    muestra los estudios guardados que existen.'
+  - Usar el diseño de línea de tiempo y los tokens existentes; el baseline de tests/unit/test_quality_gates.py
+    no crece (separar en funciones si hace falta).
+  - 'Desborde visto en DEV el 2026-12-10: .detail-grid-v2 mide 303px y su columna 347px por un correo
+    largo en «Contacto» (página 383px); en otra ficha, notas de .timeline-item (377px).'
+  - Sin datos personales reales en pruebas, evidencia ni capturas.
+  dependencies: []
+  risk:
+    level: low
+    notes: Ficha del lead, plantillas, CSS y servido de estáticos; sin datos ni autorización nuevos. El
+      Seguimiento usa la misma lectura y alcance que la tarjeta de estudios.
+  status: closed
+closure:
+  closed_at: '2026-12-11T21:31:22Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-UI-3-SEGUIMIENTO-Y-CACHE
+  release:
+    release_sha: f2e64ee7ea18242000d8fabac2654a93746dd445
+    pr_number: 181
+    application_version: h3-crm-ui-3-seguimiento-cache-f2e64ee-domainlocked-r1
+    bundle_sha256: 02b4bdbaac80c943fde1383096c13c73c0e7e6eebdb701fd616115abdd25b630
+    lkg: h3-crm-ui-2-estudio-y-fechas-8d5c8a1-domainlocked-r1
+    deployment: success
+    deployed_commit: f2e64ee7ea18242000d8fabac2654a93746dd445
+    verification: PASS
+  rework_rounds: 0
