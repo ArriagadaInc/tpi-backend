@@ -748,6 +748,7 @@ select:focus {
   border-radius: var(--radius-card);
   padding: var(--space-4);
   box-shadow: var(--shadow-1);
+  min-width: 0;
 }
 
 .info-card-v2 h3,
@@ -769,11 +770,13 @@ select:focus {
   color: var(--muted);
   margin-bottom: var(--space-1);
   font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
 }
 
 .info-card-v2 dd {
   margin: 0;
   font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
 }
 
 .story-card,
@@ -799,6 +802,7 @@ select:focus {
   line-height: 1.7;
   color: #334155;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .empty-inline,
@@ -849,6 +853,20 @@ select:focus {
   white-space: pre-wrap;
   line-height: 1.65;
   color: #334155;
+  overflow-wrap: anywhere;
+}
+
+.timeline-study-link {
+  margin-top: var(--space-2);
+  display: inline-block;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.timeline-study-link:hover {
+  text-decoration: underline;
 }
 
 .timeline-simulation-note {

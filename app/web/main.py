@@ -9,7 +9,9 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.responses import Response
 from starlette.templating import Jinja2Templates
+from starlette.types import Scope
 
 from app.api.abuse import InMemoryRateLimiter
 from app.auth import build_auth_provider
@@ -26,10 +28,25 @@ from app.web.routes.auth import router as auth_router
 from app.web.routes.dashboard import router as dashboard_router
 from app.web.routes.leads import router as leads_router
 from app.web.routes.simulador import router as simulador_router
+from app.web.static_assets import versioned_static_url
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
+
+
+class _NoCacheStaticFiles(StaticFiles):
+    """Sirve ``/static`` forzando revalidación (CRM-UI-3 AC-4).
+
+    ``Cache-Control: no-cache`` (no ``no-store``) deja que el navegador conserve el
+    recurso pero lo revalide en cada carga con el ETag; junto con la versión en la
+    URL de CSS/JS garantiza que un despliegue se vea en la primera carga.
+    """
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def create_web_app() -> FastAPI:
@@ -73,11 +90,12 @@ def create_web_app() -> FastAPI:
     app.state.templates.env.globals["can_simulate_sin_lead"] = (
         SimuladorService.can_simulate_sin_lead
     )
+    app.state.templates.env.globals["versioned_static"] = versioned_static_url
     app.state.web_env_label = "Ambiente DEV"
     app.state.web_cleanup_enabled = settings.is_test_lead_cleanup_enabled
     app.state.web_simulator_url = resolve_web_simulator_url()
     app.state.web_public_site_url = resolve_web_public_site_url()
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    app.mount("/static", _NoCacheStaticFiles(directory=str(STATIC_DIR)), name="static")
     app.include_router(auth_router)
     app.include_router(leads_router)
     app.include_router(dashboard_router)

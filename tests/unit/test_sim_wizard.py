@@ -321,7 +321,7 @@ def test_wizard_sin_cdn_ni_urls_externas_en_plantilla() -> None:
 def test_wizard_js_propio_existe_y_se_referencia_localmente() -> None:
     assert _WIZARD_JS.exists()
     contenido = _SIMULADOR_TEMPLATE.read_text(encoding="utf-8")
-    assert "/static/js/simulador_wizard.js" in contenido
+    assert "versioned_static('js/simulador_wizard.js')" in contenido
 
 
 def test_wizard_usa_azul_marino_de_la_ficha() -> None:
