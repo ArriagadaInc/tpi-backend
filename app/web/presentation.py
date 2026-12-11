@@ -121,8 +121,8 @@ def build_timeline_items(
     America/Santiago for a stable descending sort.
 
     The sort is deterministic: primary key is the timestamp (descending) and, on an exact
-    tie, a fixed source rank keeps assignment events before simulation events before
-    state-change events before agenda events before notes (``event`` < ``simulation`` <
+    tie, a fixed source rank keeps assignment, simulation, study, state-change, agenda
+    and note events in that order (``event`` < ``simulation`` < ``study`` <
     ``state_change`` < ``agenda`` < ``note``). Python's stable sort then preserves the
     repository's own deterministic ordering (``fecha_hora DESC, id_auditoria DESC``) for
     ties within a single source.
@@ -243,15 +243,55 @@ def build_timeline_items(
 _SOURCE_RANK: dict[str, int] = {
     "event": 0,
     "simulation": 1,
-    "state_change": 2,
-    "agenda": 3,
-    "note": 4,
+    "study": 2,
+    "state_change": 3,
+    "agenda": 4,
+    "note": 5,
 }
 
 
 def _timeline_sort_key(item: dict) -> tuple[datetime, int]:
     """Stable, deterministic sort key: timestamp desc, then fixed source rank asc."""
     return (item["timestamp"], -_SOURCE_RANK[item["kind"]])
+
+
+def build_study_timeline_items(estudios: list[dict]) -> list[dict]:
+    """Timeline items for saved pension studies (CRM-UI-3 AC-1/AC-2).
+
+    Built only from the same ``tpi.estudios_pension`` read that feeds the
+    «Estudios de pensión» card (``EstudioPensionService.listar_por_lead``), never
+    from ``tpi.auditoria``. Each saved study renders once as «Estudio de pensión
+    guardado» with the America/Santiago timestamp of its last save (``updated_at``),
+    its author and its number of simulations. A study that was deleted simply stops
+    appearing because this list only reflects the rows the repository returns.
+    """
+    items: list[dict] = []
+    for estudio in estudios:
+        timestamp = _to_santiago(estudio.get("updated_at"))
+        if timestamp is None:
+            continue
+        items.append(
+            {
+                "kind": "study",
+                "timestamp": timestamp,
+                "display_time": timestamp.strftime("%d/%m/%Y %H:%M"),
+                "author": estudio.get("creado_por_nombre") or estudio.get("creado_por_subject"),
+                "n_simulaciones": estudio.get("n_simulaciones"),
+                "id_estudio": estudio.get("id_estudio"),
+            }
+        )
+    return items
+
+
+def merge_timeline_items(base: list[dict], extra: list[dict]) -> list[dict]:
+    """Merge ``extra`` timeline items into ``base`` with the same stable sort.
+
+    Used to add study entries after the main timeline is built without growing
+    ``build_timeline_items`` (its length is pinned by the quality-gates baseline).
+    """
+    merged = [*base, *extra]
+    merged.sort(key=_timeline_sort_key, reverse=True)
+    return merged
 
 
 def _format_fecha_visible(value: object) -> str | None:

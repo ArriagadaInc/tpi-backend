@@ -312,6 +312,9 @@
                 {% elif item.accion == 'cita_no_asistio' %}
                   <div class="timeline-text">El lead no asistió a la reunión ({{ item.fecha_reunion }} con {{ responsable }})</div>
                 {% endif %}
+              {% elif item.kind == 'study' %}
+                <div class="timeline-text">Estudio de pensión guardado · {{ item.n_simulaciones }} {{ 'simulación' if item.n_simulaciones == 1 else 'simulaciones' }}</div>
+                <a class="timeline-study-link" href="/leads/{{ selected_lead_id }}/simulador?estudio={{ item.id_estudio }}">Abrir</a>
               {% else %}
                 <div class="timeline-text">{{ item.text }}</div>
                 {% if item.attachments or item.deleted_attachments %}

@@ -159,7 +159,7 @@ def test_toggle_lives_in_the_topbar_and_outside_any_form() -> None:
 
 def test_theme_script_runs_synchronously_before_the_stylesheet() -> None:
     head = _head(_rendered_pages()["leads"])
-    tag = re.search(r'<script[^>]*src="/static/js/theme\.js"[^>]*>', head)
+    tag = re.search(r'<script[^>]*src="/static/js/theme\.js\?v=[^"]*"[^>]*>', head)
     assert tag is not None
     assert "defer" not in tag.group(0)
     assert "async" not in tag.group(0)

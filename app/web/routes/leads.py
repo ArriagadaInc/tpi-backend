@@ -34,7 +34,9 @@ from app.services.xlsx_export import ExportLimitExceededError
 from app.web.agenda_presentation import build_lead_agenda_context, resolve_agenda_service
 from app.web.dependencies import build_service_for_web, resolve_estudio_pension_service
 from app.web.presentation import (
+    build_study_timeline_items,
     build_timeline_items,
+    merge_timeline_items,
     parse_lead_comments,
     state_history_cutover_notice,
 )
@@ -83,6 +85,13 @@ def _can_write(user: AuthenticatedUser | None) -> bool:
     if not user:
         return False
     return is_superuser(user.role) or user.role in _WRITE_ROLES
+
+
+def _can_simulate(user: AuthenticatedUser | None) -> bool:
+    """Whether the user may open the simulator and see the «Estudios de pensión» card."""
+    if not user:
+        return False
+    return is_superuser(user.role) or user.role in {"executive", "coordinator"}
 
 
 def _can_view_executive_dashboard(user: AuthenticatedUser | None) -> bool:
@@ -540,6 +549,36 @@ def _cargar_estudios_pension(
     return estudios, False
 
 
+def _build_detail_timeline(
+    service: Any,
+    request: Request,
+    lead_id: str,
+    notes: list[Any],
+    selected_lead: Any,
+    user: AuthenticatedUser | None,
+    estudios_pension: list[dict[str, Any]],
+    estudios_error: bool,
+) -> list[dict[str, Any]]:
+    """Línea de tiempo del detalle: eventos, notas, agenda y estudios guardados (AC-1..AC-3)."""
+    if selected_lead is None:
+        return []
+    events = service.get_lead_assignment_events(lead_id)
+    state_changes = service.get_lead_state_change_events(lead_id)
+    simulations = service.get_lead_simulation_events(lead_id)
+    agenda_events = _load_agenda_events(service, lead_id)
+    timeline_items = build_timeline_items(events, notes, state_changes, simulations, agenda_events)
+    # Los estudios guardados entran al Seguimiento solo para quien ya ve la tarjeta
+    # «Estudios de pensión» (AC-2) y solo cuando su lectura no falló (AC-3): un error
+    # deja la línea de tiempo intacta y la tarjeta conserva su aviso.
+    if _can_simulate(user) and not estudios_error:
+        timeline_items = merge_timeline_items(
+            timeline_items, build_study_timeline_items(estudios_pension)
+        )
+    if _attachments_enabled(request):
+        _attach_attachment_scan_statuses(service, lead_id, timeline_items)
+    return timeline_items
+
+
 def _resolve_detail_context(
     request: Request,
     lead_id: str,
@@ -560,20 +599,18 @@ def _resolve_detail_context(
     parsed_comments = parse_lead_comments(
         (selected_lead or {}).get("comentarios") if selected_lead else None
     )
-    timeline_items: list[dict[str, Any]] = []
-    if selected_lead is not None:
-        events = service.get_lead_assignment_events(lead_id)
-        state_changes = service.get_lead_state_change_events(lead_id)
-        simulations = service.get_lead_simulation_events(lead_id)
-        agenda_events = _load_agenda_events(service, lead_id)
-        timeline_items = build_timeline_items(
-            events, parsed_comments.notes, state_changes, simulations, agenda_events
-        )
-        if _attachments_enabled(request):
-            _attach_attachment_scan_statuses(service, lead_id, timeline_items)
-
     estudios_pension, estudios_error = _cargar_estudios_pension(
         request, lead_id, user, selected_lead
+    )
+    timeline_items = _build_detail_timeline(
+        service,
+        request,
+        lead_id,
+        parsed_comments.notes,
+        selected_lead,
+        user,
+        estudios_pension,
+        estudios_error,
     )
 
     app_settings = getattr(request.app.state, "settings", None)
@@ -582,7 +619,7 @@ def _resolve_detail_context(
         "request": request,
         "selected_user": user,
         "can_view_executive_dashboard": _can_view_executive_dashboard(user),
-        "can_simulate": bool(user) and (is_superuser(user.role) or user.role in {"executive", "coordinator"}),  # type: ignore[union-attr]
+        "can_simulate": _can_simulate(user),
         "active_nav": "leads",
         "can_write": _can_write(user),
         "can_assign": can_assign,
