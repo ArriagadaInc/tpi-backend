@@ -22,6 +22,26 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-11 - Harness: tarea CRM-UI-3-SEGUIMIENTO-Y-CACHE cerrada (DONE)
+
+- Titulo: Antes de pruebas TPI: estudios en Seguimiento, estilos al día al desplegar y ficha en celular
+- Evidencia: `evidence/CRM-UI-3-SEGUIMIENTO-Y-CACHE/` y `tasks/completed/CRM-UI-3-SEGUIMIENTO-Y-CACHE.yaml`.
+- release_sha: `f2e64ee7ea18242000d8fabac2654a93746dd445`
+- pr_number: `181`
+- application_version: `h3-crm-ui-3-seguimiento-cache-f2e64ee-domainlocked-r1`
+- bundle_sha256: `02b4bdbaac80c943fde1383096c13c73c0e7e6eebdb701fd616115abdd25b630`
+- lkg: `h3-crm-ui-2-estudio-y-fechas-8d5c8a1-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `f2e64ee7ea18242000d8fabac2654a93746dd445`
+- verification: `PASS`
+- Aceptado por el humano: AC-1, AC-5 y AC-6 en AWS DEV (nota «todo ok»). Mediciones previas del orquestador en DEV: el estudio guardado aparece en el Seguimiento del lead;
+  el navegador con el CSS anterior descargo el nuevo en la primera carga (`app.css?v=<hash>`, `/static` con `Cache-Control: no-cache`); la ficha del lead mide 375 px a 375 px
+  (antes 383 px) y sigue en tres columnas a 1280 px. Resuelve los dos hallazgos de CRM-UI-2 (estaticos sin version y estudio guardado fuera del Seguimiento).
+- Observado sin tarea: el enlace «Abrir» de la entrada «Estudio de pensión guardado» se ve como texto en negrita (sin color de enlace ni subrayado) y mide 31x20 px; funciona.
+  El Seguimiento muestra los estudios que existen (fecha del ultimo guardado): uno eliminado deja de verse.
+- Operacion: el orquestador paso a `blocked_guard` tras el merge porque expiro la sesion AWS (`tpi-dev`); sin escrituras en AWS. Se renovo con `aws login --profile tpi-dev --remote`
+  y al relanzar retomo desde PREPARING_DEPLOYMENT.
+
 ### 2026-12-10 - Harness: tarea CRM-UI-2-ESTUDIO-Y-FECHAS cerrada (DONE)
 
 - Titulo: Diseño antes de pruebas TPI: estudio de pensión coherente y fechas en día/mes/año

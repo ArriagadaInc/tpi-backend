@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-3-SEGUIMIENTO-Y-CACHE",
+  "created_at": "2026-12-11T20:16:29Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612112014-reviewer-supe4f25f",
+  "reviewed_sha": "0c65223a6497bb383becfc07e9c42c90b27dc7bb",
+  "reviewed_tree": "026adebfc9aed11e157eda207ccf1b3beef1775a",
+  "pr_number": 181,
+  "ci": {
+    "run_id": "48864751602",
+    "conclusion": "success",
+    "head_sha": "0c65223a6497bb383becfc07e9c42c90b27dc7bb",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "app/web/static/css/app.css",
+      "summary": "AC-1, AC-5 y AC-6 (verification: both) se prueban por contenido de CSS/plantilla y de cabeceras; la confirmacion visual a 375/1280 px y la primera carga tras desplegar quedan para la aceptacion humana en AWS DEV.",
+      "required_action": "Ninguna en revision de software; validar en AWS DEV."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "app/web/static_assets.py",
+      "summary": "static_asset_version devuelve 'dev' si el archivo no existe; las pruebas verifican que los activos reales de las plantillas existen y llevan version.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-01; base == origin/main 42ff614; PR MERGEABLE",
+      "result": "PASS"
+    },
+    {
+      "name": "ci_green_exact_sha: run 48864751602 success sobre 0c65223; 5 jobs pass (incluye cobertura >= 85)",
+      "result": "PASS"
+    },
+    {
+      "name": "diff_limitado_a_13 archivos dentro del scope; sin rutas, modelo, migraciones, dependencias, deployment/, Dockerfile ni .github/",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2/AC-3: estudios del Seguimiento salen solo de listar_por_lead (misma lectura de la tarjeta), gate _can_simulate, sin tpi.auditoria; item sin nombre de cliente, fechas ni cifras; si la lectura falla no se agregan entradas y el resto de la linea de tiempo queda igual",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: versioned_static con prefijo SHA-256 del contenido en base.html y simulador.html; /static con Cache-Control no-cache; logos e imagenes no versionados siguen cargando",
+      "result": "PASS"
+    },
+    {
+      "name": "_attach_attachment_scan_statuses ignora items kind study (solo procesa note)",
+      "result": "PASS"
+    },
+    {
+      "name": "orden determinista: rank study entre simulation y state_change; build_timeline_items sin crecer (baseline de quality gates)",
+      "result": "PASS"
+    },
+    {
+      "name": "sin_secretos_ni_PII_en_el_diff",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "AC-5 y AC-6 solo se confirman en un navegador real tras el despliegue: validar en la aceptacion humana a 375 y 1280 px, claro y oscuro, con un navegador que tenia la version anterior."
+  ]
+}
