@@ -693,6 +693,39 @@ grep -i "invalid\|error\|exception" logs/backoffice.log
 
 ---
 
+## 🔐 Escaneo de Secretos
+
+El CI corre un job **Secret Scan** (`.github/workflows/ci.yml` y `.github/workflows/publish-dev-ecr-images.yml`)
+sobre los archivos versionados con `detect-secrets` (herramienta fijada en `requirements/dev.lock`) y falla ante
+cualquier hallazgo que no esté en el baseline versionado `.github/secrets.baseline`, que solo contiene falsos
+positivos auditados.
+
+**Ante un hallazgo real (no un falso positivo):**
+
+1. **Primero se rota la credencial** comprometida (en AWS o donde corresponda). La rotación es tarea del humano
+   y va antes de cualquier limpieza.
+2. **Después se limpia**: se retira el secreto del código y del historial. Nunca se imprime el valor del secreto.
+
+**Reglas del baseline:**
+
+- El baseline solo se actualiza por **pull request**, y cada hallazgo nuevo se clasifica en la evidencia del PR
+  (archivo y línea, nunca el valor) como falso positivo con su razón.
+- Nunca se silencia una sospecha real: si un hallazgo parece un secreto real, el trabajo se detiene y se reporta
+  al humano.
+
+**Escaneo único del historial completo (recomendado; lo ejecuta el humano):**
+
+El job del CI revisa los archivos versionados actuales, no todo el historial de `git`. Se recomienda que el humano
+ejecute **una vez** en su equipo un escaneo de todo el historial con `gitleaks`:
+
+```bash
+gitleaks detect --source . --report-path gitleaks-report.json
+```
+
+(Este comando NO lo ejecuta el agente; queda como recomendación para el humano.)
+
+---
+
 ## ✅ Checklist de Seguridad
 
 ### Antes de Desplegar a Producción

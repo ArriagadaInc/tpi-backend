@@ -12,6 +12,7 @@ A feature is not complete merely because it works locally. Before a pull request
 - Ruff with the security (`S`), bugbear (`B`) and complexity (`C901`, `PLR0912`, `PLR0915`) rules, at the fixed thresholds described in [Static Quality: Security and Complexity Lint](#static-quality-security-and-complexity-lint).
 - Bandit at medium severity and confidence or higher.
 - `pip-audit` against the versioned runtime dependency lock.
+- Secret scan (`detect-secrets` in CI) against the versioned baseline (`.github/secrets.baseline`); a pull request that introduces a new secret fails.
 - Docker image build when the change affects the deployable application.
 - No secrets in code, logs, test data, or documentation.
 - Externalized environment configuration and safe stdout/stderr logging.
