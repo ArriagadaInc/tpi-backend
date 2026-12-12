@@ -20,6 +20,13 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ### ✨ Añadido
 
+- **Tablero de leads por estado con días en la cartera** (CRM-UI-4-TABLERO-LECTURA)
+  - En `/leads`, junto al icono de tema, un icono alterna entre la Lista (la vista vigente) y un Tablero tipo Kanban; la elección se recuerda en el navegador (sin elección se ve la Lista) y el icono solo aparece en `/leads`.
+  - El Tablero tiene una columna por estado en el orden del flujo (`Nuevo` → `Perdido`), con el nombre y el total real del estado; los 5 estados inactivos (`Cerrado`, `No interesado`, `Datos erróneos`, `No contactado`, `Perdido`) van plegados al final y se abren con un clic («Sin leads» si no hay).
+  - Cada tarjeta muestra nombre, edad, AFP, saldo y fecha de ingreso `dd/mm/aaaa`, abre la ficha del lead con la misma vuelta a la bandeja que la Lista y enmascara los datos personales con la misma regla que la Lista. En una esquina, un número muestra los días calendario en la cartera (hora de Chile, `0` el mismo día, mismo cálculo que el panel ejecutivo) con color por tramos 0-2/3-7/8-15/16-30/+30 solo en estados activos y texto accesible «N días en la cartera».
+  - El Tablero respeta los filtros y el orden de la Lista (búsqueda, AFP, estado, fechas, sin asignar, estancado, asesor, origen, fuente) y el alcance de cartera del Runner/Coordinador, todo en el servidor; con filtro de estado solo esa columna trae leads. Cada columna carga 20 tarjetas y «Ver más» trae las 20 siguientes sin recargar la página, con desplazamiento horizontal dentro de su contenedor en claro y oscuro (1280 px y 375 px).
+  - Solo lectura: ninguna ruta ni gesto cambia datos; sin librerías nuevas, migraciones ni cambios de autorización, y sin tocar `deployment/`, `Dockerfile` ni `.github/`. JS y CSS propios en `/static` con `versioned_static`, sin scripts inline.
+
 - **Escaneo de secretos en el CI** (CRM-CALIDAD-2-SECRETOS-CI)
   - Los workflows `ci.yml` y `publish-dev-ecr-images.yml` ganan un job `Secret Scan` que corre `detect-secrets`
     (herramienta fijada con versión exacta en `requirements/dev.lock`) sobre los archivos versionados y falla ante

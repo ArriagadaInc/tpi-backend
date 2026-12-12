@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ versioned_static('css/app.css') }}">
     <script defer src="https://unpkg.com/htmx.org@1.9.12"></script>
     <script defer src="{{ versioned_static('js/app.js') }}"></script>
+    <script defer src="{{ versioned_static('js/board.js') }}"></script>
   </head>
   <body>
     <header class="topbar">
@@ -42,6 +43,13 @@
         {% endif %}
       </div>
       <div class="topbar-user">
+        {# Solo en /leads: alterna entre la Lista y el Tablero (CRM-UI-4, AC-1). #}
+        {% if active_nav == 'leads' %}
+          <button type="button" class="icon-button board-toggle" data-board-toggle aria-pressed="false" aria-label="Cambiar entre lista y tablero de leads" title="Cambiar vista">
+            <svg class="icon icon-board" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <svg class="icon icon-list" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          </button>
+        {% endif %}
         {# aria-pressed is kept in sync by theme.js; the server always renders light. #}
         <button type="button" class="icon-button theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Cambiar entre tema claro y oscuro" title="Cambiar tema">
           <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>

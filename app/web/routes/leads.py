@@ -487,6 +487,115 @@ def _resolve_board_data(request: Request) -> dict[str, Any]:
     }
 
 
+def _board_return_url(current_query: dict[str, Any]) -> str:
+    """Build the return-to URL for board cards (no page: the board is not paginated)."""
+    return _build_query_url("/leads", current_query)
+
+
+def _attach_card_detail_urls(cards: list[Any], return_to_url: str) -> list[Any]:
+    """Attach a ``detail_url`` (with the return-to URL) to a list of board cards."""
+    out: list[Any] = []
+    for card in list(cards):
+        if not isinstance(card, dict):
+            out.append(card)
+            continue
+        item = dict(card)
+        lead_id = item.get("id_lead")
+        if lead_id:
+            item["detail_url"] = _build_query_url(f"/leads/{lead_id}", {"return_to": return_to_url})
+        out.append(item)
+    return out
+
+
+def _resolve_tablero_data(request: Request) -> dict[str, Any]:
+    """Resolve the read-only Kanban board context from the same filters as the list."""
+    service = _resolve_service(request)
+    user = _require_web_user(request)
+    params = request.query_params
+    filters = _parse_board_filters(params)
+
+    result = service.get_crm_tablero(
+        user=user,
+        search=filters["search"],
+        estado_lead=filters["estado"],
+        afp_id=filters["afp_id"],
+        date_from=filters["date_from"],
+        date_to=filters["date_to"],
+        sort_by=filters["sort_by"],
+        sort_direction=filters["sort_direction"],
+        asesor_id=filters["asesor_id"],
+        origen_lead=filters["origen"],
+        fuente_actual=filters["fuente"],
+        sin_asignar=filters["sin_asignar"],
+        estancado=filters["estancado"],
+    )
+    current_query = _build_board_current_query(params, filters)
+    return_to_url = _board_return_url(current_query)
+    columns: list[dict[str, Any]] = []
+    for column in result["columns"]:
+        cards = _attach_card_detail_urls(column["cards"], return_to_url)
+        item = {**column, "cards": cards}
+        if column["has_more"]:
+            item["more_url"] = _build_query_url(
+                "/leads/tablero/columna",
+                {**current_query, "estado": column["estado"], "offset": len(cards)},
+            )
+        columns.append(item)
+    return {
+        "columns": columns,
+        "current_filters": _build_board_current_filters(params, filters),
+    }
+
+
+def _resolve_tablero_columna_data(request: Request) -> dict[str, Any]:
+    """Resolve one column's next cards for the «Ver más» gesture (AC-7)."""
+    service = _resolve_service(request)
+    user = _require_web_user(request)
+    params = request.query_params
+    estado = normalize_crm_state_for_display(params.get("estado"))
+    if estado is None:
+        raise ValueError("estado invalido")
+    filters = _parse_board_filters(params)
+    offset_raw = params.get("offset")
+    try:
+        offset = max(0, int(offset_raw)) if offset_raw else 0
+    except ValueError:
+        offset = 0
+
+    result = service.get_crm_tablero_columna(
+        estado,
+        offset=offset,
+        user=user,
+        search=filters["search"],
+        afp_id=filters["afp_id"],
+        date_from=filters["date_from"],
+        date_to=filters["date_to"],
+        sort_by=filters["sort_by"],
+        sort_direction=filters["sort_direction"],
+        asesor_id=filters["asesor_id"],
+        origen_lead=filters["origen"],
+        fuente_actual=filters["fuente"],
+        sin_asignar=filters["sin_asignar"],
+        estancado=filters["estancado"],
+    )
+    current_query = _build_board_current_query(params, filters)
+    return_to_url = _board_return_url(current_query)
+    return {
+        "estado": result["estado"],
+        "cards": _attach_card_detail_urls(result["cards"], return_to_url),
+        "has_more": result["has_more"],
+        "next_offset": result["next_offset"],
+        "more_url": (
+            _build_query_url(
+                "/leads/tablero/columna",
+                {**current_query, "estado": result["estado"], "offset": result["next_offset"]},
+            )
+            if result["has_more"]
+            else None
+        ),
+    }
+
+
 def _build_return_to_url(request: Request) -> str:
     params = {
         key: value
@@ -703,6 +812,33 @@ def leads_board(request: Request):
     return request.app.state.templates.TemplateResponse(
         request,
         "leads_board.html",
+        {"request": request, **context},
+    )
+
+
+@router.get("/leads/tablero", response_class=HTMLResponse)
+def leads_tablero(request: Request):
+    if not _require_web_user(request):
+        return RedirectResponse(url="/login", status_code=307)
+    context = _resolve_tablero_data(request)
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "leads_tablero.html",
+        {"request": request, **context},
+    )
+
+
+@router.get("/leads/tablero/columna", response_class=HTMLResponse)
+def leads_tablero_columna(request: Request):
+    if not _require_web_user(request):
+        return RedirectResponse(url="/login", status_code=307)
+    try:
+        context = _resolve_tablero_columna_data(request)
+    except ValueError:
+        return PlainTextResponse("Estado invalido", status_code=400)
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "leads_tablero_columna.html",
         {"request": request, **context},
     )
 

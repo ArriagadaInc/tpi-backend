@@ -1,0 +1,16 @@
+{% for card in cards %}
+  {% include "lead_board_card.html" %}
+{% endfor %}
+{% if has_more %}
+  <button
+    type="button"
+    class="board-col-more"
+    id="col-{{ estado }}-more"
+    hx-swap-oob="true"
+    hx-get="{{ more_url }}"
+    hx-target="#col-{{ estado }}-cards"
+    hx-swap="beforeend"
+  >Ver más</button>
+{% else %}
+  <span id="col-{{ estado }}-more" hx-swap-oob="true"></span>
+{% endif %}
