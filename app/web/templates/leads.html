@@ -104,6 +104,9 @@
     {% include "leads_board.html" %}
   </section>
 
+  {# Tablero Kanban (CRM-UI-4): se carga por HTMX al alternar; oculto por defecto. #}
+  <div id="tablero-fragment"></div>
+
   {% if lead_not_found %}
     <section class="card empty-detail">
       <h3>No encontramos el lead solicitado</h3>

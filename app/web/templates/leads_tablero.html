@@ -1,0 +1,35 @@
+<section class="board-kanban" aria-label="Tablero de leads por estado">
+  <div class="board-kanban-scroll">
+    {% for column in columns %}
+      <div class="board-col{% if column.inactive %} board-col-collapsed{% endif %}" data-estado="{{ column.estado }}">
+        <button
+          type="button"
+          class="board-col-head"
+          aria-expanded="{{ 'false' if column.inactive else 'true' }}"
+          aria-controls="col-{{ column.estado }}-cards"
+        >
+          <span class="board-col-title">{{ column.label }}</span>
+          <span class="board-col-total pill pill-muted">{{ column.total }}</span>
+        </button>
+        <div class="board-col-cards" id="col-{{ column.estado }}-cards">
+          {% for card in column.cards %}
+            {% include "lead_board_card.html" %}
+          {% endfor %}
+          {% if not column.cards %}
+            <p class="board-col-empty">Sin leads</p>
+          {% endif %}
+        </div>
+        {% if column.has_more %}
+          <button
+            type="button"
+            class="board-col-more"
+            id="col-{{ column.estado }}-more"
+            hx-get="{{ column.more_url }}"
+            hx-target="#col-{{ column.estado }}-cards"
+            hx-swap="beforeend"
+          >Ver más</button>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
