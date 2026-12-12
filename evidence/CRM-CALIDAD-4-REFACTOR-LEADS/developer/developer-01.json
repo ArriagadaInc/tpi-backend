@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-CALIDAD-4-REFACTOR-LEADS",
+  "created_at": "2026-12-12T06:40:28Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612120607-developer-supaf5024",
+  "head_sha": "1697d20c129fe603445eea2cce24a69142ebc752",
+  "branch": "harness/CRM-CALIDAD-4-REFACTOR-LEADS-refactor-leads",
+  "pr_number": 185,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_quality_gates.py tests/unit/test_crm_calidad4_caracterizacion.py tests/unit/test_attachments_web.py tests/unit/test_leads_operational_filters.py tests/unit/test_h3_3_3_timeline_presentation.py tests/unit/test_h3_3_4_timeline_presentation.py tests/unit/test_sim_historial_timeline_presentation.py tests/unit/test_agenda_historial_timeline_presentation.py tests/unit/test_crm_ui3_timeline_presentation.py tests/unit/test_crm_perfiles_rbac.py --no-cov -q -> 174 passed. Suite unit completa local: 1403 passed, 12 failed preexistentes del entorno (11 executive_dashboard_* requieren PostgreSQL local, 1 test_typography_* por mime .woff2 en Windows). CI PR #185 sobre 1697d20: 6 jobs success (Lint & Format, Tests, Security Audit, Secret Scan, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_calidad4_caracterizacion.py (nuevo, 24 pruebas) commiteado en e834f24 ANTES de tocar el codigo. lead_comment_append: sin sesion (307), rol readonly (403 sin escribir), nota vacia (400), nota demasiado larga >1000 (400); el resto de ramas (solo texto, adjunto valido, rechazado por tipo/tamano/cantidad, CSRF, cartera, limite de tasa) ya estaba caracterizado en test_attachments_web.py. _resolve_board_data: 11 combinaciones de filtros parametrizadas (search, afp_id, estado, alias pendiente->nuevo, sort_by, sort_direction, asesor, origen, fuente, sin_asignar, estancado), defaults (created_at desc page 1), paginacion (prev/next, primera/ultima pagina, preservacion de filtros) y enlace de detalle. build_timeline_items: mezcla de las 5 fuentes con empate exacto (event < simulation < state_change < agenda < note), orden cronologico y orden estable dentro de una fuente. Los valores esperados salen de origin/main (e7a1c6e) y las 24 pruebas pasan sobre el codigo original."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "lead_comment_append se parte en _comment_error_response, _comment_success_redirect, _comment_request_size_gate (413/411), _comment_parse_form, _comment_csrf_gate, _comment_extract_files, _comment_append_text_only, _comment_rate_limit_gate (429), _comment_validate_attachments y _comment_append_with_files; conserva el orden de controles (sesion -> permiso -> tamano -> CSRF -> alcance de cartera -> limite de tasa -> validacion del adjunto) y la semantica de falla cerrada. _resolve_board_data se parte en _parse_board_filters, _build_board_current_query, _build_board_current_filters, _board_page_url y _attach_board_detail_urls. build_timeline_items se parte en _build_assignment_event_item, _build_state_change_item, _build_simulation_item, _build_agenda_item y _build_note_item. Cada funcion queda bajo 60 sentencias, complejidad 15 y 80 lineas (ruff C901/PLR0912/PLR0915 pasa sin noqa; test_quality_gates.py pasa). Las 24 pruebas de AC-1 y las regresiones (adjuntos, filtros, timeline, RBAC) pasan sin cambios."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Se elimina el noqa C901/PLR0912/PLR0915 de lead_comment_append y se retiran las entradas de lead_comment_append, _resolve_board_data y build_timeline_items del BASELINE de tests/unit/test_quality_gates.py. test_quality_gates.py pasa (4 passed) y no se agrega ningun noqa ni entrada nueva (ruff check app/ tests/ scripts/ deployment/ -> All checks passed)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Las pruebas existentes pasan sin modificarse (174 en los archivos afectados; suite unit completa 1403 passed con 12 fallos preexistentes del entorno: 11 executive_dashboard_* requieren PostgreSQL local y 1 test_typography_* por mime .woff2 en Windows, ambos pasan en CI). Sin dependencias nuevas (requirements/ y pyproject.toml no cambian). ruff, black, mypy y bandit pasan localmente; cobertura, pip-audit y docker build pasan en CI (6 jobs success). CHANGELOG.md actualizado en Unreleased (seccion Refactorizado). docs/BITACORA.md: la entrada de cierre la genera el cierre automatico del Harness."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_verification",
+      "evidence": "Comprobacion humana en AWS DEV (Socio, Coordinador y Runner: nota sin adjunto y con imagen/PDF, rechazo de un adjunto no permitido, tablero con filtros/orden/paginacion, historial con orden). Es un criterio humano: se verifica en VERIFYING tras el despliegue."
+    }
+  ],
+  "files_changed": [
+    "app/web/routes/leads.py (partir _resolve_board_data y lead_comment_append; retirar noqa)",
+    "app/web/presentation.py (partir build_timeline_items)",
+    "tests/unit/test_crm_calidad4_caracterizacion.py (nuevo: caracterizacion AC-1, 24 pruebas)",
+    "tests/unit/test_quality_gates.py (retirar 3 entradas del BASELINE)",
+    "CHANGELOG.md (entrada en Unreleased, seccion Refactorizado)"
+  ],
+  "assumptions": [
+    "Base origin/main e7a1c6e (revalidado al activar y al iniciar DEVELOPING). Worktree sobre e7a1c6e.",
+    "Refactor puro: mismas rutas, mensajes, estados HTTP, formulas, auditoria y permisos; sin cambios de comportamiento.",
+    "No se tocaron app/auth/**, el motor ni migraciones; app/simulador_pension/** no cambia (el Valor Futuro de la Opcion II queda como esta, correccion de CRM-SIM-3-ESTUDIO-PENSION).",
+    "docs/BITACORA.md: la entrada de cierre la genera el cierre automatico del Harness (no la escribe el Developer).",
+    "Sin secretos, credenciales ni datos personales reales en el repositorio, pruebas ni evidencia (ejemplos ficticios)."
+  ],
+  "migrations_included": false
+}

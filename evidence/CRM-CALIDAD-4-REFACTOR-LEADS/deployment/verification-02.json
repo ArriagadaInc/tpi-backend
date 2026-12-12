@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-CALIDAD-4-REFACTOR-LEADS",
+  "created_at": "2026-12-12T11:51:48Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612121150-deployer-sup9a2d08",
+  "verification_scope": "Verificacion final del release cb0a4f1: environment reconfirmado Ready/Green/Ok con la VersionLabel exacta; AC-5 aceptado por el humano (acceptance-01.json); AC-1..AC-4 automaticos; smoke y conteos de logs PASS en verification-01.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "cb0a4f18982f8c2ec5f48e030833ce8b25ce3c11",
+  "deployed_commit": "cb0a4f18982f8c2ec5f48e030833ce8b25ce3c11",
+  "application_version": "h3-crm-calidad-4-refactor-leads-cb0a4f1-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-calidad-4-refactor-leads-cb0a4f1-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-12T11:32:33Z",
+    "observed_at": "2026-12-12T11:52Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Eventos de verification-01 sin WARN ni error; sin cambios posteriores (DateUpdated sin variacion)."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "describe-environments reconfirma VersionLabel = aprobada; el resto de la cadena se verifico en verification-01 y deployment-01. No se inspecciono el contenedor en ejecucion."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200 (verification-01)"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200 (verification-01)"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200 (verification-01)"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login (verification-01)"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200 con Cache-Control: no-cache (verification-01)"
+    },
+    {
+      "name": "static_versioned_links",
+      "result": "PASS",
+      "observed": "login enlaza theme.js, app.css y app.js con ?v=<hash> (verification-01)"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna referencia a dominios legacy (verification-01)"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-12T11:31:59Z",
+    "method": "Conteos de verification-01 (aws_guard con --query length(events), sin leer lineas); no se repitieron."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde; publish run 48944198477 success."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "human",
+      "evidence": "acceptance-01.json: aceptado por el humano (approve.py accept)."
+    }
+  ],
+  "warnings": [],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": false,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

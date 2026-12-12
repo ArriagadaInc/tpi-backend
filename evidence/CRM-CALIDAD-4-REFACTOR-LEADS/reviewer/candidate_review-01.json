@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-CALIDAD-4-REFACTOR-LEADS",
+  "created_at": "2026-12-12T07:13:57Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612120710-reviewer-supb76b4b",
+  "release_sha": "cb0a4f18982f8c2ec5f48e030833ce8b25ce3c11",
+  "reviewed_tree": "c2eff109a1fc049386a667d5be672ea4e8f90900",
+  "release_tree": "c2eff109a1fc049386a667d5be672ea4e8f90900",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse release^{tree} = c2eff109..., igual al reviewed_tree de review-01 y al release_tree de merge-01; padre del squash = main previo e7a1c6e"
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "git fetch origin main; merge-base --is-ancestor release_sha FETCH_HEAD = 0"
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 48944198477: conclusion success, headSha = release_sha"
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ECR describe-images: app 851fc42e... y caddy bfeb0742... ACTIVE, tag = release_sha"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "describe-image-scan-findings app y caddy: status COMPLETE, findingSeverityCounts vacio (0 HIGH, 0 CRITICAL)"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "git diff --quiet vs release_sha sobre template y constructor: rc 0; build_domain_locked_bundle con digests del candidate: sha256 05d2d950... identico, 4917 bytes"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "zip con solo docker-compose.yml; sin clave build ni dominio legado; imagenes por digest"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object: ChecksumSHA256 BdLZUF7g... FULL_OBJECT, ContentLength 4917, igual al base64 del sha256 reconstruido"
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions: SourceBundle bucket+key = s3 del candidate, UNPROCESSED"
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "commit -> digests -> bundle sha256 -> key S3 (contiene el sha256) -> AV label (contiene short SHA cb0a4f1)"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments: VersionLabel = LKG h3-crm-ui-3-seguimiento-cache-f2e64ee-domainlocked-r1, Ready/Green/Ok"
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV del LKG existe con SourceBundle key igual al de candidate-01"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "ECR describe-images: app ff43fffc... y caddy e300f398... ACTIVE"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "Inspeccion estructural: el compose reconstruido usa referencias a variables, sin valores sensibles literales; candidate-01 sin credenciales ni URLs prefirmadas. Sin scan auxiliar humano; limitacion declarada: no se ejecutaron busquedas por shell de secretos."
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "smoke con rutas publicas y autenticadas, CSS servido, identidad runtime, log_counts y aceptacion humana AC-5"
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "un unico update-environment con --version-label; sin option-settings, template, platform ni tier"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "inspeccion del plan contra policies.yaml del Deployer en DEPLOYING; no se ejecuto dry-run"
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "un comando de promocion; espera por polling de solo lectura"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "rollback version-only al LKG nombrado, max_attempts 1, condicionado a rollback_authorization"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "ninguna operacion IAM/DNS/secretos/migraciones; change_class A sin cambios de base de datos"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "smoke con conteos solamente en logs"
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "S3 y AV ya creados y verificados; el environment no cambio (VersionLabel = LKG)"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "rollback_plan.conditions: un defecto funcional o visual no autoriza rollback"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "tasks/current.yaml",
+      "summary": "AC-5 (notas con y sin adjuntos, tablero e historial de leads con Socio, Coordinador y Runner) requiere aceptacion humana en AWS DEV; el Harness no puede verificarla.",
+      "required_action": "El humano la valida tras el deploy."
+    },
+    {
+      "id": "C2",
+      "severity": "info",
+      "file": "evidence/CRM-CALIDAD-4-REFACTOR-LEADS/deployment/candidate-01.json",
+      "summary": "El bundle del artifact del publish usa el template no domain-locked y no es el desplegable; el desplegable es el domain-locked reconstruido con los digests del manifest.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Posible falsa alarma del indicador de secretos en logs de acceso de Caddy (riesgo conocido).",
+    "Refactor de la ruta de notas y adjuntos con datos personales: validar en la aceptacion humana AC-5."
+  ]
+}
