@@ -22,6 +22,27 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-11 - Escaneo de secretos en el CI (CRM-CALIDAD-2-SECRETOS-CI, en desarrollo)
+
+- Titulo: Calidad 2: escaneo de secretos en el CI.
+- Objetivo: job `Secret Scan` en el CI y en la publicacion que falle ante un secreto nuevo, con herramienta fijada y
+  baseline de falsos positivos revisado, y documentar como actuar ante un hallazgo.
+- Herramienta: `detect-secrets==1.5.0` en `requirements/dev.lock` (con `requests==2.34.2` y `certifi==2026.11.20`);
+  `requirements/runtime.lock` y la imagen Docker no cambian. Sin acciones de terceros ni descarga de binarios.
+- Baseline: `.github/secrets.baseline` generado sobre `origin/main`, con rutas normalizadas a `/` y cada hallazgo
+  marcado `is_secret: false`. Cubre codigo, tests, config y CI; se excluyen `evidence/`, `tasks/` y `progress/`
+  (cambian por tarea y no pueden contener secretos por la validacion del propio Harness).
+- Job `secret-scan` en `ci.yml` y `publish-dev-ecr-images.yml` (como puerta de `publish`): corre
+  `detect-secrets scan --no-verify` y compara los `hashed_secret` contra el baseline; falla si aparece un secreto nuevo.
+- Sin sospechas reales: los hallazgos iniciales son placeholders de tests/CI (`test_password`, `ci-not-a-secret`,
+  `local-demo-*`), hashes/digestos publicos y ejemplos de documentacion.
+- Ajuste de codificacion: el baseline original se genero en Windows con cp1252 y omitio 4 hallazgos `Secret Keyword`
+  en lineas con caracteres no ASCII (`docs/H3_3_4_REQUIREMENTS_MATRIX.md:156`, `docs/QUICKSTART_UPDATED.md:609`,
+  `docs/SEGURIDAD.md:420` y `docs/SEGURIDAD.md:810`). El baseline se regenero con `PYTHONUTF8=1` (69 hallazgos, 4
+  nuevos), todos falsos positivos de documentacion: referencia a un nombre de variable de entorno en la matriz de
+  requisitos, un ejemplo de lo que NO hacer con un valor de demostracion, y placeholders SQL y de Secrets Manager.
+  El job queda en 0 hallazgos nuevos. Documentado el procedimiento Windows en `docs/SEGURIDAD.md`.
+
 ### 2026-12-11 - Harness: tarea CRM-UI-3-SEGUIMIENTO-Y-CACHE cerrada (DONE)
 
 - Titulo: Antes de pruebas TPI: estudios en Seguimiento, estilos al día al desplegar y ficha en celular

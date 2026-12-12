@@ -115,6 +115,54 @@ jobs:
       - name: Run bandit
         run: bandit -r app/ --severity-level medium --confidence-level medium
 
+  secret-scan:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --requirement requirements/dev.lock
+          python -m pip install --no-deps -e .
+
+      - name: Scan for secrets
+        run: |
+          detect-secrets scan --no-verify --exclude-files '^(evidence|tasks|progress)|secrets\.baseline$' > /tmp/secrets.current.json
+          python - <<'PY'
+          import json
+          import sys
+
+          with open('.github/secrets.baseline', encoding='utf-8') as handle:
+              baseline = json.load(handle)
+          with open('/tmp/secrets.current.json', encoding='utf-8') as handle:
+              current = json.load(handle)
+
+          known = {
+              item['hashed_secret']
+              for findings in baseline['results'].values()
+              for item in findings
+          }
+          new_findings = [
+              (item['filename'], item['line_number'], item['type'])
+              for findings in current['results'].values()
+              for item in findings
+              if item['hashed_secret'] not in known
+          ]
+          if new_findings:
+              for filename, line, secret_type in sorted(new_findings):
+                  print(f'Nuevo secreto no auditado: {filename}:{line} ({secret_type})')
+              sys.exit(1)
+          print('Secret scan: sin hallazgos nuevos.')
+          PY
+
   docker-build:
     name: Docker Build
     runs-on: ubuntu-latest

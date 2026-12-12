@@ -20,6 +20,13 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ### ✨ Añadido
 
+- **Escaneo de secretos en el CI** (CRM-CALIDAD-2-SECRETOS-CI)
+  - Los workflows `ci.yml` y `publish-dev-ecr-images.yml` ganan un job `Secret Scan` que corre `detect-secrets`
+    (herramienta fijada con versión exacta en `requirements/dev.lock`) sobre los archivos versionados y falla ante
+    cualquier hallazgo que no esté en el baseline versionado `.github/secrets.baseline` (solo falsos positivos
+    auditados). Sin acciones de terceros ni descarga de binarios; `requirements/runtime.lock` y la imagen Docker no
+    cambian. Documentado en `docs/SEGURIDAD.md` y en la Definition of Done.
+
 - **Estudio de pensión con varias simulaciones, guardado e historial** (CRM-SIM-3-ESTUDIO-PENSION)
   - La herramienta pasa a llamarse **Estudio de pensión** en lo que ve el usuario (barra, botón del lead, título y encabezado). Junto a «Simular» aparece «Agregar al estudio de pensión», que acumula hasta 10 simulaciones de renta vitalicia inmediata sobre los mismos datos fijos (sexo y fecha de nacimiento del causante, grupo familiar, saldo y valor UF). La lista del estudio muestra por fila el número, la Opción (I sin aumento temporal, II con aumento), las condiciones y la pensión mensual en UF, con «Eliminar» por fila y «Limpiar estudio».
   - El estudio de trabajo viaja en el formulario (campos ocultos `estudio`, `estudio_huella` y `estudio_id`), sin estado en el servidor. El servidor recalcula todas las filas con el motor y la fecha de hoy (hora de Chile) y valida una huella de los datos fijos para impedir cambiarlos con un estudio en curso.
