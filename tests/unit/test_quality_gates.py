@@ -43,13 +43,10 @@ BASELINE: dict[str, int] = {
     "app/services/solicitud_service.py:SolicitudService.export_leads_xlsx": 102,
     "app/services/solicitud_service.py:SolicitudService.append_lead_comment_with_attachments": 83,
     "app/simulador_pension/api.py:simular": 113,
-    "app/web/presentation.py:build_timeline_items": 133,
     "app/web/routes/agenda.py:agenda_page": 98,
     "app/web/routes/dashboard.py:executive_dashboard": 113,
-    "app/web/routes/leads.py:_resolve_board_data": 123,
     "app/web/routes/leads.py:lead_assign": 98,
     "app/web/routes/leads.py:lead_status_update": 98,
-    "app/web/routes/leads.py:lead_comment_append": 305,
     "app/web/routes/simulador.py:_familia_desde": 96,
 }
 
