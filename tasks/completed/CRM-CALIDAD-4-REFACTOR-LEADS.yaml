@@ -1,0 +1,101 @@
+schema_version: 1
+task:
+  id: CRM-CALIDAD-4-REFACTOR-LEADS
+  title: 'Calidad 4: partir lead_comment_append, _resolve_board_data y build_timeline_items sin cambiar
+    el comportamiento'
+  objective: Partir lead_comment_append, _resolve_board_data y build_timeline_items en funciones pequenas
+    con pruebas de caracterizacion escritas antes, sin cambiar permisos, validaciones, mensajes ni orden
+    de los controles de seguridad, y retirar sus entradas de la deuda.
+  source:
+    type: story
+    ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas
+      de calidad.
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    verification: automated
+    description: 'Caracterizacion primero, en un commit anterior al refactor. lead_comment_append: una
+      prueba por cada rama observable (solo texto; con adjunto valido; adjunto rechazado por tipo, por
+      tamano y por cantidad; nota vacia o demasiado larga; CSRF invalido; sin sesion; rol sin permiso;
+      lead fuera de la cartera del usuario; falla del almacenamiento; limite de tasa), con estado HTTP,
+      mensaje flash, redireccion y efectos (nota guardada, adjunto subido o no, auditoria). _resolve_board_data:
+      los filtros, el orden y la paginacion con al menos 8 combinaciones. build_timeline_items: el orden
+      estable con mezclas de notas, cambios de estado, simulaciones y agenda, incluido un empate exacto.
+      Los valores esperados salen del codigo de origin/main antes de tocarlo.'
+  - id: AC-2
+    verification: automated
+    description: Refactor. lead_comment_append, _resolve_board_data y build_timeline_items se parten en
+      funciones con nombre, cada una de 60 sentencias, complejidad 15 y 80 lineas como maximo. El orden
+      de los controles de seguridad (sesion, permiso, CSRF, alcance de cartera, limites del adjunto, antivirus)
+      y su semantica de falla cerrada no cambian; una prueba por control demuestra que sigue denegando.
+      Las pruebas de AC-1 pasan sin cambios.
+  - id: AC-3
+    verification: automated
+    description: Deuda retirada. Se eliminan el noqa de lead_comment_append y las entradas de lead_comment_append,
+      _resolve_board_data y build_timeline_items del BASELINE de tests/unit/test_quality_gates.py; las
+      pruebas de CRM-CALIDAD-1 pasan; no se agrega ningun noqa ni entrada nueva.
+  - id: AC-4
+    verification: automated
+    description: Nada se rompe. Todas las pruebas existentes pasan sin modificarse (si una cambia, se
+      lista con el motivo); sin dependencias nuevas; formato, lint, tipos y auditoria de seguridad pasan;
+      cobertura sin bajar de 85%. CHANGELOG.md y docs/BITACORA.md.
+  - id: AC-5
+    verification: human
+    description: 'Comprobacion en AWS DEV con un Socio, un Coordinador y un Runner: agregar una nota sin
+      adjunto y otra con una imagen y un PDF; un adjunto no permitido se rechaza con el mismo mensaje
+      de siempre; el tablero de leads con filtros, orden y paginacion se ve igual; el historial del lead
+      mantiene el orden.'
+  constraints:
+  - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar
+    desde ramas o worktrees antiguos.'
+  - 'Refactor puro: no cambia el comportamiento. Mismas rutas, mismos mensajes, mismas formulas, mismos
+    PDF, misma auditoria y mismos permisos. Si ves un error o una mejora, NO la mezcles: anotala en la
+    evidencia. En particular, el Valor Futuro de la Opcion II se queda como esta (su correccion pertenece
+    a CRM-SIM-3-ESTUDIO-PENSION).'
+  - 'Seguridad primero: no cambies, reordenes ni elimines ningun control de seguridad, permiso, limite
+    o validacion de los adjuntos y las notas; una prueba por control debe existir ANTES del refactor.
+    No tocar app/auth/**, el motor ni la migracion.'
+  - Escribe y commitea las pruebas de caracterizacion (AC-1) ANTES de tocar el codigo y comprueba que
+    pasan sobre el codigo original.
+  - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
+  - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo
+    en docs/**. (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control
+    (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json), nunca dentro
+    del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4) Ningun
+    comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos sueltos
+    en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la ruta literal
+    del worktree (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas de un worktree
+    de Developer, retira el viejo con scripts/harness/worktree.py remove antes de commitear. Un DENIED
+    es definitivo: detenerse y reportar.'
+  dependencies:
+  - CRM-CALIDAD-1-REGLAS-LINT
+  risk:
+    level: medium
+    notes: 'Toca el manejo de notas y adjuntos de leads, que tiene controles de seguridad y datos personales.
+      Riesgos: perder o reordenar un control (cubierto con una prueba por control antes del cambio y la
+      revision de seguridad del Reviewer) y un cambio sutil de mensaje o de orden (cubierto con la caracterizacion
+      y la comparacion humana). Rollback: version-only.'
+  scope:
+    paths:
+    - app/web/routes/leads.py
+    - app/web/presentation.py
+    - tests/**
+    - CHANGELOG.md
+    - docs/BITACORA.md
+  status: closed
+closure:
+  closed_at: '2026-12-12T11:52:08Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-CALIDAD-4-REFACTOR-LEADS
+  release:
+    release_sha: cb0a4f18982f8c2ec5f48e030833ce8b25ce3c11
+    pr_number: 185
+    application_version: h3-crm-calidad-4-refactor-leads-cb0a4f1-domainlocked-r1
+    bundle_sha256: 05d2d9505ee0560bb72ef29d4e94f6009416d16783d40e6699d9204c57551acf
+    lkg: h3-crm-ui-3-seguimiento-cache-f2e64ee-domainlocked-r1
+    deployment: success
+    deployed_commit: cb0a4f18982f8c2ec5f48e030833ce8b25ce3c11
+    verification: PASS
+  rework_rounds: 0

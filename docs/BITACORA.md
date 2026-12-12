@@ -22,6 +22,30 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-12 - Harness: tarea CRM-CALIDAD-4-REFACTOR-LEADS cerrada (DONE)
+
+- Titulo: Calidad 4: partir lead_comment_append, _resolve_board_data y build_timeline_items sin cambiar el comportamiento
+- Evidencia: `evidence/CRM-CALIDAD-4-REFACTOR-LEADS/` y `tasks/completed/CRM-CALIDAD-4-REFACTOR-LEADS.yaml`.
+- release_sha: `cb0a4f18982f8c2ec5f48e030833ce8b25ce3c11`
+- pr_number: `185`
+- application_version: `h3-crm-calidad-4-refactor-leads-cb0a4f1-domainlocked-r1`
+- bundle_sha256: `05d2d9505ee0560bb72ef29d4e94f6009416d16783d40e6699d9204c57551acf`
+- lkg: `h3-crm-ui-3-seguimiento-cache-f2e64ee-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `cb0a4f18982f8c2ec5f48e030833ce8b25ce3c11`
+- verification: `PASS`
+- AC-5 (verificacion humana): los pasos los ejecuto Claude (orquestador interactivo) en el navegador, con
+  sesiones de DEV que el humano inicio (Socio, Coordinador y Runner); el humano acepto con `approve.py accept`.
+  En los tres perfiles: nota sola, nota con imagen y PDF (ver y descargar), adjunto no permitido rechazado sin
+  guardar nada, bandeja con filtros y orden, e historial en orden. Lead fuera de cartera: 404 (Coordinador y
+  Runner). Limites: los adjuntos se cargaron por script en el campo de archivos (no se probo el selector), no
+  hubo comparacion lado a lado con la version anterior y la paginacion no aplica al Coordinador (3 leads).
+- Cambio: `lead_comment_append`, `_resolve_board_data` y `build_timeline_items` partidas en funciones pequenas,
+  con 25 pruebas de caracterizacion escritas antes. El PR 185 no agrego entrada de bitacora (la pedia AC-4):
+  queda registrada aqui.
+- Observado en DEV, anterior al refactor (no se corrige en esta tarea): dos notas del mismo minuto se muestran
+  con la mas antigua primero; al rechazarse un adjunto se pierde el texto escrito en la caja de la nota.
+
 ### 2026-12-12 - Harness: tarea CRM-CALIDAD-2-SECRETOS-CI cerrada (DONE)
 
 - Titulo: Calidad 2: escaneo de secretos en el CI
