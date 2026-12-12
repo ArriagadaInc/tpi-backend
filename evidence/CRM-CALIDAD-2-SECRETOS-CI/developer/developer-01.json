@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-CALIDAD-2-SECRETOS-CI",
+  "created_at": "2026-12-12T04:58:52Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612120441-developer-sup0bcae8",
+  "head_sha": "e76b94dbb4d86d9aa2d1c71139a8a1b7659312e8",
+  "branch": "harness/CRM-CALIDAD-2-SECRETOS-CI-secret-scan",
+  "pr_number": 183,
+  "change_class": "C",
+  "tests": {
+    "command": "Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_secret_scan_config.py --no-cov -x -q -> 4 passed. Verificacion del baseline: detect-secrets scan (con PYTHONUTF8=1) sobre el arbol con las exclusiones del workflow '^(evidence|tasks|progress)|secrets\\.baseline$' -> 69 hallazgos, 0 nuevos respecto de .github/secrets.baseline. CI PR #183 sobre e76b94dbb4d8: 6 jobs success (Lint & Format, Tests, Security Audit, Secret Scan, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "ci.yml y publish-dev-ecr-images.yml ganan el job secret-scan (en publish es una puerta de publish via needs). Corre detect-secrets scan --no-verify sobre los archivos versionados y compara los hashed_secret contra .github/secrets.baseline; falla ante cualquier hallazgo que no este en el baseline. detect-secrets==1.5.0 agregado con version exacta en requirements/dev.lock (junto con sus dependencias nuevas requests==2.34.2 y certifi==2026.11.20, mismo formato nombre==version, sin hashes inventados), instalado con 'python -m pip install --requirement requirements/dev.lock' como el resto. Sin acciones de terceros ni descarga de binarios. requirements/runtime.lock y la imagen Docker no cambian."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Baseline .github/secrets.baseline con 69 hallazgos, todos is_secret:false (solo falsos positivos). Los 65 originales son placeholders de tests/CI (contrasenas de test, valores ci-no-a-secret, local-demo-*), hashes/digestos publicos y ejemplos de documentacion. Los 4 agregados tras regenerar con UTF-8 (el CI en Linux lee UTF-8; el baseline original generado en Windows con cp1252 los omitio) son falsos positivos de documentacion, clasificados por archivo y linea, nunca el valor: docs/H3_3_4_REQUIREMENTS_MATRIX.md:156 (fila de la matriz de requisitos que referencia un nombre de variable de entorno como invariante de seguridad, no un valor); docs/QUICKSTART_UPDATED.md:609 (ejemplo de lo que NO hacer, con un valor de demostracion); docs/SEGURIDAD.md:420 (ejemplo SQL de creacion de usuario con contrasena de ejemplo); docs/SEGURIDAD.md:810 (ejemplo de Secrets Manager con un identificador ficticio). Ninguna sospecha real: no se copio, imprimio ni silencio ningun valor."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "tests/unit/test_secret_scan_config.py (nuevo, 4 pruebas): test_detecta_clave_aws_y_clave_privada_sinteticas (clave de acceso AWS de prueba y encabezado de clave privada concatenados en tiempo de ejecucion, detectados como AWS Access Key y Private Key); test_archivo_limpio_sin_hallazgos (archivo limpio sin hallazgos); test_baseline_versionado_es_json_valido_y_solo_falsos_positivos (baseline JSON valido version 1.5.0, todos los hallazgos is_secret:false y con hashed_secret); test_ci_usa_el_baseline_versionado (el job usa .github/secrets.baseline y excluye el propio baseline). Pasan localmente (4 passed) y en el CI (Tests: success)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "docs/ENGINEERING_STANDARDS.md (Definition of Done: secret scan en CI contra el baseline versionado); docs/SEGURIDAD.md (seccion Escaneo de Secretos: ante un hallazgo real primero se rota la credencial y despues se limpia; el baseline solo se actualiza por PR con la razon; recomendacion de que el humano corra una vez gitleaks sobre el historial, con el comando, sin ejecutarlo el agente; y el procedimiento para regenerar el baseline en Windows con PYTHONUTF8=1); CHANGELOG.md (entrada en Unreleased); docs/BITACORA.md (entrada de la tarea con el ajuste de codificacion)."
+    }
+  ],
+  "files_changed": [
+    ".github/workflows/ci.yml (job secret-scan)",
+    ".github/workflows/publish-dev-ecr-images.yml (job secret-scan como puerta de publish)",
+    ".github/secrets.baseline (nuevo: 69 falsos positivos auditados, regenerado con UTF-8)",
+    "requirements/dev.lock (detect-secrets==1.5.0, requests==2.34.2, certifi==2026.11.20)",
+    "tests/unit/test_secret_scan_config.py (nuevo: 4 pruebas del detector y del baseline)",
+    "docs/ENGINEERING_STANDARDS.md (DoD: secret scan)",
+    "docs/SEGURIDAD.md (seccion Escaneo de Secretos + regeneracion Windows)",
+    "docs/BITACORA.md (entrada de la tarea)",
+    "CHANGELOG.md (entrada en Unreleased)"
+  ],
+  "assumptions": [
+    "Base origin/main c95cb20. Clase C (infraestructura/CI) sin despliegue: deploy_required false, tras el merge la tarea pasa a DONE.",
+    "allow_lockfile_update se uso solo para agregar detect-secrets y sus dependencias nuevas a requirements/dev.lock; requirements/runtime.lock, pyproject.toml y la imagen Docker no cambian.",
+    "El baseline se regenero ejecutando detect-secrets scan con PYTHONUTF8=1 (la codificacion UTF-8 que usa el CI en Linux). En Windows, la codificacion por defecto (cp1252) ocultaba 4 hallazgos en lineas con caracteres no ASCII; documentado en docs/SEGURIDAD.md.",
+    "Los 4 hallazgos nuevos son frases de documentacion, no secretos reales; no hay ninguna sospecha real que reportar (ningun valor fue copiado ni impreso).",
+    "Sin secretos, credenciales ni datos personales reales en el repositorio, pruebas ni evidencia."
+  ],
+  "migrations_included": false
+}

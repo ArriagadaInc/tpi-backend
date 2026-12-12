@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-CALIDAD-2-SECRETOS-CI",
+  "created_at": "2026-12-12T05:09:38Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612120508-deployer-supf8b193",
+  "pr_number": 183,
+  "reviewed_sha": "e76b94dbb4d86d9aa2d1c71139a8a1b7659312e8",
+  "reviewed_tree": "e4dcabd9567730e105414412090b80262c43815f",
+  "release_sha": "2a3aba4ce00261d6b46de46cd0ffd202c17600a5",
+  "release_tree": "e4dcabd9567730e105414412090b80262c43815f",
+  "main_parent_sha": "c95cb206dfbbbb92dd2a3083ac595818426def26",
+  "method": "squash",
+  "match_head_commit_used": true
+}
