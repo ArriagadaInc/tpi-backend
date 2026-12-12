@@ -28,7 +28,12 @@ from fastapi.testclient import TestClient
 from app.auth.models import AuthenticatedUser, AuthenticationResult
 from app.config import Settings
 from app.web.main import create_web_app
-from app.web.presentation import FollowUpNote, build_timeline_items
+from app.web.presentation import (
+    FollowUpNote,
+    build_study_timeline_items,
+    build_timeline_items,
+    merge_timeline_items,
+)
 
 _TZ = ZoneInfo("America/Santiago")
 _LEAD_ID = "11111111-1111-1111-1111-111111111111"
@@ -317,3 +322,49 @@ def test_build_timeline_items_preserves_repository_order_within_a_source_on_tie(
     )
 
     assert [item["actor"] for item in items] == ["primero", "segundo"]
+
+
+def _estudio(updated_at: datetime) -> dict:
+    return {
+        "id_estudio": "11111111-1111-1111-1111-111111111111",
+        "updated_at": updated_at,
+        "creado_por_subject": "subject-ceo",
+        "creado_por_nombre": "Socio Demo",
+        "n_simulaciones": 3,
+    }
+
+
+def test_full_timeline_with_study_ranks_study_between_simulation_and_state_change() -> None:
+    """Con empate exacto, el tipo `study` entra entre `simulation` y `state_change`.
+
+    El estudio se agrega con ``merge_timeline_items`` (el mismo sort estable que el
+    resto de fuentes), asi que un empate exacto de las seis fuentes queda:
+    event < simulation < study < state_change < agenda < note.
+    """
+    momento = datetime(2026, 9, 5, 10, 0, tzinfo=_TZ)
+    base = build_timeline_items(
+        events=[{"fecha_hora": momento, "actor_subject": "s1"}],
+        notes=[_note("05/09/2026 10:00")],
+        state_changes=[{"fecha_hora": momento, "actor_subject": "s3"}],
+        simulations=[{"fecha_hora": momento, "actor_subject": "s2"}],
+        agenda_events=[
+            {
+                "fecha_hora": momento,
+                "actor_subject": "s4",
+                "accion": "cita_agendada",
+                "fecha_hora_nueva": momento,
+                "fecha_hora_anterior": None,
+            }
+        ],
+    )
+    study_items = build_study_timeline_items([_estudio(momento)])
+    merged = merge_timeline_items(base, study_items)
+
+    assert [item["kind"] for item in merged] == [
+        "event",
+        "simulation",
+        "study",
+        "state_change",
+        "agenda",
+        "note",
+    ]
