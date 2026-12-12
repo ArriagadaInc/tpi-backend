@@ -713,6 +713,20 @@ positivos auditados.
 - Nunca se silencia una sospecha real: si un hallazgo parece un secreto real, el trabajo se detiene y se reporta
   al humano.
 
+**Regenerar el baseline en Windows:**
+
+En Windows, `detect-secrets` lee los archivos con la codificación por defecto del sistema (cp1252) y puede no
+detectar hallazgos en líneas con caracteres no ASCII (acentos, tildes, emojis). El CI corre en Linux con UTF-8, así
+que ve esos hallazgos y el job fallaría si no están en el baseline. Para regenerar el baseline de forma que coincida
+con el CI, se ejecuta el escaneo con la variable de entorno `PYTHONUTF8=1`:
+
+```bash
+PYTHONUTF8=1 detect-secrets scan --no-verify --exclude-files '^(evidence|tasks|progress)|secrets\.baseline$' > .github/secrets.baseline
+```
+
+y luego se marca cada hallazgo nuevo como falso positivo auditado (`"is_secret": false`) con su razón, o se actualiza
+el baseline existente por pull request.
+
 **Escaneo único del historial completo (recomendado; lo ejecuta el humano):**
 
 El job del CI revisa los archivos versionados actuales, no todo el historial de `git`. Se recomienda que el humano

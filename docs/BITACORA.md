@@ -36,6 +36,12 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   `detect-secrets scan --no-verify` y compara los `hashed_secret` contra el baseline; falla si aparece un secreto nuevo.
 - Sin sospechas reales: los hallazgos iniciales son placeholders de tests/CI (`test_password`, `ci-not-a-secret`,
   `local-demo-*`), hashes/digestos publicos y ejemplos de documentacion.
+- Ajuste de codificacion: el baseline original se genero en Windows con cp1252 y omitio 4 hallazgos `Secret Keyword`
+  en lineas con caracteres no ASCII (`docs/H3_3_4_REQUIREMENTS_MATRIX.md:156`, `docs/QUICKSTART_UPDATED.md:609`,
+  `docs/SEGURIDAD.md:420` y `docs/SEGURIDAD.md:810`). El baseline se regenero con `PYTHONUTF8=1` (69 hallazgos, 4
+  nuevos), todos falsos positivos de documentacion: referencia a un nombre de variable de entorno en la matriz de
+  requisitos, un ejemplo de lo que NO hacer con un valor de demostracion, y placeholders SQL y de Secrets Manager.
+  El job queda en 0 hallazgos nuevos. Documentado el procedimiento Windows en `docs/SEGURIDAD.md`.
 
 ### 2026-12-11 - Harness: tarea CRM-UI-3-SEGUIMIENTO-Y-CACHE cerrada (DONE)
 
