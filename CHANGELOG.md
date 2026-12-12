@@ -42,6 +42,11 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
   - `_simulador_accion` (ruta del simulador) se parte en pasos con nombre: validar el formulario, calcular, responder con página o con PDF y auditar.
   - Pruebas de caracterización escritas ANTES del refactor (PDF por página/metadatos/páginas y ruta HTTP/auditoría) que fijan el comportamiento y pasan sin cambios. El `BASELINE` de `tests/unit/test_quality_gates.py` se reescribe con claves calificadas por clase (`ruta:Clase.nombre`) y una prueba nueva demuestra que dos métodos homónimos en clases distintas se miden por separado. Sin cambios de comportamiento, sin dependencias nuevas y sin cambios en `app/simulador_pension/**`.
 
+- **Partir `lead_comment_append`, `_resolve_board_data` y `build_timeline_items` sin cambiar el comportamiento** (CRM-CALIDAD-4-REFACTOR-LEADS)
+  - `lead_comment_append` (ruta de notas y adjuntos) se parte en pasos con nombre que conservan el orden de los controles de seguridad (sesión, permiso, tamaño de la petición, CSRF, alcance de cartera, límite de tasa y validación del adjunto): respuesta de error común, redirección de éxito, gate de tamaño, parseo del formulario, gate de CSRF, extracción de archivos, nota de solo texto, gate de límite de tasa, validación de adjuntos y nota con archivos. Sin cambios en rutas, mensajes, estados HTTP, auditoría ni permisos.
+  - `_resolve_board_data` se parte en parseo de filtros, construcción del query/filtros actuales, URL de paginación y enlazado de `detail_url`; `build_timeline_items` se parte en un constructor por fuente (asignación, cambio de estado, simulación, agenda y nota) manteniendo el orden estable y el desempate por fuente.
+  - Pruebas de caracterización escritas ANTES del refactor (`tests/unit/test_crm_calidad4_caracterizacion.py`) que fijan las ramas de la nota, los filtros/orden/paginación del tablero y el orden estable de la línea de tiempo, y pasan sin cambios. Se eliminan el `noqa` de `lead_comment_append` y sus tres entradas del `BASELINE` de `tests/unit/test_quality_gates.py` (que solo baja). Sin cambios de comportamiento, sin dependencias nuevas.
+
 ### 🐛 Corregido
 
 - **Desborde en celular y página sobrante del PDF del estudio** (CRM-SIM-3-AJUSTES)

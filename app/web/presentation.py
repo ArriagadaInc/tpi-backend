@@ -130,114 +130,132 @@ def build_timeline_items(
     items: list[dict] = []
 
     for event in events:
-        timestamp = _to_santiago(event.get("fecha_hora"))
-        if timestamp is None:
-            continue
-        items.append(
-            {
-                "kind": "event",
-                "timestamp": timestamp,
-                "display_time": timestamp.strftime("%d/%m/%Y %H:%M"),
-                "actor": event.get("actor_subject"),
-                "asesor_nombre": event.get("asesor_nombre"),
-                "estado_anterior": event.get("estado_anterior"),
-                "estado_nuevo": event.get("estado_nuevo"),
-            }
-        )
+        item = _build_assignment_event_item(event)
+        if item is not None:
+            items.append(item)
 
     for change in state_changes or []:
-        timestamp = _to_santiago(change.get("fecha_hora"))
-        if timestamp is None:
-            continue
-        items.append(
-            {
-                "kind": "state_change",
-                "timestamp": timestamp,
-                "display_time": timestamp.strftime("%d/%m/%Y %H:%M"),
-                "actor": change.get("actor_subject"),
-                "estado_anterior": change.get("estado_anterior"),
-                "estado_nuevo": change.get("estado_nuevo"),
-            }
-        )
+        item = _build_state_change_item(change)
+        if item is not None:
+            items.append(item)
 
     for sim in simulations or []:
-        timestamp = _to_santiago(sim.get("fecha_hora"))
-        if timestamp is None:
-            continue
-        entradas = _normalize_simulation_entradas(sim.get("entradas"))
-        resultado = _normalize_simulation_resultado(sim.get("resultado"))
-        # Legacy events predate SIM-EVIDENCIA-ENTRADAS: the view returns entradas and
-        # resultado as NULL, so only the root metadata survived. They are flagged so the
-        # template renders the honest note instead of the (empty) detail dropdown.
-        es_legacy = sim.get("entradas") is None and sim.get("resultado") is None
-        items.append(
-            {
-                "kind": "simulation",
-                "timestamp": timestamp,
-                "display_time": timestamp.strftime("%d/%m/%Y %H:%M"),
-                "actor": sim.get("actor_subject"),
-                "tipo_escenario": sim.get("tipo_escenario"),
-                "version_modelo": sim.get("version_modelo"),
-                "codigo_verificacion": sim.get("codigo_verificacion"),
-                "es_legacy": es_legacy,
-                "pension_uf": resultado["pension_uf"],
-                "renta_temporal_uf": resultado["renta_temporal_uf"],
-                "meses_diferidos": resultado["meses_diferidos"],
-                "entradas": entradas,
-                "resultado": resultado,
-            }
-        )
+        item = _build_simulation_item(sim)
+        if item is not None:
+            items.append(item)
 
     for agenda in agenda_events or []:
-        timestamp = _to_santiago(agenda.get("fecha_hora"))
-        if timestamp is None:
-            continue
-        fecha_hora_nueva = agenda.get("fecha_hora_nueva")
-        fecha_hora_anterior = agenda.get("fecha_hora_anterior")
-        # La fecha de la reunion es la nueva si existe; si no, la anterior
-        # (cancelada/realizada/no asistio no tienen fecha nueva).
-        reunion = fecha_hora_nueva if fecha_hora_nueva is not None else fecha_hora_anterior
-        items.append(
-            {
-                "kind": "agenda",
-                "timestamp": timestamp,
-                "display_time": timestamp.strftime("%d/%m/%Y %H:%M"),
-                "actor": agenda.get("actor_subject"),
-                "accion": agenda.get("accion"),
-                "responsable": agenda.get("responsable_nombre"),
-                "fecha_reunion": _format_agenda_time(reunion),
-                "fecha_anterior": _format_agenda_time(fecha_hora_anterior),
-            }
-        )
+        item = _build_agenda_item(agenda)
+        if item is not None:
+            items.append(item)
 
     for note in notes:
-        items.append(
-            {
-                "kind": "note",
-                "timestamp": _parse_note_timestamp(note.timestamp),
-                "display_time": note.timestamp,
-                "author": note.author,
-                "text": note.text,
-                "attachments": [
-                    {
-                        "attachment_type": mark.attachment_type,
-                        "attachment_id": mark.attachment_id,
-                        "scan_status": None,
-                    }
-                    for mark in note.attachments
-                ],
-                "deleted_attachments": [
-                    {
-                        "attachment_type": mark.attachment_type,
-                        "attachment_id": mark.attachment_id,
-                    }
-                    for mark in note.deleted_attachments
-                ],
-            }
-        )
+        items.append(_build_note_item(note))
 
     items.sort(key=_timeline_sort_key, reverse=True)
     return items
+
+
+def _build_assignment_event_item(event: dict) -> dict | None:
+    timestamp = _to_santiago(event.get("fecha_hora"))
+    if timestamp is None:
+        return None
+    return {
+        "kind": "event",
+        "timestamp": timestamp,
+        "display_time": timestamp.strftime("%d/%m/%Y %H:%M"),
+        "actor": event.get("actor_subject"),
+        "asesor_nombre": event.get("asesor_nombre"),
+        "estado_anterior": event.get("estado_anterior"),
+        "estado_nuevo": event.get("estado_nuevo"),
+    }
+
+
+def _build_state_change_item(change: dict) -> dict | None:
+    timestamp = _to_santiago(change.get("fecha_hora"))
+    if timestamp is None:
+        return None
+    return {
+        "kind": "state_change",
+        "timestamp": timestamp,
+        "display_time": timestamp.strftime("%d/%m/%Y %H:%M"),
+        "actor": change.get("actor_subject"),
+        "estado_anterior": change.get("estado_anterior"),
+        "estado_nuevo": change.get("estado_nuevo"),
+    }
+
+
+def _build_simulation_item(sim: dict) -> dict | None:
+    timestamp = _to_santiago(sim.get("fecha_hora"))
+    if timestamp is None:
+        return None
+    entradas = _normalize_simulation_entradas(sim.get("entradas"))
+    resultado = _normalize_simulation_resultado(sim.get("resultado"))
+    # Legacy events predate SIM-EVIDENCIA-ENTRADAS: the view returns entradas and
+    # resultado as NULL, so only the root metadata survived. They are flagged so the
+    # template renders the honest note instead of the (empty) detail dropdown.
+    es_legacy = sim.get("entradas") is None and sim.get("resultado") is None
+    return {
+        "kind": "simulation",
+        "timestamp": timestamp,
+        "display_time": timestamp.strftime("%d/%m/%Y %H:%M"),
+        "actor": sim.get("actor_subject"),
+        "tipo_escenario": sim.get("tipo_escenario"),
+        "version_modelo": sim.get("version_modelo"),
+        "codigo_verificacion": sim.get("codigo_verificacion"),
+        "es_legacy": es_legacy,
+        "pension_uf": resultado["pension_uf"],
+        "renta_temporal_uf": resultado["renta_temporal_uf"],
+        "meses_diferidos": resultado["meses_diferidos"],
+        "entradas": entradas,
+        "resultado": resultado,
+    }
+
+
+def _build_agenda_item(agenda: dict) -> dict | None:
+    timestamp = _to_santiago(agenda.get("fecha_hora"))
+    if timestamp is None:
+        return None
+    fecha_hora_nueva = agenda.get("fecha_hora_nueva")
+    fecha_hora_anterior = agenda.get("fecha_hora_anterior")
+    # La fecha de la reunion es la nueva si existe; si no, la anterior
+    # (cancelada/realizada/no asistio no tienen fecha nueva).
+    reunion = fecha_hora_nueva if fecha_hora_nueva is not None else fecha_hora_anterior
+    return {
+        "kind": "agenda",
+        "timestamp": timestamp,
+        "display_time": timestamp.strftime("%d/%m/%Y %H:%M"),
+        "actor": agenda.get("actor_subject"),
+        "accion": agenda.get("accion"),
+        "responsable": agenda.get("responsable_nombre"),
+        "fecha_reunion": _format_agenda_time(reunion),
+        "fecha_anterior": _format_agenda_time(fecha_hora_anterior),
+    }
+
+
+def _build_note_item(note: FollowUpNote) -> dict:
+    return {
+        "kind": "note",
+        "timestamp": _parse_note_timestamp(note.timestamp),
+        "display_time": note.timestamp,
+        "author": note.author,
+        "text": note.text,
+        "attachments": [
+            {
+                "attachment_type": mark.attachment_type,
+                "attachment_id": mark.attachment_id,
+                "scan_status": None,
+            }
+            for mark in note.attachments
+        ],
+        "deleted_attachments": [
+            {
+                "attachment_type": mark.attachment_type,
+                "attachment_id": mark.attachment_id,
+            }
+            for mark in note.deleted_attachments
+        ],
+    }
 
 
 _SOURCE_RANK: dict[str, int] = {

@@ -296,7 +296,6 @@ def test_build_timeline_items_sorts_chronologically_across_sources() -> None:
     """Con marcas distintas prevalece el orden cronologico descendente, no la fuente."""
     t1 = datetime(2026, 9, 5, 9, 0, tzinfo=_TZ)
     t2 = datetime(2026, 9, 5, 10, 0, tzinfo=_TZ)
-    t3 = datetime(2026, 9, 5, 11, 0, tzinfo=_TZ)
     items = build_timeline_items(
         events=[{"fecha_hora": t1, "actor_subject": "s1"}],
         notes=[_note("05/09/2026 11:00")],

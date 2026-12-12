@@ -337,66 +337,77 @@ def _pop_flash(request: Request) -> dict[str, str] | None:
     }
 
 
-def _resolve_board_data(request: Request) -> dict[str, Any]:
-    service = _resolve_service(request)
-    user = _require_web_user(request)
-    params = request.query_params
-    page = _parse_int(params.get("page"), 1)
-    page_size = 10
-    search = params.get("search") or None
-    afp_id = params.get("afp_id") or None
+def _parse_board_filters(params: Any) -> dict[str, Any]:
+    """Parse and normalize the board query parameters into the service filters."""
     estado_raw = params.get("estado_lead") or None
-    estado = normalize_crm_state_for_display(estado_raw) or estado_raw
-    sort_by = params.get("sort_by") or "created_at"
-    sort_direction = params.get("sort_direction") or "desc"
-    date_from = _parse_date(params.get("date_from"))
-    date_to = _parse_date(params.get("date_to"))
     asesor_id = _parse_uuid(params.get("asesor"))
-    origen = _normalize_text(params.get("origen"))
-    fuente = _normalize_text(params.get("fuente"))
-    sin_asignar = _parse_flag(params.get("sin_asignar"))
-    estancado = _parse_flag(params.get("estancado"))
+    return {
+        "page": _parse_int(params.get("page"), 1),
+        "page_size": 10,
+        "search": params.get("search") or None,
+        "afp_id": params.get("afp_id") or None,
+        "estado": normalize_crm_state_for_display(estado_raw) or estado_raw,
+        "sort_by": params.get("sort_by") or "created_at",
+        "sort_direction": params.get("sort_direction") or "desc",
+        "date_from": _parse_date(params.get("date_from")),
+        "date_to": _parse_date(params.get("date_to")),
+        "asesor_id": asesor_id,
+        "origen": _normalize_text(params.get("origen")),
+        "fuente": _normalize_text(params.get("fuente")),
+        "sin_asignar": _parse_flag(params.get("sin_asignar")),
+        "estancado": _parse_flag(params.get("estancado")),
+    }
 
-    # PII masking is unconditionally role-based: only can_view_full_pii
-    # (ceo/cto) bypasses masking. The environment flag does not override roles.
-    effective_mask_pii = not (user is not None and service.can_view_full_pii(user))
 
-    board = service.get_crm_bandeja(
-        page=page,
-        page_size=page_size,
-        search=search,
-        estado_lead=estado,
-        afp_id=afp_id,
-        date_from=date_from,
-        date_to=date_to,
-        sort_by=sort_by,
-        sort_direction=sort_direction,
-        masked=True,
-        user=user,
-        asesor_id=asesor_id,
-        origen_lead=origen,
-        fuente_actual=fuente,
-        sin_asignar=sin_asignar,
-        estancado=estancado,
-    )
-    afp_options = service.get_catalogo_afp()
-    estado_options = service.get_crm_estado_lead_options()
-    current_query = {
-        "search": search,
-        "afp_id": afp_id,
-        "estado_lead": estado,
+def _build_board_current_query(params: Any, filters: dict[str, Any]) -> dict[str, Any]:
+    """Build the raw current-query dict used to rebuild URLs (page not included)."""
+    return {
+        "search": filters["search"],
+        "afp_id": filters["afp_id"],
+        "estado_lead": filters["estado"],
         "date_from": params.get("date_from") or None,
         "date_to": params.get("date_to") or None,
-        "sort_by": sort_by,
-        "sort_direction": sort_direction,
-        "asesor": str(asesor_id) if asesor_id is not None else None,
-        "origen": origen,
-        "fuente": fuente,
-        "sin_asignar": "1" if sin_asignar else None,
-        "estancado": "1" if estancado else None,
+        "sort_by": filters["sort_by"],
+        "sort_direction": filters["sort_direction"],
+        "asesor": str(filters["asesor_id"]) if filters["asesor_id"] is not None else None,
+        "origen": filters["origen"],
+        "fuente": filters["fuente"],
+        "sin_asignar": "1" if filters["sin_asignar"] else None,
+        "estancado": "1" if filters["estancado"] else None,
     }
-    current_board_url = _build_query_url("/leads", current_query | {"page": page})
 
+
+def _build_board_current_filters(params: Any, filters: dict[str, Any]) -> dict[str, Any]:
+    """Build the template-facing ``current_filters`` dict (strings, empty defaults)."""
+    return {
+        "search": filters["search"] or "",
+        "afp_id": filters["afp_id"] or "",
+        "estado_lead": filters["estado"] or "",
+        "date_from": params.get("date_from") or "",
+        "date_to": params.get("date_to") or "",
+        "sort_by": filters["sort_by"],
+        "sort_direction": filters["sort_direction"],
+        "asesor": str(filters["asesor_id"]) if filters["asesor_id"] is not None else "",
+        "origen": filters["origen"] or "",
+        "fuente": filters["fuente"] or "",
+        "sin_asignar": filters["sin_asignar"],
+        "estancado": filters["estancado"],
+    }
+
+
+def _board_page_url(current_query: dict[str, Any], page_number: int) -> str | None:
+    """Build the pagination URL for ``page_number`` preserving the active filters."""
+    if page_number < 1:
+        return None
+    query: dict[str, str | int] = {
+        key: value for key, value in current_query.items() if value not in (None, "")
+    }
+    query["page"] = page_number
+    return _build_query_url("/leads", query)
+
+
+def _attach_board_detail_urls(board: dict[str, Any], current_board_url: str) -> dict[str, Any]:
+    """Attach a ``detail_url`` (with the return-to URL) to every board solicitud."""
     board_solicitudes = []
     for row in list(board.get("solicitudes") or []):
         if isinstance(row, dict):
@@ -410,38 +421,52 @@ def _resolve_board_data(request: Request) -> dict[str, Any]:
             board_solicitudes.append(item)
         else:
             board_solicitudes.append(row)
+    return {**board, "solicitudes": board_solicitudes}
 
-    board = {**board, "solicitudes": board_solicitudes}
 
-    def _url_for_page(page_number: int) -> str | None:
-        if page_number < 1:
-            return None
-        query: dict[str, str | int] = {
-            key: value for key, value in current_query.items() if value not in (None, "")
-        }
-        query["page"] = page_number
-        return _build_query_url("/leads", query)
+def _resolve_board_data(request: Request) -> dict[str, Any]:
+    service = _resolve_service(request)
+    user = _require_web_user(request)
+    params = request.query_params
+    filters = _parse_board_filters(params)
+
+    # PII masking is unconditionally role-based: only can_view_full_pii
+    # (ceo/cto) bypasses masking. The environment flag does not override roles.
+    effective_mask_pii = not (user is not None and service.can_view_full_pii(user))
+
+    board = service.get_crm_bandeja(
+        page=filters["page"],
+        page_size=filters["page_size"],
+        search=filters["search"],
+        estado_lead=filters["estado"],
+        afp_id=filters["afp_id"],
+        date_from=filters["date_from"],
+        date_to=filters["date_to"],
+        sort_by=filters["sort_by"],
+        sort_direction=filters["sort_direction"],
+        masked=True,
+        user=user,
+        asesor_id=filters["asesor_id"],
+        origen_lead=filters["origen"],
+        fuente_actual=filters["fuente"],
+        sin_asignar=filters["sin_asignar"],
+        estancado=filters["estancado"],
+    )
+    afp_options = service.get_catalogo_afp()
+    estado_options = service.get_crm_estado_lead_options()
+    current_query = _build_board_current_query(params, filters)
+    current_board_url = _build_query_url("/leads", current_query | {"page": filters["page"]})
+    board = _attach_board_detail_urls(board, current_board_url)
+    page = filters["page"]
+    total_pages = int(board.get("total_pages") or 0)
 
     return {
         "board": board,
         "mask_pii": effective_mask_pii,
         "afp_options": afp_options,
         "estado_options": estado_options,
-        "current_filters": {
-            "search": search or "",
-            "afp_id": afp_id or "",
-            "estado_lead": estado or "",
-            "date_from": params.get("date_from") or "",
-            "date_to": params.get("date_to") or "",
-            "sort_by": sort_by,
-            "sort_direction": sort_direction,
-            "asesor": str(asesor_id) if asesor_id is not None else "",
-            "origen": origen or "",
-            "fuente": fuente or "",
-            "sin_asignar": sin_asignar,
-            "estancado": estancado,
-        },
-        "active_filter_labels": _active_filter_labels(sin_asignar, estancado),
+        "current_filters": _build_board_current_filters(params, filters),
+        "active_filter_labels": _active_filter_labels(filters["sin_asignar"], filters["estancado"]),
         "page_title": "Leads",
         "selected_user": user,
         "can_view_executive_dashboard": _can_view_executive_dashboard(user),
@@ -455,9 +480,9 @@ def _resolve_board_data(request: Request) -> dict[str, Any]:
         "simulator_url": getattr(request.app.state, "web_simulator_url", None),
         "public_site_url": getattr(request.app.state, "web_public_site_url", None),
         "service_mode": "real" if hasattr(service, "repository") else "mock",
-        "pagination_prev_url": _url_for_page(page - 1) if page > 1 else None,
+        "pagination_prev_url": _board_page_url(current_query, page - 1) if page > 1 else None,
         "pagination_next_url": (
-            _url_for_page(page + 1) if page < int(board.get("total_pages") or 0) else None
+            _board_page_url(current_query, page + 1) if page < total_pages else None
         ),
     }
 
@@ -981,30 +1006,42 @@ async def lead_status_update(request: Request, lead_id: str):
     )
 
 
-@router.post("/leads/{lead_id}/comments", response_class=HTMLResponse)
-async def lead_comment_append(  # noqa: C901, PLR0912, PLR0915
-    request: Request, lead_id: str
-):  # CALIDAD: CRM-CALIDAD-4-REFACTOR-LEADS
-    if not _require_web_user(request):
-        return RedirectResponse(url="/login", status_code=307)
-    user = _require_web_user(request)
-    if not user or not _can_write(user):
-        context, _ = _resolve_detail_context(
-            request,
-            lead_id,
-            lead_not_found=False,
-            error_message="Esta accion no esta disponible para este usuario.",
-        )
-        return request.app.state.templates.TemplateResponse(
+def _comment_error_response(
+    request: Request,
+    lead_id: str,
+    *,
+    error_message: str,
+    status_code: int,
+    lead_not_found: bool = False,
+) -> Response:
+    context, _ = _resolve_detail_context(
+        request,
+        lead_id,
+        lead_not_found=lead_not_found,
+        error_message=error_message,
+    )
+    return cast(
+        Response,
+        request.app.state.templates.TemplateResponse(
             request,
             "lead_detail.html",
             context,
-            status_code=403,
-        )
+            status_code=status_code,
+        ),
+    )
 
-    service = _resolve_service(request)
-    attachments_enabled = _attachments_enabled(request)
 
+def _comment_success_redirect(request: Request, lead_id: str, return_to: str) -> RedirectResponse:
+    _set_flash(request, "Seguimiento agregado.")
+    return RedirectResponse(
+        url=_build_detail_redirect_url_from_value(lead_id, return_to),
+        status_code=303,
+    )
+
+
+def _comment_request_size_gate(
+    request: Request, lead_id: str, attachments_enabled: bool
+) -> Response | None:
     # Límites de tamaño de la petición (AC-4). El Content-Length declarado corta
     # la subida en 413 antes de leer el cuerpo.
     content_length_raw = request.headers.get("content-length")
@@ -1014,16 +1051,10 @@ async def lead_comment_append(  # noqa: C901, PLR0912, PLR0915
         content_length = None
 
     if content_length is not None and content_length > MAX_REQUEST_BYTES:
-        context, _ = _resolve_detail_context(
+        return _comment_error_response(
             request,
             lead_id,
-            lead_not_found=False,
             error_message="La peticion excede el limite de tamano permitido.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
             status_code=413,
         )
 
@@ -1033,21 +1064,18 @@ async def lead_comment_append(  # noqa: C901, PLR0912, PLR0915
     # temporal en disco antes de que la validación por contenido la rechace. Con
     # adjuntos activos se rechaza con 411 antes de leer el cuerpo (hallazgo F-1).
     if attachments_enabled and content_length is None:
-        context, _ = _resolve_detail_context(
+        return _comment_error_response(
             request,
             lead_id,
-            lead_not_found=False,
             error_message="La peticion no declara su tamano; recarga la pagina e intenta nuevamente.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
             status_code=411,
         )
+    return None
 
+
+async def _comment_parse_form(request: Request, lead_id: str) -> Any:
     try:
-        form = await request.form(
+        return await request.form(
             # +1: la parte `files` vacía que el navegador envía cuando no se elige
             # archivo (filename="") también cuenta para el límite de Starlette; la
             # descartamos después y aplicamos abajo el límite real de 5 archivos.
@@ -1060,146 +1088,90 @@ async def lead_comment_append(  # noqa: C901, PLR0912, PLR0915
             error_message = "Superaste el maximo de 5 archivos."
         else:
             error_message = "Un archivo excede el limite de 10 MB."
-        context, _ = _resolve_detail_context(
+        return _comment_error_response(
             request,
             lead_id,
-            lead_not_found=False,
             error_message=error_message,
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
             status_code=400,
         )
 
+
+def _comment_csrf_gate(request: Request, lead_id: str, form: Any) -> Response | None:
     if not _validate_csrf_token(request, str(form.get("csrf_token") or "")):
-        context, _ = _resolve_detail_context(
+        return _comment_error_response(
             request,
             lead_id,
-            lead_not_found=False,
             error_message="La sesion de seguridad ha expirado. Recarga la pagina e intenta nuevamente.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
             status_code=403,
         )
+    return None
 
-    comment_text = str(form.get("new_comment") or "").strip()
-    if not comment_text:
-        context, _ = _resolve_detail_context(
-            request,
-            lead_id,
-            lead_not_found=False,
-            error_message="Debes ingresar una nota de seguimiento.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
-            status_code=400,
-        )
 
+def _comment_extract_files(form: Any, attachments_enabled: bool) -> list[UploadFile]:
     # La parte `files` vacía del navegador (filename="") no es un archivo real:
     # se descarta para que la nota siga la ruta de solo texto. Un archivo con
     # nombre y 0 bytes sigue teniendo filename y se rechaza como empty_file.
-    files = (
-        [item for item in form.getlist("files") if isinstance(item, UploadFile) and item.filename]
-        if attachments_enabled
-        else []
-    )
+    if not attachments_enabled:
+        return []
+    return [
+        item for item in form.getlist("files") if isinstance(item, UploadFile) and item.filename
+    ]
 
-    if len(files) > MAX_FILES_PER_NOTE:
-        context, _ = _resolve_detail_context(
+
+async def _comment_append_text_only(
+    request: Request,
+    service: Any,
+    lead_id: str,
+    comment_text: str,
+    user: AuthenticatedUser,
+    form: Any,
+) -> Response:
+    try:
+        updated = service.append_lead_comment(
+            lead_id,
+            comment_text,
+            actor=user,
+        )
+    except ValueError:
+        return _comment_error_response(
             request,
             lead_id,
-            lead_not_found=False,
-            error_message="Superaste el maximo de 5 archivos.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
+            error_message="La nota de seguimiento no es valida.",
             status_code=400,
         )
 
-    if not files:
-        try:
-            updated = service.append_lead_comment(
-                lead_id,
-                comment_text,
-                actor=user,
-            )
-        except ValueError:
-            context, _ = _resolve_detail_context(
-                request,
-                lead_id,
-                lead_not_found=False,
-                error_message="La nota de seguimiento no es valida.",
-            )
-            return request.app.state.templates.TemplateResponse(
-                request,
-                "lead_detail.html",
-                context,
-                status_code=400,
-            )
-
-        if not updated:
-            context, _ = _resolve_detail_context(
-                request,
-                lead_id,
-                lead_not_found=True,
-                error_message="No encontramos el lead solicitado.",
-            )
-            return request.app.state.templates.TemplateResponse(
-                request,
-                "lead_detail.html",
-                context,
-                status_code=404,
-            )
-
-        return_to = str(form.get("return_to") or "")
-        _set_flash(request, "Seguimiento agregado.")
-        return RedirectResponse(
-            url=_build_detail_redirect_url_from_value(lead_id, return_to),
-            status_code=303,
-        )
-
-    # Ruta con adjuntos: el alcance del asesor se comprueba antes de leer o subir
-    # ningún archivo (AC-4), con la misma respuesta 404 que la nota de hoy.
-    if not service.can_append_comment_to_lead(lead_id, user):
-        context, _ = _resolve_detail_context(
+    if not updated:
+        return _comment_error_response(
             request,
             lead_id,
-            lead_not_found=True,
             error_message="No encontramos el lead solicitado.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
             status_code=404,
+            lead_not_found=True,
         )
 
-    limiter = getattr(request.app.state, "attachment_rate_limiter", None)
-    if limiter is not None:
-        for _upload in files:
-            if not limiter.allow(user.subject):
-                context, _ = _resolve_detail_context(
-                    request,
-                    lead_id,
-                    lead_not_found=False,
-                    error_message="Demasiados adjuntos. Intenta nuevamente mas tarde.",
-                )
-                return request.app.state.templates.TemplateResponse(
-                    request,
-                    "lead_detail.html",
-                    context,
-                    status_code=429,
-                )
+    return _comment_success_redirect(request, lead_id, str(form.get("return_to") or ""))
 
+
+def _comment_rate_limit_gate(
+    request: Request, lead_id: str, user: AuthenticatedUser, files: list[UploadFile]
+) -> Response | None:
+    limiter = getattr(request.app.state, "attachment_rate_limiter", None)
+    if limiter is None:
+        return None
+    for _upload in files:
+        if not limiter.allow(user.subject):
+            return _comment_error_response(
+                request,
+                lead_id,
+                error_message="Demasiados adjuntos. Intenta nuevamente mas tarde.",
+                status_code=429,
+            )
+    return None
+
+
+async def _comment_validate_attachments(
+    request: Request, files: list[UploadFile]
+) -> tuple[list[ValidatedAttachment], list[tuple[int, int, str]]]:
     attachments: list[ValidatedAttachment] = []
     rejections: list[tuple[int, int, str]] = []
     total_files = len(files)
@@ -1214,22 +1186,44 @@ async def lead_comment_append(  # noqa: C901, PLR0912, PLR0915
             )
         except AttachmentValidationError as exc:
             rejections.append((position, total_files, exc.code))
+    return attachments, rejections
+
+
+async def _comment_append_with_files(
+    request: Request,
+    service: Any,
+    lead_id: str,
+    comment_text: str,
+    user: AuthenticatedUser,
+    form: Any,
+    files: list[UploadFile],
+) -> Response:
+    # Ruta con adjuntos: el alcance del asesor se comprueba antes de leer o subir
+    # ningún archivo (AC-4), con la misma respuesta 404 que la nota de hoy.
+    if not service.can_append_comment_to_lead(lead_id, user):
+        return _comment_error_response(
+            request,
+            lead_id,
+            error_message="No encontramos el lead solicitado.",
+            status_code=404,
+            lead_not_found=True,
+        )
+
+    response = _comment_rate_limit_gate(request, lead_id, user, files)
+    if response is not None:
+        return response
+
+    attachments, rejections = await _comment_validate_attachments(request, files)
 
     # Todo o nada: si falla uno, no se sube ninguno y se informan todos los
     # fallos juntos, cada uno con su posición y su motivo concreto (AC-1).
     if rejections:
         for _position, _total, code in rejections:
             service.audit_attachment_rejection(lead_id, actor=user, rejection_code=code)
-        context, _ = _resolve_detail_context(
+        return _comment_error_response(
             request,
             lead_id,
-            lead_not_found=False,
             error_message=_build_attachment_rejection_message(rejections),
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
             status_code=400,
         )
 
@@ -1241,51 +1235,82 @@ async def lead_comment_append(  # noqa: C901, PLR0912, PLR0915
             actor=user,
         )
     except AttachmentValidationError as exc:
-        context, _ = _resolve_detail_context(
+        return _comment_error_response(
             request,
             lead_id,
-            lead_not_found=False,
             error_message=_attachment_rejection_reason(exc.code),
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
             status_code=400,
         )
     except ValueError:
-        context, _ = _resolve_detail_context(
+        return _comment_error_response(
             request,
             lead_id,
-            lead_not_found=False,
             error_message="La nota de seguimiento no es valida.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
             status_code=400,
         )
 
     if not updated:
-        context, _ = _resolve_detail_context(
+        return _comment_error_response(
             request,
             lead_id,
-            lead_not_found=True,
             error_message="No encontramos el lead solicitado.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
             status_code=404,
+            lead_not_found=True,
         )
 
-    return_to = str(form.get("return_to") or "")
-    _set_flash(request, "Seguimiento agregado.")
-    return RedirectResponse(
-        url=_build_detail_redirect_url_from_value(lead_id, return_to),
-        status_code=303,
+    return _comment_success_redirect(request, lead_id, str(form.get("return_to") or ""))
+
+
+@router.post("/leads/{lead_id}/comments", response_class=HTMLResponse)
+async def lead_comment_append(request: Request, lead_id: str):
+    if not _require_web_user(request):
+        return RedirectResponse(url="/login", status_code=307)
+    user = _require_web_user(request)
+    if not user or not _can_write(user):
+        return _comment_error_response(
+            request,
+            lead_id,
+            error_message="Esta accion no esta disponible para este usuario.",
+            status_code=403,
+        )
+
+    service = _resolve_service(request)
+    attachments_enabled = _attachments_enabled(request)
+
+    response = _comment_request_size_gate(request, lead_id, attachments_enabled)
+    if response is not None:
+        return response
+
+    form = await _comment_parse_form(request, lead_id)
+    if isinstance(form, Response):
+        return form
+
+    response = _comment_csrf_gate(request, lead_id, form)
+    if response is not None:
+        return response
+
+    comment_text = str(form.get("new_comment") or "").strip()
+    if not comment_text:
+        return _comment_error_response(
+            request,
+            lead_id,
+            error_message="Debes ingresar una nota de seguimiento.",
+            status_code=400,
+        )
+
+    files = _comment_extract_files(form, attachments_enabled)
+    if len(files) > MAX_FILES_PER_NOTE:
+        return _comment_error_response(
+            request,
+            lead_id,
+            error_message="Superaste el maximo de 5 archivos.",
+            status_code=400,
+        )
+
+    if not files:
+        return await _comment_append_text_only(request, service, lead_id, comment_text, user, form)
+    return await _comment_append_with_files(
+        request, service, lead_id, comment_text, user, form, files
     )
 
 
