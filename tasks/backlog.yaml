@@ -56,109 +56,6 @@ items:
   - tpi.estudios_pension (CRM-SIM-3-ESTUDIO-MIGRACION, migracion 012) guarda de forma indefinida datos
     personales del cliente (sexo y fechas de nacimiento, saldo y, sin lead, el nombre); el procedimiento
     de supresion debe incluirla
-- id: CRM-CALIDAD-2-SECRETOS-CI
-  title: 'Calidad 2: escaneo de secretos en el CI'
-  priority: P2
-  category: hygiene
-  status: pending
-  change_class: C
-  summary: El CI no revisa que no se suban claves, tokens ni contrasenas al repositorio (solo hay reglas
-    por texto en el Harness). Esta tarea agrega un job de escaneo de secretos con una herramienta fijada
-    en el lock de desarrollo y un baseline revisado, en el CI y en el flujo de publicacion. Cambia .github/**
-    (clase C), sin despliegue.
-  evidence:
-  - 'revision del 2026-12-09: los controles del CI son ruff, black, mypy, pytest con cobertura 85, pip-audit
-    y bandit; no hay escaneo de secretos'
-  - 'politica del Harness: .github/** exige change_class C; requirements/** y pyproject.toml exigen allow_lockfile_update'
-  - 'la herramienta debe poder correr sin descargas de binarios (el Developer no puede bajar ejecutables):
-    por eso se pide un paquete de Python fijado en requirements/dev.lock'
-  task:
-    id: CRM-CALIDAD-2-SECRETOS-CI
-    title: 'Calidad 2: escaneo de secretos en el CI'
-    objective: Agregar un job Secret Scan al CI y al flujo de publicacion que falle si aparece un secreto
-      nuevo, con una herramienta fijada y un baseline de falsos positivos revisado, y dejar documentado
-      como actuar ante un hallazgo.
-    source:
-      type: story
-      ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas
-        de calidad.
-    change_class: C
-    deploy_required: false
-    requires_human_acceptance: false
-    allow_lockfile_update: true
-    acceptance_criteria:
-    - id: AC-1
-      verification: automated
-      description: Job. .github/workflows/ci.yml y .github/workflows/publish-dev-ecr-images.yml (que replica
-        los controles como puerta de publicacion) ganan un job Secret Scan que corre en cada pull request
-        y en cada push a main, sobre los archivos versionados, y falla ante cualquier hallazgo que no
-        este en el baseline. Usa un paquete de Python (detect-secrets, o uno equivalente si hay una razon
-        escrita en la evidencia) agregado con version exacta y hashes como ya esta el resto en requirements/dev.lock,
-        instalado con el mismo comando que los otros jobs. Sin acciones de terceros (si usas una, va fijada
-        por el SHA completo de su commit) y sin descargar binarios. requirements/runtime.lock y la imagen
-        Docker no cambian.
-    - id: AC-2
-      verification: automated
-      description: 'Baseline revisado. Se agrega el baseline de la herramienta (por ejemplo .secrets.baseline)
-        generado sobre el estado actual de origin/main. Cada hallazgo inicial se clasifica en la evidencia
-        (archivo y linea, nunca el valor): falso positivo (datos de prueba, marcadores de posicion, ejemplos
-        de documentacion, hashes publicos) o sospecha real. Si alguna es una sospecha real, DETENTE: no
-        la copies ni la imprimas, no la silencies, y reportala al humano en la evidencia (rotar la clave
-        es tarea del humano). El baseline solo contiene falsos positivos y cada uno tiene una razon.'
-    - id: AC-3
-      verification: automated
-      description: Prueba del detector (tests/unit/test_secret_scan_config.py, nueva). Con la API o el
-        comando de la herramienta, sobre un directorio temporal con secretos sinteticos armados en tiempo
-        de ejecucion (por ejemplo una clave de acceso de AWS de prueba y el encabezado de una clave privada,
-        concatenados para que el archivo de la prueba no active el escaneo), comprueba que se detectan
-        y que el escaneo sobre un archivo limpio no devuelve hallazgos. Comprueba ademas que el baseline
-        versionado es JSON valido y que el comando del CI usa ese baseline.
-    - id: AC-4
-      verification: automated
-      description: 'Documentacion. docs/ENGINEERING_STANDARDS.md (Definition of Done: escaneo de secretos),
-        docs/SEGURIDAD.md (una seccion corta: ante un hallazgo real primero se rota la credencial y despues
-        se limpia; el baseline solo se actualiza por pull request con la razon; y la recomendacion de
-        que el humano corra una vez un escaneo de todo el historial de git con gitleaks en su equipo,
-        con el comando, SIN ejecutarlo tu), CHANGELOG.md y docs/BITACORA.md.'
-    constraints:
-    - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar
-      desde ramas o worktrees antiguos.'
-    - 'change_class C sin despliegue (deploy_required false): tras el merge la tarea pasa a DONE. allow_lockfile_update
-      se concede SOLO para agregar la herramienta a requirements/dev.lock (y a pyproject.toml si tu convencion
-      lo exige en las dependencias de desarrollo); no cambies requirements/runtime.lock ni ninguna otra
-      dependencia.'
-    - 'Alcance de .github/**: solo agregar el job y, si hace falta, su instalacion. No cambies permisos,
-      secretos, triggers, ramas ni los jobs existentes, y no agregues pasos que lean o impriman secretos
-      del repositorio.'
-    - Nunca imprimas el valor de un secreto sospechoso, ni en logs, ni en la evidencia, ni en el commit.
-    - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
-    - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta
-      solo en docs/**. (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz
-      de control (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json),
-      nunca dentro del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs.
-      (4) Ningun comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos
-      sueltos en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la
-      ruta literal del worktree (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas
-      de un worktree de Developer, retira el viejo con scripts/harness/worktree.py remove antes de commitear.
-      Un DENIED es definitivo: detenerse y reportar.'
-    dependencies: []
-    risk:
-      level: low
-      notes: 'Agrega un job al CI sin tocar la aplicacion. Riesgos: que bloquee merges por falsos positivos
-        (cubierto con el baseline revisado) y que encuentre un secreto real (cubierto: la tarea se detiene
-        y lo reporta al humano; la rotacion no es de la tarea). main no tiene proteccion de rama, asi
-        que no hay checks requeridos que reconfigurar.'
-    scope:
-      paths:
-      - .github/**
-      - requirements/dev.lock
-      - pyproject.toml
-      - tests/**
-      - docs/ENGINEERING_STANDARDS.md
-      - docs/SEGURIDAD.md
-      - CHANGELOG.md
-      - docs/BITACORA.md
-    status: active
 - id: CRM-CALIDAD-4-REFACTOR-LEADS
   title: 'Calidad 4: partir lead_comment_append, _resolve_board_data y build_timeline_items sin cambiar
     el comportamiento'
@@ -663,3 +560,161 @@ items:
     antes de definir criterios comprobables.
   evidence:
   - observacion del humano el 2026-10-15; diferida; sin definicion de tarea
+- id: CRM-UI-4-TABLERO-LECTURA
+  title: 'Tablero de leads: vista por estado con días en la cartera (solo lectura)'
+  priority: P2
+  category: functional
+  status: pending
+  change_class: A
+  summary: 'En la bandeja de leads, un icono junto al del tema alterna entre la Lista (la de hoy) y un
+    Tablero tipo Kanban: una columna por estado y cada lead como tarjeta, con los días que lleva en la
+    cartera (d'
+  evidence:
+  - 'definida con el asistente de tareas el 2026-12-11 (actor git: Alvaro Arriagada)'
+  - guardada con approve.py define por Alvaro Arriagada
+  task:
+    id: CRM-UI-4-TABLERO-LECTURA
+    title: 'Tablero de leads: vista por estado con días en la cartera (solo lectura)'
+    objective: 'En la bandeja de leads, un icono junto al del tema alterna entre la Lista (la de hoy)
+      y un Tablero tipo Kanban: una columna por estado y cada lead como tarjeta, con los días que lleva
+      en la cartera (dato clave del negocio). Solo lectura; es la base de CRM-UI-5, que permitirá mover
+      las tarjetas.'
+    source:
+      type: story
+      ref: Definida con el asistente de tareas el 2026-12-11
+    change_class: A
+    deploy_required: true
+    requires_human_acceptance: true
+    acceptance_criteria:
+    - id: AC-1
+      description: En /leads, junto al icono de tema claro/oscuro, hay un icono que alterna entre Lista
+        (la vista de hoy) y Tablero, con nombre accesible y estado activo visible. La elección se recuerda
+        en el navegador; sin elección se ve la Lista. Fuera de /leads el icono no aparece.
+      verification: both
+    - id: AC-2
+      description: El Tablero tiene una columna por estado, en el orden del flujo (Nuevo, Asignado, Sin
+        contacto, En seguimiento, Reunión agendada, Reunión realizada, Ficha generada, Cerrado, No interesado,
+        Datos erróneos, No contactado, Perdido), con su nombre y el total real de leads del estado.
+      verification: both
+    - id: AC-3
+      description: Los 5 estados inactivos (Cerrado, No interesado, Datos erróneos, No contactado, Perdido)
+        van plegados al final, con nombre y total, y se abren con un clic. Una columna abierta sin leads
+        dice «Sin leads».
+      verification: both
+    - id: AC-4
+      description: Cada tarjeta muestra nombre, edad, AFP, saldo y fecha de ingreso dd/mm/aaaa, y abre
+        la ficha del lead con la misma vuelta a la bandeja que la Lista. Los datos personales se muestran
+        con la misma regla de enmascarado que la Lista.
+      verification: both
+    - id: AC-5
+      description: 'En una esquina de cada tarjeta hay un número: días calendario (hora de Chile) desde
+        la fecha de ingreso del lead hasta hoy, igual que el panel ejecutivo; «0» el mismo día. Texto
+        accesible «N días en la cartera». Color por tramos (0-2, 3-7, 8-15, 16-30, +30) solo en estados
+        activos, nunca solo color.'
+      verification: both
+    - id: AC-6
+      description: El Tablero respeta los filtros de la Lista (búsqueda, AFP, estado, fechas, orden, sin
+        asignar, estancado, asesor, origen, fuente) y el alcance de cartera del Runner y el Coordinador,
+        aplicado en el servidor. Con filtro de estado solo esa columna trae leads.
+      verification: automated
+    - id: AC-7
+      description: Cada columna carga 20 tarjetas y «Ver más» trae las 20 siguientes de esa columna sin
+        recargar la página. El Tablero se desliza horizontalmente dentro de su contenedor, sin desbordar
+        la página, en claro y oscuro, a 1280 px y a 375 px.
+      verification: both
+    constraints:
+    - 'Solo lectura: ninguna ruta ni gesto cambia datos. Sin librerías nuevas, migraciones ni cambios
+      de autorización; sin tocar deployment/, Dockerfile ni .github/.'
+    - 'JS y CSS propios en /static con versión (versioned_static), sin scripts inline: la política de
+      seguridad de contenido sigue estricta. La Lista, el XLSX y la ficha del lead no cambian de comportamiento.'
+    - Reutilizar los filtros y el alcance de cartera existentes (_build_crm_query_filters) sin modificar
+      su cuerpo (CRM-CALIDAD-5 lo refactoriza después) y las etiquetas de estado existentes (CRM_STATE_CONTRACT).
+    - Los días se calculan en el servidor con fecha_ingreso y el calendario de Chile, como _dias_desde_ingreso
+      del panel ejecutivo. Si se agrega fecha_ingreso a la consulta de la bandeja, el XLSX no cambia de
+      columnas.
+    - 'El baseline de tests/unit/test_quality_gates.py no crece: funciones nuevas y pequeñas; no engordar
+      las funciones que CRM-CALIDAD-4 ya partió. Sin datos personales reales en pruebas, evidencia ni
+      capturas.'
+    dependencies: []
+    risk:
+      level: low
+      notes: Vista nueva de solo lectura sobre la consulta de la bandeja; sin escrituras, datos nuevos
+        ni autorización nueva. El alcance de cartera por rol se aplica en el servidor.
+    status: active
+- id: CRM-UI-5-TABLERO-MOVER
+  title: 'Tablero de leads: mover tarjetas entre estados (arrastrar y «Mover a…»)'
+  priority: P2
+  category: functional
+  status: pending
+  change_class: A
+  summary: En el Tablero de CRM-UI-4, cambiar el estado de un lead arrastrando su tarjeta a otra columna
+    o con el botón «Mover a…» (alternativa para celular y teclado), con los mismos permisos y auditoría
+    de hoy
+  evidence:
+  - 'definida con el asistente de tareas el 2026-12-11 (actor git: Alvaro Arriagada)'
+  - guardada con approve.py define por Alvaro Arriagada
+  task:
+    id: CRM-UI-5-TABLERO-MOVER
+    title: 'Tablero de leads: mover tarjetas entre estados (arrastrar y «Mover a…»)'
+    objective: En el Tablero de CRM-UI-4, cambiar el estado de un lead arrastrando su tarjeta a otra columna
+      o con el botón «Mover a…» (alternativa para celular y teclado), con los mismos permisos y auditoría
+      de hoy. Soltar en «Reunión agendada» abre el formulario de agendar la reunión.
+    source:
+      type: story
+      ref: Definida con el asistente de tareas el 2026-12-11
+    change_class: A
+    deploy_required: true
+    requires_human_acceptance: true
+    acceptance_criteria:
+    - id: AC-1
+      description: 'Mover un lead usa el mismo servicio de cambio de estado que el formulario de la ficha:
+        mismos permisos, validaciones, token CSRF y auditoría cambio_estado_lead con el usuario real.
+        La ruta nueva del Tablero responde JSON; la ruta actual de la ficha no cambia.'
+      verification: automated
+    - id: AC-2
+      description: 'Arrastrar una tarjeta a otra columna cambia el estado: la tarjeta pasa a la columna
+        nueva, los totales de ambas se actualizan y aparece un aviso. Si el servidor lo rechaza, la tarjeta
+        vuelve a su columna y se explica el motivo en lenguaje claro.'
+      verification: both
+    - id: AC-3
+      description: Cada tarjeta tiene «Mover a…», con los estados permitidos, operable con teclado y táctil,
+        con etiquetas accesibles y el mismo efecto que arrastrar. El arrastre nunca es la única forma.
+        En 375 px se mueve con «Mover a…».
+      verification: both
+    - id: AC-4
+      description: «Asignado» no recibe tarjetas (solo por asignación). Para el Runner, «Reunión realizada»,
+        «Ficha generada» y «Cerrado» se ven bloqueadas. Con perfil de solo lectura no hay arrastre ni
+        «Mover a…». El servidor rechaza igualmente cualquier intento.
+      verification: both
+    - id: AC-5
+      description: 'Soltar en «Reunión agendada» (o elegirla en «Mover a…») no cambia el estado: abre
+        el formulario de agendar de la ficha (fecha, hora, duración, responsable, modalidad, enlace, nota).
+        El lead pasa a esa columna solo al confirmar; cancelar deja la tarjeta donde estaba.'
+      verification: both
+    - id: AC-6
+      description: El movimiento queda en el Seguimiento del lead como cualquier cambio de estado (autor,
+        fecha, estado nuevo) y los días en la cartera no se reinician. Mover un lead a su estado actual
+        no cambia nada ni genera auditoría.
+      verification: both
+    - id: AC-7
+      description: 'Pruebas automáticas de la ruta nueva por perfil (Runner, Coordinador, Socio, solo
+        lectura): permisos, rechazo de «asignado» y de estados inválidos, lead inexistente, alcance de
+        cartera y token CSRF inválido. Sin pruebas con datos personales reales.'
+      verification: automated
+    constraints:
+    - Requiere CRM-UI-4 cerrada. Sin migraciones, librerías nuevas ni cambios de autorización; sin tocar
+      deployment/, Dockerfile ni .github/. La ruta actual POST /leads/{id}/status no cambia.
+    - 'No duplicar reglas: llamar a SolicitudService.update_lead_status y a get_crm_estado_lead_options_for_update;
+      el cliente solo refleja lo que el servidor permite. Agendar usa la ruta existente /leads/{id}/agenda/agendar.'
+    - «Reunión realizada» se mueve con el mismo cambio de estado de la ficha de hoy (no toca la reunión
+      de la agenda); no cambiar ese comportamiento en esta tarea.
+    - 'Sin tiempo real: los cambios de otros usuarios se ven al recargar; mover sobre un estado ya cambiado
+      por otra persona aplica el estado pedido, como el formulario. Respetar prefers-reduced-motion.'
+    - JS propio en archivo estático con versión, sin scripts inline ni librerías. El baseline de tests/unit/test_quality_gates.py
+      no crece. En DEV, probar con leads de prueba y dejar el estado como estaba.
+    dependencies: []
+    risk:
+      level: medium
+      notes: Escribe estados de leads desde una vista nueva, pero reutiliza el servicio con permisos,
+        alcance de cartera y auditoría; la parte cliente se acepta con prueba humana en DEV.
+    status: active

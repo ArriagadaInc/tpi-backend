@@ -22,6 +22,13 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-12 - Harness: tarea CRM-CALIDAD-2-SECRETOS-CI cerrada (DONE)
+
+- Titulo: Calidad 2: escaneo de secretos en el CI
+- Evidencia: `evidence/CRM-CALIDAD-2-SECRETOS-CI/` y `tasks/completed/CRM-CALIDAD-2-SECRETOS-CI.yaml`.
+- release_sha: `2a3aba4ce00261d6b46de46cd0ffd202c17600a5`
+- pr_number: `183`
+
 ### 2026-12-11 - Escaneo de secretos en el CI (CRM-CALIDAD-2-SECRETOS-CI, en desarrollo)
 
 - Titulo: Calidad 2: escaneo de secretos en el CI.

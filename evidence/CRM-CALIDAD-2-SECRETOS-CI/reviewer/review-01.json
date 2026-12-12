@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-CALIDAD-2-SECRETOS-CI",
+  "created_at": "2026-12-12T05:07:44Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612120505-reviewer-sup308bc2",
+  "reviewed_sha": "e76b94dbb4d86d9aa2d1c71139a8a1b7659312e8",
+  "reviewed_tree": "e4dcabd9567730e105414412090b80262c43815f",
+  "pr_number": 183,
+  "ci": {
+    "run_id": "48932857768",
+    "conclusion": "success",
+    "head_sha": "e76b94dbb4d86d9aa2d1c71139a8a1b7659312e8",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "minor",
+      "file": ".github/workflows/ci.yml",
+      "summary": "El escaneo excluye evidence, tasks y progress ademas del propio baseline; esas rutas no se vigilan. Esta documentado en la prueba y es coherente con artefactos del Harness que cambian por tarea.",
+      "required_action": "Ninguna; considerar en el futuro un escaneo acotado de esas rutas."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "requirements/dev.lock",
+      "summary": "AC-1 pedia version exacta y hashes como el resto; el dev.lock existente usa formato nombre==version sin hashes, y las 3 lineas nuevas siguen ese mismo formato (detect-secrets, requests, certifi). Convencion del archivo respetada.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": ".github/secrets.baseline",
+      "summary": "69 hallazgos, todos is_secret false, solo hashes. La clasificacion por archivo y linea esta en la evidencia del Developer, agrupada y no uno a uno; sin sospechas reales reportadas.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-01; base main; PR abierto",
+      "result": "PASS"
+    },
+    {
+      "name": "ci_green_exact_sha: run 48932857768 success sobre e76b94d; 6 jobs pass incluido Secret Scan y Tests",
+      "result": "PASS"
+    },
+    {
+      "name": "diff_de_9_archivos_dentro_del_scope; runtime.lock, pyproject, Dockerfile y app/ sin cambios",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: job secret-scan en ci.yml y en publish-dev-ecr-images.yml (puerta via needs de publish); sin acciones nuevas de terceros ni binarios; permisos, triggers y jobs existentes intactos; instala con el mismo comando que otros jobs",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: baseline con 69 hallazgos is_secret false; sin valores en el diff ni en la evidencia",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: 4 pruebas nuevas; secretos sinteticos concatenados en tiempo de ejecucion; baseline JSON valido; el CI usa el baseline",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: docs de estandares, seguridad, CHANGELOG y BITACORA actualizados; gitleaks recomendado al humano sin ejecutarse",
+      "result": "PASS"
+    },
+    {
+      "name": "sin_secretos_ni_PII_en_el_diff",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Comparacion por hashed_secret sin considerar archivo: un secreto con el mismo valor ya auditado en otro archivo no se detecta. Riesgo bajo y propio de la herramienta.",
+    "El baseline debe regenerarse con codificacion UTF-8 en Windows; esta documentado en docs/SEGURIDAD.md."
+  ]
+}
