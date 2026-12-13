@@ -44,6 +44,8 @@ from app.database.errors import DevLeadCleanupBlockedError
 from app.models.crm_states import (
     CRM_STATE_CONTRACT,
     crm_state_filter_terms,
+    crm_state_label,
+    normalize_crm_state_for_display,
     normalize_crm_state_for_write,
 )
 from app.models.idempotency import IdempotencyConflictError, IdempotentSolicitudResult
@@ -69,6 +71,13 @@ logger = logging.getLogger(__name__)
 # every role (it is set only through a valid assignment).
 _RUNNER_FORBIDDEN_STATUS_STATES: frozenset[str] = frozenset(
     {"reunion_realizada", "ficha_generada", "cerrado"}
+)
+
+# Estados inactivos del tablero de leads: se pliegan al final y se abren con un
+# clic (CRM-UI-4-TABLERO-LECTURA, AC-3). Son exactamente los cinco ultimos estados
+# de CRM_STATE_CONTRACT.
+CRM_BOARD_INACTIVE_STATES: frozenset[str] = frozenset(
+    {"cerrado", "no_interesado", "datos_erroneos", "no_contactado", "perdido"}
 )
 
 
@@ -401,6 +410,325 @@ class SolicitudService:
             "page": page,
             "page_size": page_size,
             "total_pages": total_pages,
+        }
+
+    def _resolve_board_scope(
+        self,
+        user: AuthenticatedUser | None,
+        estado_lead: str | None,
+        date_from: datetime | date | None,
+        date_to: datetime | date | None,
+        asesor_id: UUID | None,
+    ) -> dict[str, Any] | None:
+        """Resolve filters and portfolio scope for the board; ``None`` = empty board.
+
+        Mirrors the normalization and fail-closed portfolio rules of
+        ``get_crm_bandeja`` without touching its body (it is refactor debt).
+        """
+        normalized_date_from = self._normalize_crm_date(date_from, end_of_day=False)
+        normalized_date_to = self._normalize_crm_date(date_to, end_of_day=True)
+        if (
+            normalized_date_from
+            and normalized_date_to
+            and normalized_date_from > normalized_date_to
+        ):
+            raise ValueError("date_from cannot be greater than date_to")
+
+        normalized_estado = None
+        if estado_lead is not None:
+            normalized_estado = self._normalize_crm_state_for_filter(estado_lead)
+
+        portfolio_asesor_id: UUID | None = None
+        effective_asesor_id = asesor_id
+        if user is not None and has_portfolio_scope(user.role):
+            portfolio_asesor_id = self.resolve_advisor_identity(user)
+            if portfolio_asesor_id is None:
+                return None
+            effective_asesor_id = None
+
+        return {
+            "estado": normalized_estado,
+            "date_from": normalized_date_from,
+            "date_to": normalized_date_to,
+            "asesor_id": effective_asesor_id,
+            "portfolio_asesor_id": portfolio_asesor_id,
+        }
+
+    @staticmethod
+    def _dias_en_cartera(
+        fecha_ingreso: datetime | date | None, *, today: datetime | None = None
+    ) -> int | None:
+        """Calendar days in Chile time since ``fecha_ingreso`` (``0`` the same day)."""
+        if fecha_ingreso is None:
+            return None
+        tz = ZoneInfo("America/Santiago")
+        if isinstance(fecha_ingreso, datetime):
+            ingreso = fecha_ingreso
+            if ingreso.tzinfo is None:
+                ingreso = ingreso.replace(tzinfo=tz)
+            ingreso_dia = ingreso.astimezone(tz).date()
+        else:
+            ingreso_dia = fecha_ingreso
+        hoy = today if today is not None else datetime.now(tz)
+        hoy_dia = hoy.astimezone(tz).date() if isinstance(hoy, datetime) else hoy
+        return (hoy_dia - ingreso_dia).days
+
+    @staticmethod
+    def _antiguedad_bucket(dias: int | None) -> str | None:
+        """Map calendar days to the executive age bucket (0-2/3-7/8-15/16-30/+30)."""
+        if dias is None:
+            return None
+        if dias <= 2:
+            return "0-2"
+        if dias <= 7:
+            return "3-7"
+        if dias <= 15:
+            return "8-15"
+        if dias <= 30:
+            return "16-30"
+        return "+30"
+
+    @staticmethod
+    def _fecha_ingreso_display(fecha_ingreso: datetime | date | None) -> str:
+        """Format ``fecha_ingreso`` as ``dd/mm/aaaa`` in Chile time (AC-4)."""
+        if fecha_ingreso is None:
+            return "—"
+        tz = ZoneInfo("America/Santiago")
+        if isinstance(fecha_ingreso, datetime):
+            value = fecha_ingreso
+            if value.tzinfo is None:
+                value = value.replace(tzinfo=tz)
+            return value.astimezone(tz).strftime("%d/%m/%Y")
+        return fecha_ingreso.strftime("%d/%m/%Y")
+
+    def _enrich_board_card(self, card: dict[str, Any], *, inactive: bool) -> dict[str, Any]:
+        """Attach the computed days, age bucket and display date to one board card.
+
+        The age color is only applied to active-state columns (AC-5); inactive
+        columns keep the neutral badge so color is never the only signal.
+        """
+        enriched = dict(card)
+        dias = self._dias_en_cartera(card.get("fecha_ingreso"))
+        bucket = self._antiguedad_bucket(dias)
+        enriched["dias_en_cartera"] = dias
+        enriched["antiguedad_bucket"] = bucket
+        enriched["fecha_ingreso_display"] = self._fecha_ingreso_display(card.get("fecha_ingreso"))
+        if bucket and not inactive:
+            enriched["cartera_tone"] = "cartera-" + bucket.replace("+", "plus")
+        else:
+            enriched["cartera_tone"] = "cartera-neutral"
+        return enriched
+
+    def _mask_board_cards(
+        self,
+        cards: list[dict[str, Any]],
+        user: AuthenticatedUser | None,
+        portfolio_asesor_id: UUID | None,
+    ) -> list[dict[str, Any]]:
+        """Mask board cards with the exact same rule as the listing (AC-4)."""
+        should_mask = not (user is not None and self.can_view_full_pii(user))
+        if portfolio_asesor_id is not None:
+            should_mask = False
+        if not should_mask:
+            return cards
+        return [
+            mask_row_for_display(card, sensitive_fields=["rut", "email", "telefono"])
+            for card in cards
+        ]
+
+    @staticmethod
+    def _empty_board_columns() -> list[dict[str, Any]]:
+        """Empty board for a portfolio identity that fails closed to no scope."""
+        return [
+            {
+                "estado": estado,
+                "label": crm_state_label(estado),
+                "total": 0,
+                "cards": [],
+                "has_more": False,
+                "inactive": estado in CRM_BOARD_INACTIVE_STATES,
+            }
+            for estado in CRM_STATE_CONTRACT
+        ]
+
+    def _load_board_column_cards(
+        self,
+        estado: str,
+        scope: dict[str, Any],
+        user: AuthenticatedUser | None,
+        *,
+        limit: int,
+        offset: int,
+        search: str | None,
+        afp_id: UUID | None,
+        sort_by: str | None,
+        sort_direction: str,
+        origen_lead: str | None,
+        fuente_actual: str | None,
+        sin_asignar: bool,
+        estancado: bool,
+    ) -> list[dict[str, Any]]:
+        """Fetch, mask and enrich the cards of one board column."""
+        cards = self.repository.get_crm_board_cards(
+            estado,
+            limit=limit,
+            offset=offset,
+            search=search,
+            afp_id=afp_id,
+            date_from=scope["date_from"],
+            date_to=scope["date_to"],
+            sort_by=sort_by,
+            sort_direction=sort_direction,
+            asesor_id=scope["asesor_id"],
+            portfolio_asesor_id=scope["portfolio_asesor_id"],
+            origen_lead=origen_lead,
+            fuente_actual=fuente_actual,
+            sin_asignar=sin_asignar,
+            estancado=estancado,
+        )
+        cards = self._mask_board_cards(cards, user, scope["portfolio_asesor_id"])
+        inactive = estado in CRM_BOARD_INACTIVE_STATES
+        return [self._enrich_board_card(card, inactive=inactive) for card in cards]
+
+    def get_crm_tablero(
+        self,
+        *,
+        user: AuthenticatedUser | None = None,
+        search: str | None = None,
+        estado_lead: str | None = None,
+        afp_id: UUID | None = None,
+        date_from: datetime | date | None = None,
+        date_to: datetime | date | None = None,
+        sort_by: str | None = None,
+        sort_direction: str = "desc",
+        asesor_id: UUID | None = None,
+        origen_lead: str | None = None,
+        fuente_actual: str | None = None,
+        sin_asignar: bool = False,
+        estancado: bool = False,
+        per_column_limit: int = 20,
+    ) -> dict[str, Any]:
+        """Return the read-only Kanban board: one column per state, 20 cards each.
+
+        Reuses the exact filters and portfolio scope of ``get_crm_bandeja``. The
+        ``estado_lead`` filter narrows the cards to a single column (AC-6) while the
+        other columns still render with their (zero) totals.
+        """
+        scope = self._resolve_board_scope(user, estado_lead, date_from, date_to, asesor_id)
+        if scope is None:
+            return {"columns": self._empty_board_columns()}
+
+        raw_counts = self.repository.get_crm_board_counts(
+            search=search,
+            estado_lead=scope["estado"],
+            afp_id=afp_id,
+            date_from=scope["date_from"],
+            date_to=scope["date_to"],
+            asesor_id=scope["asesor_id"],
+            portfolio_asesor_id=scope["portfolio_asesor_id"],
+            origen_lead=origen_lead,
+            fuente_actual=fuente_actual,
+            sin_asignar=sin_asignar,
+            estancado=estancado,
+        )
+        counts: dict[str, int] = {}
+        for raw, total in raw_counts.items():
+            canonical = normalize_crm_state_for_display(raw) or raw
+            counts[canonical] = counts.get(canonical, 0) + total
+
+        estados_con_cards = [scope["estado"]] if scope["estado"] else list(CRM_STATE_CONTRACT)
+        columns: list[dict[str, Any]] = []
+        for estado in CRM_STATE_CONTRACT:
+            total = counts.get(estado, 0)
+            inactive = estado in CRM_BOARD_INACTIVE_STATES
+            if estado in estados_con_cards:
+                cards = self._load_board_column_cards(
+                    estado,
+                    scope,
+                    user,
+                    limit=per_column_limit,
+                    offset=0,
+                    search=search,
+                    afp_id=afp_id,
+                    sort_by=sort_by,
+                    sort_direction=sort_direction,
+                    origen_lead=origen_lead,
+                    fuente_actual=fuente_actual,
+                    sin_asignar=sin_asignar,
+                    estancado=estancado,
+                )
+            else:
+                cards = []
+            columns.append(
+                {
+                    "estado": estado,
+                    "label": crm_state_label(estado),
+                    "total": total,
+                    "cards": cards,
+                    "has_more": total > len(cards),
+                    "inactive": inactive,
+                }
+            )
+        return {"columns": columns}
+
+    def get_crm_tablero_columna(
+        self,
+        estado: str,
+        *,
+        offset: int = 0,
+        limit: int = 20,
+        user: AuthenticatedUser | None = None,
+        search: str | None = None,
+        afp_id: UUID | None = None,
+        date_from: datetime | date | None = None,
+        date_to: datetime | date | None = None,
+        sort_by: str | None = None,
+        sort_direction: str = "desc",
+        asesor_id: UUID | None = None,
+        origen_lead: str | None = None,
+        fuente_actual: str | None = None,
+        sin_asignar: bool = False,
+        estancado: bool = False,
+    ) -> dict[str, Any]:
+        """Return the next cards of one column for «Ver más» (CRM-UI-4, AC-7)."""
+        scope = self._resolve_board_scope(user, estado, date_from, date_to, asesor_id)
+        if scope is None:
+            return {"estado": estado, "cards": [], "has_more": False, "next_offset": offset}
+
+        total = self.repository.count_crm_solicitudes(
+            search=search,
+            estado_lead=estado,
+            afp_id=afp_id,
+            date_from=scope["date_from"],
+            date_to=scope["date_to"],
+            asesor_id=scope["asesor_id"],
+            portfolio_asesor_id=scope["portfolio_asesor_id"],
+            origen_lead=origen_lead,
+            fuente_actual=fuente_actual,
+            sin_asignar=sin_asignar,
+            estancado=estancado,
+        )
+        cards = self._load_board_column_cards(
+            estado,
+            scope,
+            user,
+            limit=limit,
+            offset=offset,
+            search=search,
+            afp_id=afp_id,
+            sort_by=sort_by,
+            sort_direction=sort_direction,
+            origen_lead=origen_lead,
+            fuente_actual=fuente_actual,
+            sin_asignar=sin_asignar,
+            estancado=estancado,
+        )
+        next_offset = offset + len(cards)
+        return {
+            "estado": estado,
+            "cards": cards,
+            "has_more": next_offset < total,
+            "next_offset": next_offset,
         }
 
     def export_leads_xlsx(

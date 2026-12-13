@@ -78,6 +78,7 @@ class SolicitudRepository:
                 l.comentarios,
                 l.estado_lead,
                 l.created_at,
+                l.fecha_ingreso,
                 ass.id_asesor,
                 ass.asesor_nombre,
                 CASE
@@ -849,6 +850,109 @@ class SolicitudRepository:
                 cur.execute(query_data, where_params)
                 rows = cur.fetchall()
                 return [dict(row) for row in rows]
+
+    @classmethod
+    def get_crm_board_counts(
+        cls,
+        *,
+        search: str | None = None,
+        estado_lead: str | None = None,
+        afp_id: UUID | None = None,
+        date_from: datetime | None = None,
+        date_to: datetime | None = None,
+        asesor_id: UUID | None = None,
+        portfolio_asesor_id: UUID | None = None,
+        origen_lead: str | None = None,
+        fuente_actual: str | None = None,
+        sin_asignar: bool = False,
+        estancado: bool = False,
+        estancamiento_dias: int | None = None,
+    ) -> dict[str, int]:
+        """Per-state lead totals for the read-only Kanban board (CRM-UI-4, AC-2/AC-3).
+
+        Reuses ``_build_crm_query_filters`` so the totals describe exactly the same
+        population the listing and the export would produce. The ``estado_lead`` filter
+        narrows the totals to one state when the user filtered the board (AC-6).
+        """
+        where_clause, where_params = cls._build_crm_query_filters(
+            search=search,
+            estado_lead=estado_lead,
+            afp_id=afp_id,
+            date_from=date_from,
+            date_to=date_to,
+            asesor_id=asesor_id,
+            portfolio_asesor_id=portfolio_asesor_id,
+            origen_lead=origen_lead,
+            fuente_actual=fuente_actual,
+            sin_asignar=sin_asignar,
+            estancado=estancado,
+            estancamiento_dias=estancamiento_dias,
+        )
+        query = sql.SQL("""
+            SELECT LOWER(TRIM(l.estado_lead)) AS estado, COUNT(*) AS total
+            FROM tpi.leads l
+            INNER JOIN tpi.personas p ON l.id_persona = p.id_persona
+            LEFT JOIN tpi.catalogo_afp ca ON l.afp_id = ca.id
+            {where_clause}
+            GROUP BY LOWER(TRIM(l.estado_lead))
+        """).format(where_clause=sql.SQL(where_clause))
+        with get_db_connection(operation="get_crm_board_counts") as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, where_params)
+                return {
+                    str(row["estado"]): int(row["total"])
+                    for row in cur.fetchall()
+                    if row["estado"] is not None
+                }
+
+    @classmethod
+    def get_crm_board_cards(
+        cls,
+        estado: str,
+        *,
+        limit: int = 20,
+        offset: int = 0,
+        search: str | None = None,
+        afp_id: UUID | None = None,
+        date_from: datetime | None = None,
+        date_to: datetime | None = None,
+        sort_by: str | None = None,
+        sort_direction: str = "desc",
+        asesor_id: UUID | None = None,
+        portfolio_asesor_id: UUID | None = None,
+        origen_lead: str | None = None,
+        fuente_actual: str | None = None,
+        sin_asignar: bool = False,
+        estancado: bool = False,
+        estancamiento_dias: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return the paginated cards of one board column (CRM-UI-4, AC-7)."""
+        where_clause, where_params = cls._build_crm_query_filters(
+            search=search,
+            estado_lead=estado,
+            afp_id=afp_id,
+            date_from=date_from,
+            date_to=date_to,
+            asesor_id=asesor_id,
+            portfolio_asesor_id=portfolio_asesor_id,
+            origen_lead=origen_lead,
+            fuente_actual=fuente_actual,
+            sin_asignar=sin_asignar,
+            estancado=estancado,
+            estancamiento_dias=estancamiento_dias,
+        )
+        order_column, direction = cls._normalize_crm_sort(sort_by, sort_direction)
+        query = sql.SQL(
+            "SELECT" + cls._CRM_BOARD_SELECT + cls._CRM_BOARD_FROM + "{where_clause}"
+            " ORDER BY {order_clause} LIMIT %s OFFSET %s"
+        ).format(
+            where_clause=sql.SQL(where_clause),
+            order_clause=sql.SQL(f"{order_column} {direction}, l.created_at DESC, l.id_lead DESC"),
+        )
+        with get_db_connection(operation="get_crm_board_cards") as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, [*where_params, limit, offset])
+                return [dict(row) for row in cur.fetchall()]
 
     @staticmethod
     def record_xlsx_export_event(

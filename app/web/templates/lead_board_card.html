@@ -1,0 +1,29 @@
+<a class="lead-board-card" href="{{ card.detail_url or '/leads/' ~ card.id_lead }}">
+  <div class="lead-board-card-top">
+    <span class="lead-board-card-name">{{ card.nombre_completo }}</span>
+    {% if card.dias_en_cartera is not none %}
+      <span class="cartera-badge {{ card.cartera_tone }}">
+        <span class="sr-only">{{ card.dias_en_cartera }} días en la cartera</span>
+        <span aria-hidden="true">{{ card.dias_en_cartera }}</span>
+      </span>
+    {% endif %}
+  </div>
+  <dl class="lead-board-card-meta">
+    <div>
+      <dt>Edad</dt>
+      <dd>{{ card.edad ~ ' años' if card.edad is not none else '—' }}</dd>
+    </div>
+    <div>
+      <dt>AFP</dt>
+      <dd>{{ card.afp }}</dd>
+    </div>
+    <div>
+      <dt>Saldo</dt>
+      <dd>{{ card.saldo_afp|format_currency_clp }}</dd>
+    </div>
+    <div>
+      <dt>Ingreso</dt>
+      <dd>{{ card.fecha_ingreso_display }}</dd>
+    </div>
+  </dl>
+</a>

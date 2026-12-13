@@ -22,6 +22,22 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-12 - CRM-UI-4-TABLERO-LECTURA: tablero de leads por estado (en desarrollo)
+
+- Titulo: Tablero de leads: vista por estado con dias en la cartera (solo lectura).
+- Alcance: en `/leads`, un icono junto al de tema alterna entre la Lista (vigente) y un Tablero Kanban
+  con una columna por estado en el orden de `CRM_STATE_CONTRACT`, los 5 estados inactivos plegados al final,
+  20 tarjetas por columna con «Ver mas» y los dias calendario en la cartera (hora de Chile, mismo calculo que
+  el panel ejecutivo) en una esquina de cada tarjeta. Solo lectura: sin cambios de datos, autorizacion ni
+  librerias; JS/CSS propios en `/static` con `versioned_static` y sin scripts inline.
+- Implementacion: servicio `SolicitudService.get_crm_tablero` / `get_crm_tablero_columna` y repositorio
+  `get_crm_board_counts` / `get_crm_board_cards`, que reutilizan `_build_crm_query_filters` sin modificar su
+  cuerpo y aplican el alcance de cartera del Runner/Coordinador en el servidor. `l.fecha_ingreso` se agrega a
+  `_CRM_BOARD_SELECT` (aditivo; el XLSX usa su allowlist explicita y no cambia de columnas). El alternador vive
+  en `base.html` junto al icono de tema (solo en /leads) y `board.js` persiste la eleccion en localStorage.
+- Siguiente paso: completar pruebas unitarias (servicio, rutas, plantillas y CSS), correr los gates locales y
+  entregar a revision.
+
 ### 2026-12-12 - Harness: tarea CRM-CALIDAD-4-REFACTOR-LEADS cerrada (DONE)
 
 - Titulo: Calidad 4: partir lead_comment_append, _resolve_board_data y build_timeline_items sin cambiar el comportamiento
