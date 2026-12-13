@@ -56,6 +56,12 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
     tarjetas visibles tras mover sin recargar, para no saltar ni repetir tarjetas al paginar.
   - Pruebas nuevas en `tests/unit/test_crm_ui5_ajustes_web.py` (F-2/F-3/F-4) y fakes de agenda inyectados en
     los clientes del tablero de `test_crm_ui4_tablero_web.py` y `test_crm_ui5_tablero_mover_web.py`.
+- Retrabajo tras la revision (hallazgo F-1 de `review-04.json`):
+  - F-1 (offset de «Ver más» sin efecto en htmx): `setColumnMoreOffset` cambiaba `hx-get` solo con
+    `setAttribute`; htmx 1.9.12 fija la ruta del verbo al procesar el nodo, así que «Ver más» seguía pidiendo
+    el offset viejo. Ahora, tras actualizar `hx-get`, se llama `htmx.process(more)` (con guarda si htmx no
+    está disponible) para que la petición use el offset recalculado y no salte ni repita tarjetas.
+  - Prueba nueva `test_board_js_set_column_more_offset_reprocesa_htmx` en `tests/unit/test_crm_ui5_ajustes_web.py`.
 - Siguiente paso: gates (ruff/black/mypy pasan), PR a `main` y revision; la aceptacion visual (claro/oscuro y
   375 px) y el smoke en DEV los hace el humano.
 

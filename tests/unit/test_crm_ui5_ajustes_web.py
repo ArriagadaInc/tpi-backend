@@ -265,6 +265,18 @@ def test_board_js_handle_move_actualiza_offset_de_ver_mas() -> None:
     assert "setColumnMoreOffset(target)" in body
 
 
+def test_board_js_set_column_more_offset_reprocesa_htmx() -> None:
+    """F-1: tras actualizar hx-get, se reprocesa el botón con htmx.process.
+
+    htmx 1.9.12 fija la ruta del verbo al procesar el nodo; cambiar solo el
+    atributo ``hx-get`` con ``setAttribute`` no modifica la petición. Sin
+    ``htmx.process(more)``, «Ver más» seguiría pidiendo el offset viejo.
+    """
+    body = _func_named("setColumnMoreOffset")
+    assert 'setAttribute("hx-get"' in body
+    assert "htmx.process(more)" in body
+
+
 def test_tablero_marca_tarjeta_con_reunion_vigente() -> None:
     """F-3: el servidor marca con data-tiene-reunion-vigente la tarjeta con cita."""
     service = _FakeBoardService()

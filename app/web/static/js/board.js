@@ -294,6 +294,15 @@
       return;
     }
     more.setAttribute("hx-get", replaceOffsetParam(url, count));
+    // htmx 1.9.12 fija la ruta del verbo al procesar el nodo; tras cambiar
+    // hx-get hay que reprocesar el botón para que la petición use el offset
+    // recalculado y «Ver más» no salte ni repita tarjetas (CRM-UI-5-AJUSTES, F-1).
+    if (
+      typeof global.htmx !== "undefined" &&
+      typeof global.htmx.process === "function"
+    ) {
+      global.htmx.process(more);
+    }
   }
 
   function replaceOffsetParam(url, count) {
