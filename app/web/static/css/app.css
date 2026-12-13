@@ -4492,3 +4492,79 @@ a.ev:focus-visible {
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }
+
+/* Movimiento de tarjetas (CRM-UI-5-TABLERO-MOVER). El arrastre y «Mover a…» salen
+   de los tokens del sistema de diseño; el tema oscuro se resuelve por tokens, sin
+   reglas por componente. */
+.lead-board-card-link {
+  display: block;
+  color: var(--text);
+}
+
+.lead-board-card-mover {
+  margin-top: var(--space-2);
+}
+
+.lead-board-card-move-toggle {
+  appearance: none;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--accent);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+.lead-board-card-move-toggle::-webkit-details-marker {
+  display: none;
+}
+.lead-board-card-move-toggle:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-strong);
+}
+
+.lead-board-card-move-menu {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.lead-board-card-move-option {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.lead-board-card-move-option:hover,
+.lead-board-card-move-option:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.lead-board-card-dragging {
+  opacity: 0.55;
+  box-shadow: var(--shadow-2);
+}
+
+.board-col-drop-target {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

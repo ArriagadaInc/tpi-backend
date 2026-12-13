@@ -1,29 +1,45 @@
-<a class="lead-board-card" href="{{ card.detail_url or '/leads/' ~ card.id_lead }}">
-  <div class="lead-board-card-top">
-    <span class="lead-board-card-name">{{ card.nombre_completo }}</span>
-    {% if card.dias_en_cartera is not none %}
-      <span class="cartera-badge {{ card.cartera_tone }}">
-        <span class="sr-only">{{ card.dias_en_cartera }} días en la cartera</span>
-        <span aria-hidden="true">{{ card.dias_en_cartera }}</span>
-      </span>
-    {% endif %}
-  </div>
-  <dl class="lead-board-card-meta">
-    <div>
-      <dt>Edad</dt>
-      <dd>{{ card.edad ~ ' años' if card.edad is not none else '—' }}</dd>
+<article class="lead-board-card" data-id-lead="{{ card.id_lead }}"{% if can_move %} draggable="true"{% endif %}>
+  <a class="lead-board-card-link" draggable="false" href="{{ card.detail_url or '/leads/' ~ card.id_lead }}" data-detail-url="{{ card.detail_url or '/leads/' ~ card.id_lead }}">
+    <div class="lead-board-card-top">
+      <span class="lead-board-card-name">{{ card.nombre_completo }}</span>
+      {% if card.dias_en_cartera is not none %}
+        <span class="cartera-badge {{ card.cartera_tone }}">
+          <span class="sr-only">{{ card.dias_en_cartera }} días en la cartera</span>
+          <span aria-hidden="true">{{ card.dias_en_cartera }}</span>
+        </span>
+      {% endif %}
     </div>
-    <div>
-      <dt>AFP</dt>
-      <dd>{{ card.afp }}</dd>
-    </div>
-    <div>
-      <dt>Saldo</dt>
-      <dd>{{ card.saldo_afp|format_currency_clp }}</dd>
-    </div>
-    <div>
-      <dt>Ingreso</dt>
-      <dd>{{ card.fecha_ingreso_display }}</dd>
-    </div>
-  </dl>
-</a>
+    <dl class="lead-board-card-meta">
+      <div>
+        <dt>Edad</dt>
+        <dd>{{ card.edad ~ ' años' if card.edad is not none else '—' }}</dd>
+      </div>
+      <div>
+        <dt>AFP</dt>
+        <dd>{{ card.afp }}</dd>
+      </div>
+      <div>
+        <dt>Saldo</dt>
+        <dd>{{ card.saldo_afp|format_currency_clp }}</dd>
+      </div>
+      <div>
+        <dt>Ingreso</dt>
+        <dd>{{ card.fecha_ingreso_display }}</dd>
+      </div>
+    </dl>
+  </a>
+  {% if can_move %}
+    <details class="lead-board-card-mover">
+      <summary class="lead-board-card-move-toggle" aria-haspopup="menu">
+        <span>Mover a…</span>
+      </summary>
+      <div class="lead-board-card-move-menu" role="menu" aria-label="Mover a…">
+        {% for estado in move_states %}
+          <button type="button" role="menuitem" class="lead-board-card-move-option" data-move-to="{{ estado }}">
+            {{ estado|crm_state_label }}
+          </button>
+        {% endfor %}
+      </div>
+    </details>
+  {% endif %}
+</article>

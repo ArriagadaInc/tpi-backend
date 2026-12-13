@@ -22,6 +22,20 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-13 - CRM-UI-5-TABLERO-MOVER: mover tarjetas entre estados (en desarrollo)
+
+- Titulo: Tablero de leads: mover tarjetas entre estados (arrastrar y «Mover a…»).
+- Alcance: clase A; sin migraciones, librerias, cambios de autorizacion ni de deployment/.github.
+- Ruta nueva `POST /leads/tablero/{lead_id}/mover` (JSON) que reutiliza `SolicitudService.update_lead_status`;
+  la ruta de la ficha `POST /leads/{id}/status` no cambia.
+- Cliente en `app/web/static/js/board.js`: arrastrar y «Mover a…» (details/menu accesible), con estados permitidos
+  desde `get_crm_estado_lead_options_for_update` (sin «asignado»; Runner sin reunion_realizada/ficha_generada/cerrado).
+- «Reunion agendada» abre el formulario de agendar de la ficha (`?agendar=1` abre el details); el lead pasa a esa
+  columna solo al confirmar la agenda.
+- Pruebas: `tests/unit/test_crm_ui5_tablero_mover_web.py` (ruta por perfil, CSRF, asignado/estados invalidos, lead
+  inexistente, alcance de cartera, render de controles y apertura del formulario de agenda).
+- Siguiente paso: correr gates locales, abrir PR y entregar a revision.
+
 ### 2026-12-13 - Harness: tarea CRM-UI-4-AJUSTES cerrada (DONE)
 
 - Titulo: Tablero de leads: ajustes de la aceptación (desborde, icono en la ficha y contraste)
