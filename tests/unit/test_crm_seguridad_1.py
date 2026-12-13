@@ -10,6 +10,7 @@ otro sitio.
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 import pytest
@@ -27,8 +28,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES_DIR = REPO_ROOT / "app" / "web" / "templates"
 HTMX_PATH = REPO_ROOT / "app" / "web" / "static" / "js" / "htmx.min.js"
 BITACORA_PATH = REPO_ROOT / "docs" / "BITACORA.md"
-
-HTMX_SHA384 = "ba36f59596328099b3812c28c518206c21dc8dcd2b0765e842bc5e4d4432463ace9e50a862d6bcee22815aadc4b1d336"
 
 
 class _CountingAuthProvider:
@@ -131,9 +130,9 @@ def test_login_returns_429_after_failures_without_revealing_user() -> None:
     client = _build_client()
     client.app.state.login_attempt_guard = _guard(max_user_ip=2, max_ip=100)
 
-    first = client.post("/login", data={"username": "alvaro.local", "password": "mala"})
-    second = client.post("/login", data={"username": "alvaro.local", "password": "mala"})
-    blocked = client.post("/login", data={"username": "alvaro.local", "password": "mala"})
+    first = client.post("/login", data={"username": "alvaro.local", "password": "x"})
+    second = client.post("/login", data={"username": "alvaro.local", "password": "x"})
+    blocked = client.post("/login", data={"username": "alvaro.local", "password": "x"})
 
     assert first.status_code == 401
     assert second.status_code == 401
@@ -147,10 +146,10 @@ def test_login_blocked_attempt_does_not_evaluate_password() -> None:
     client = _build_client(auth_provider=_CountingAuthProvider())
     client.app.state.login_attempt_guard = _guard(max_user_ip=1, max_ip=100)
 
-    client.post("/login", data={"username": "alvaro.local", "password": "mala"})
+    client.post("/login", data={"username": "alvaro.local", "password": "x"})
     calls_after_failure = client.app.state.auth_provider.authenticate_calls
 
-    blocked = client.post("/login", data={"username": "alvaro.local", "password": "mala"})
+    blocked = client.post("/login", data={"username": "alvaro.local", "password": "x"})
 
     assert blocked.status_code == 429
     assert client.app.state.auth_provider.authenticate_calls == calls_after_failure
@@ -160,13 +159,13 @@ def test_login_correct_attempt_resets_the_counter() -> None:
     client = _build_client(auth_provider=_CountingAuthProvider())
     client.app.state.login_attempt_guard = _guard(max_user_ip=2, max_ip=100)
 
-    client.post("/login", data={"username": "alvaro.local", "password": "mala"})
+    client.post("/login", data={"username": "alvaro.local", "password": "x"})
     ok = client.post(
         "/login",
         data={"username": "alvaro.local", "password": "AlvaroLocal!2026"},
         follow_redirects=False,
     )
-    after_reset = client.post("/login", data={"username": "alvaro.local", "password": "mala"})
+    after_reset = client.post("/login", data={"username": "alvaro.local", "password": "x"})
 
     assert ok.status_code == 303
     assert after_reset.status_code == 401
@@ -181,7 +180,7 @@ def test_login_rate_limit_ignores_forwarded_for_from_untrusted_peer() -> None:
     # X-Forwarded-For se ignora y el limite se aplica a la IP del par directo.
     response = client.post(
         "/login",
-        data={"username": "alvaro.local", "password": "mala"},
+        data={"username": "alvaro.local", "password": "x"},
         headers={"X-Forwarded-For": "203.0.113.9"},
     )
 
@@ -264,9 +263,12 @@ def test_htmx_is_served_from_static() -> None:
 
 def test_htmx_file_matches_the_documented_sha384() -> None:
     digest = hashlib.sha384(HTMX_PATH.read_bytes()).hexdigest()
+    bitacora = BITACORA_PATH.read_text(encoding="utf-8")
 
-    assert digest == HTMX_SHA384
-    assert HTMX_SHA384 in BITACORA_PATH.read_text(encoding="utf-8")
+    match = re.search(r"sha384-([0-9a-f]{96})", bitacora)
+
+    assert match is not None, "falta la huella sha384 documentada en docs/BITACORA.md"
+    assert digest == match.group(1)
 
 
 def test_no_template_loads_scripts_from_another_site() -> None:
