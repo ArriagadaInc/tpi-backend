@@ -22,6 +22,35 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-13 - Harness: tarea CRM-UI-5-AJUSTES cerrada (DONE)
+
+- Titulo: Tablero de leads: ajustes de uso al mover tarjetas
+- Evidencia: `evidence/CRM-UI-5-AJUSTES/` y `tasks/completed/CRM-UI-5-AJUSTES.yaml`.
+- release_sha: `c3b8f7922fbf3f1d8f05c92573622f485e085ed4`
+- pr_number: `194`
+- application_version: `h3-crm-ui-5-ajustes-c3b8f79-domainlocked-r1`
+- bundle_sha256: `a24fcfb4c4bcb5ff70171619ff0fd6e369c51b00cebaefb731b21ba9db7d3278`
+- lkg: `h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `c3b8f7922fbf3f1d8f05c92573622f485e085ed4`
+- verification: `PASS`
+- El humano rechazo el primer release en el Human Gate (approval-01): el Reviewer habia aprobado dejando como
+  menores un lead con reunion vigente sin explicacion, estados prohibidos en «Mover a…», el formulario fuera de
+  vista y el desfase de «Ver mas».
+- En el retrabajo, el arreglo de «Ver mas» no tenia efecto en el navegador (htmx 1.9.12 fija la URL al procesar
+  el nodo). Lo detecto el orquestador interactivo, el Reviewer lo confirmo y rechazo (review-04), y se corrigio
+  con `htmx.process` (review-05).
+- Verificacion humana (AC-1 a AC-4): Claude (orquestador interactivo) ejecuto las pruebas en DEV con sesiones de
+  Socio y Runner que el humano inicio, con eventos de arrastre sinteticos; el humano acepto con
+  `approve.py accept`.
+- En DEV: se conservan la posicion y las columnas abiertas; «Ver mas» trae las 21 tarjetas sin repetir; un
+  rechazo devuelve la tarjeta en 0,2 s con el motivo; las columnas prohibidas muestran borde, candado y texto
+  (contraste 5,4 en claro y 6,4 en oscuro); los leads cerrados o con reunion vigente avisan sin abrir la ficha.
+- Pendiente menor: el titulo del formulario de agendar queda bajo la barra superior fija.
+- Datos de DEV: los leads movidos se devolvieron a su estado y no se creo ninguna reunion; los movimientos
+  quedan en el Seguimiento de esos leads de prueba.
+- Siguiente paso: exigir al Reviewer evidencia por criterio y luego la siguiente tarea de la cola.
+
 ### 2026-12-13 - CRM-UI-5-AJUSTES: ajustes de uso del tablero al mover tarjetas (en desarrollo)
 
 - Titulo: Tablero de leads: ajustes de uso al mover tarjetas.

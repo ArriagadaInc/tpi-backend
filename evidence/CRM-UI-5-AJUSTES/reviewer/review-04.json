@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-5-AJUSTES",
+  "created_at": "2026-12-13T17:08:09Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612131705-reviewer-sup01af6c",
+  "reviewed_sha": "dcbbf977a17f7f7bf59e67760f5e7805ae3f7717",
+  "reviewed_tree": "ec9e266a28b79a165d60fd05c1f9112dfedb4a6e",
+  "pr_number": 194,
+  "ci": {
+    "run_id": "49136997837",
+    "conclusion": "success",
+    "head_sha": "dcbbf977a17f7f7bf59e67760f5e7805ae3f7717",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "major",
+      "file": "app/web/static/js/board.js",
+      "summary": "setColumnMoreOffset solo cambia el atributo hx-get con setAttribute y no llama a htmx.process. htmx 1.9.12 (base.html) fija la ruta del verbo al procesar el nodo, por lo que el boton Ver mas sigue pidiendo el offset renderizado por el servidor y la siguiente pagina salta o repite tarjetas. El arreglo no tiene efecto en el navegador; incumple AC-1 (lo cargado con Ver mas sigue a la vista) y es uno de los motivos del rechazo humano previo. Confirmado por lectura del codigo (no hay htmx.process en board.js) y por la observacion en navegador del orquestador (sin process pide offset=10, con process pide offset=3).",
+      "required_action": "Tras cambiar hx-get llamar a htmx.process(more) (con guarda si htmx no esta disponible) en setColumnMoreOffset, y agregar una prueba que falle sin esa llamada."
+    },
+    {
+      "id": "F-2",
+      "severity": "minor",
+      "file": "tests/unit/test_crm_ui5_ajustes_web.py",
+      "summary": "La prueba de setColumnMoreOffset solo comprueba texto del archivo estatico y no detecta que el cambio de atributo no surte efecto en htmx.",
+      "required_action": "La prueba nueva debe exigir htmx.process sobre el boton tras actualizar hx-get."
+    },
+    {
+      "id": "F-3",
+      "severity": "info",
+      "file": "app/repositories/agenda_repository.py",
+      "summary": "Se agrega una lectura batch de tpi.citas (solo SELECT parametrizada, estado agendada) por columna, fail-soft ante DatabaseAppError; coincide con hay_agendada de la ficha. Sin escrituras, auditoria ni migraciones. F-2 (menu sin estados prohibidos), F-3 (aviso de reunion vigente y ancla agendar-form) quedan correctos en codigo y pruebas.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI PR 194 en dcbbf97: 6 jobs success (Lint, Tests con cobertura, Security Audit, Secret Scan, Docker Build, Release Tooling).",
+      "result": "PASS"
+    },
+    {
+      "name": "Base == origin/main 41b405d; PR MERGEABLE y CLEAN; arbol revisado ec9e266.",
+      "result": "PASS"
+    },
+    {
+      "name": "Worktree de revision en el SHA exacto: 59 pruebas (tablero UI-4/UI-5, css, agenda_service) PASS; ruff y black limpios.",
+      "result": "PASS"
+    },
+    {
+      "name": "Menu Mover a sin estados prohibidos; aviso de reunion vigente; ancla agendar-form; reglas de agenda intactas.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1 offset de Ver mas: setAttribute sin htmx.process no cambia la peticion de htmx 1.9.12.",
+      "result": "FAIL"
+    }
+  ],
+  "risks": [
+    "Sin la correccion el usuario ve tarjetas repetidas o saltadas al pulsar Ver mas despues de mover; sin perdida de datos y con validacion server-side intacta."
+  ]
+}

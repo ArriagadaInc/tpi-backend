@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-5-AJUSTES",
+  "created_at": "2026-12-13T17:19:58Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612131718-reviewer-supb4245e",
+  "reviewed_sha": "dc49d63471a9d6de987e2b95f190c75446fbc238",
+  "reviewed_tree": "2eea937a2df27134a43fbf8e5fe161b3fa94a3ff",
+  "pr_number": 194,
+  "ci": {
+    "run_id": "49138804383",
+    "conclusion": "success",
+    "head_sha": "dc49d63471a9d6de987e2b95f190c75446fbc238",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "info",
+      "file": "app/web/static/js/board.js",
+      "summary": "El hallazgo F-1 de review-04 queda resuelto: setColumnMoreOffset llama htmx.process(more) (guardado por typeof htmx) tras actualizar hx-get; la prueba nueva test_board_js_set_column_more_offset_reprocesa_htmx exige esa llamada. El delta dcbbf97..dc49d63 es solo board.js (+9), una prueba (+12) y BITACORA.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI PR 194 en dc49d63: 6 jobs success.",
+      "result": "PASS"
+    },
+    {
+      "name": "PR MERGEABLE/CLEAN; base == origin/main 41b405d; arbol revisado 2eea937.",
+      "result": "PASS"
+    },
+    {
+      "name": "Worktree en el SHA exacto: 41 pruebas del tablero PASS; ruff y black limpios.",
+      "result": "PASS"
+    },
+    {
+      "name": "Delta de retrabajo acotado; sin cambios en servicios, permisos, auditoria, migraciones, deployment ni .github.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1 offset de Ver mas con htmx.process.",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "La conservacion visual de posicion y el contraste claro/oscuro quedan para el smoke humano en VERIFYING (requires_human_acceptance)."
+  ]
+}

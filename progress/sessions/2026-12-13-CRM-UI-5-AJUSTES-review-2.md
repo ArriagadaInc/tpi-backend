@@ -1,0 +1,29 @@
+# Sesion archivada: CRM-UI-5-AJUSTES-review
+
+- Archivada: 2026-12-13T17:08:21Z
+- Estado: REVIEWING
+
+# Progreso actual
+
+## Estado
+<!-- harness:projection:begin (autogenerado desde harness/state.json por transition.py; no editar a mano) -->
+- Estado del Harness: REVIEWING (rol: reviewer)
+- Tarea: CRM-UI-5-AJUSTES
+- Proximo paso: Reviewer: revisar SHA exacto, CI verde, registrar review y review_approve o review_reject
+- Ultima transicion: start_review (READY_FOR_REVIEW -> REVIEWING)
+- Actualizado: 2026-12-13T17:06:02Z
+<!-- harness:projection:end -->
+- Ultima sesion archivada: progress/sessions/2026-12-13-CRM-UI-5-AJUSTES-retrabajo-developer.md
+
+## Estado reciente
+- DECISION: review CRM-UI-5-AJUSTES (sesion claude-202612131535-reviewer-sup1b4b03): APPROVED sobre 77955a5 (arbol e25b28e), CI 49127442211 verde, 33 pruebas del tablero PASS en worktree. Verifique la observacion del orquestador: AC-3 si abre el formulario desplegado (?agendar=1 abre el details); el menu re-agrega un origen no permitido, la ficha con reunion vigente y el offset de «Ver mas» son hallazgos minor (F-2..F-4), el servidor sigue siendo la autoridad. Evidencia: evidence/CRM-UI-5-AJUSTES/reviewer/review-02.json
+- DECISION: merge + candidate CRM-UI-5-AJUSTES (sesion claude-202612131538-deployer-supf2d129): PR 193 squash-mergeado con match-head-commit (release 41b405d, arbol e25b28e == revisado). Publish run 49129378436 success, scan HIGH/CRITICAL 0 en ambas imagenes, bundle domain-locked reproducible (sha256 74004204...). AV h3-crm-ui-5-ajustes-41b405d-domainlocked-r1 UNPROCESSED; LKG observado h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1 con digests presentes en ECR. Evidencia: evidence/CRM-UI-5-AJUSTES/deployment/merge-01.json y candidate-01.json
+- DECISION: candidate_review CRM-UI-5-AJUSTES (sesion claude-202612131556-reviewer-sup488ed8): APPROVED. Arbol del release e25b28e == revisado; publish run 49129378436 success; scan HIGH/CRITICAL 0; bundle reproducido (sha256 74004204...) == S3 == AV; LKG sano con digests en ECR; plan version-only. Evidencia: evidence/CRM-UI-5-AJUSTES/reviewer/candidate_review-01.json
+- INSTRUCCION (ORQUESTADOR INTERACTIVO, 2026-12-13, CRM-UI-5-AJUSTES, SOLO si el humano RECHAZA el despliegue y vuelves como Developer): parte de `origin/main`, que ya trae tu primer cambio; lee el motivo en `evidence/CRM-UI-5-AJUSTES/approvals/` y los hallazgos F-2 a F-4 de `reviewer/review-02.json`. Corrige: (1) `syncCardMoveMenu` vuelve a ofrecer el estado de origen solo si su columna tiene `data-can-drop`; (2) con reunion vigente, o en cualquier caso sin formulario, elegir «Reunion agendada» debe explicar por que y que hacer, sin dejar al usuario en una ficha sin formulario ni explicacion, y sin cambiar las reglas de agenda; (3) cuando si se puede agendar, la ficha se abre con el formulario a la vista (ancla o JS en archivo estatico; la CSP no admite scripts inline); (4) «Ver mas» no salta ni repite tarjetas tras mover sin recargar. Pruebas que fallen sin cada arreglo y entrada en `docs/BITACORA.md`. ANTES de crear tu worktree nuevo retira el de la ronda anterior (esta limpio) con `python scripts/harness/worktree.py remove --name CRM-UI-5-AJUSTES-developer-85ce675`; si queda, el guard niega el commit del nuevo. Usa una rama nueva, `harness/CRM-UI-5-AJUSTES-retrabajo` (la anterior ya existe). El guard niega `rm -rf` y `git config`; `git commit` va solo y con la ruta literal del worktree; edita solo en tu worktree.
+- DECISION (DEVELOPING, CRM-UI-5-AJUSTES, retrabajo sesion other-202612131624-developer-sup5b1347): corregidos F-2 a F-4. F-2: `syncCardMoveMenu` solo reofrece el estado de origen si su columna tiene `data-can-drop`. F-3: el tablero marca las tarjetas con reunion vigente (`data-tiene-reunion-vigente`, lectura batch fail-soft de `tpi.citas` via `AgendaRepository.get_lead_ids_with_agendada_cita`) y `board.js` avisa por que y que hacer en lugar de navegar; cuando si se puede agendar, la ficha abre el formulario a la vista (ancla `#agendar-form`). F-4: `setColumnMoreOffset` recalcula el offset de «Ver mas» con el numero real de tarjetas visibles. Commit dcbbf97 en rama `harness/CRM-UI-5-AJUSTES-retrabajo`, PR #194 con CI verde (6 jobs). Evidencia: evidence/CRM-UI-5-AJUSTES/developer/developer-02.json.
+
+- OBSERVACION (ORQUESTADOR INTERACTIVO, 2026-12-13, CRM-UI-5-AJUSTES, sobre dcbbf97) para el Reviewer: el arreglo de F-4 («Ver mas») no tiene efecto en el navegador. `setColumnMoreOffset` solo cambia el atributo `hx-get`, y htmx 1.9.12 (el de `base.html`) fija la URL al procesar el nodo. Lo comprobe en el navegador con un boton de prueba y la peticion cancelada: tras `setAttribute` htmx sigue pidiendo `offset=10`; solo despues de `htmx.process(boton)` pide `offset=3`. Es el criterio AC-1 y el motivo del rechazo humano («no saltar tarjetas en Ver mas»). Correccion posible: llamar `htmx.process(more)` tras cambiar el atributo, con una prueba que lo exija. Verificalo tu y decide. SI vuelves como Developer: parte de tu rama `harness/CRM-UI-5-AJUSTES-retrabajo` y aplica esa correccion.
+- DECISION: review CRM-UI-5-AJUSTES (sesion claude-202612131705-reviewer-sup01af6c): REJECTED sobre dcbbf97 (arbol ec9e266), CI 49136997837 verde, 59 pruebas PASS. Hallazgo major: `setColumnMoreOffset` cambia `hx-get` con `setAttribute` sin `htmx.process`; htmx 1.9.12 fija la ruta al procesar el nodo, asi que «Ver mas» sigue pidiendo el offset viejo (AC-1). Verificado por codigo y por la observacion del orquestador. Correccion: `htmx.process(more)` tras cambiar el atributo, con prueba que lo exija. F-2/F-3 (menu, aviso de reunion vigente, ancla) correctos. Nota: `evidence/CRM-UI-5-AJUSTES/reviewer/review-03.json` quedo escrito por error como APPROVED y NO vale; la decision vigente es `review-04.json` (REJECTED).
+
+## Bloqueos
+- Ninguno.

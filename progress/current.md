@@ -6,16 +6,16 @@
 - Tarea: ninguna
 - Proximo paso: Humano elige tarea: python scripts/harness/approve.py activate --task <ID>
 - Ultima transicion: close (DONE -> IDLE)
-- Actualizado: 2026-12-13T14:21:40Z
+- Actualizado: 2026-12-13T19:17:09Z
 <!-- harness:projection:end -->
-- Ultima sesion archivada: progress/sessions/2026-12-13-CRM-UI-5-TABLERO-MOVER-closure.md
+- Ultima sesion archivada: progress/sessions/2026-12-13-CRM-UI-5-AJUSTES-closure.md
 
 ## Estado reciente
-- DECISION: cutover CRM-UI-5-TABLERO-MOVER (sesion claude-202612131342-deployer-supd2394a): preflight PASS (cuenta, env Ready/Green/Ok sobre el LKG, AV y digests ACTIVE); un unico update-environment version-only aceptado y convergido en ~34 s; env Ready/Green/Ok con VersionLabel h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1; eventos solo INFO; checksum S3 = candidate. Sin rollback. Evidencia: evidence/CRM-UI-5-TABLERO-MOVER/deployment/deployment-01.json
-- DECISION: verificacion CRM-UI-5-TABLERO-MOVER (sesion claude-202612131342-deployer-supd2394a): deploy_succeeded registrado; env Ready/Green/Ok con la version aprobada, smoke 8/8 PASS (ruta nueva sin sesion: 401), conteos de logs 0 en todos los patrones y Traceback. Evidencia: evidence/CRM-UI-5-TABLERO-MOVER/deployment/verification-01.json
-- DECISION: verificacion final CRM-UI-5-TABLERO-MOVER (sesion claude-202612131418-deployer-supeff7ba): acceptance-01 registra AC-2..AC-6 aceptados por el humano (con observaciones para una tarea de ajuste: la recarga pierde la posicion, columnas bloqueadas sin marca visual, entre otras). Env Ready/Green/Ok con la version aprobada, smoke PASS; conteos de logs de verification-01. Evidencia: evidence/CRM-UI-5-TABLERO-MOVER/deployment/verification-02.json
-- 2026-12-13: Tarea CRM-UI-4-AJUSTES cerrada; resumen en tasks/completed/CRM-UI-4-AJUSTES.yaml
-- 2026-12-13: Tarea CRM-UI-5-TABLERO-MOVER cerrada; resumen en tasks/completed/CRM-UI-5-TABLERO-MOVER.yaml
+- DECISION: deploy CRM-UI-5-AJUSTES (sesion claude-202612131807-deployer-sup658798): cutover version-only a h3-crm-ui-5-ajustes-c3b8f79-domainlocked-r1 (release c3b8f79) aceptado en 1 intento y convergido en ~38 s; Ready/Green/Ok, VersionLabel exacta, cadena de identidad (AV SourceBundle, checksum S3, digests) coincide con approval-02; eventos solo INFO; sin rollback. Conteos de logs y smoke quedan para VERIFYING. Evidencia: evidence/CRM-UI-5-AJUSTES/deployment/deployment-01.json.
+- DECISION: VERIFYING CRM-UI-5-AJUSTES (sesion claude-202612131807-deployer-sup658798): smoke HTTP sin credenciales PASS (7 checks, board.js servido con el reproceso de htmx); conteos de logs desde el cutover = 0 en todos los patrones; environment Ready/Green/Ok en h3-crm-ui-5-ajustes-c3b8f79-domainlocked-r1. Evidencia: evidence/CRM-UI-5-AJUSTES/deployment/verification-01.json.
+- DECISION: verificacion final CRM-UI-5-AJUSTES (sesion claude-202612131915-deployer-supe63d44): acceptance-01 (humano) acepta AC-1..AC-4; AC-5 met por review-05. Verificacion tecnica de verification-01 sin cambios (smoke 7/7 PASS, logs 0). Evidencia: evidence/CRM-UI-5-AJUSTES/deployment/verification-02.json. Pendiente menor del humano (fuera de alcance): el titulo del formulario de agendar queda tapado por la barra superior; candidato a tarea nueva.
+- (historico, resuelto) PENDIENTE HUMANO: aceptar en DEV (leads de prueba; dejar su estado como estaba): AC-1 mover tarjeta conserva desplazamiento, columnas inactivas abiertas y lo cargado con «Ver mas» (incluido el offset tras mover), totales correctos, rechazo devuelve la tarjeta; AC-2 columnas bloqueadas distinguibles sin cursor, no solo por color, en claro y oscuro; AC-3 «Reunion agendada» en lead cerrado o ficha sin formulario avisa por que y que hacer, y si se puede abre el formulario desplegado; AC-4 «Mover a...» no ofrece el estado actual y soltar en la propia columna no hace nada, tambien tras mover. Comando (humano): `python scripts/harness/approve.py accept --decision accept --criteria AC-1,AC-2,AC-3,AC-4`. Despues, el Deployer registra la verificacion final y `verified`.
+- 2026-12-13: Tarea CRM-UI-5-AJUSTES cerrada; resumen en tasks/completed/CRM-UI-5-AJUSTES.yaml
 
 ## Bloqueos
 - Ninguno.
