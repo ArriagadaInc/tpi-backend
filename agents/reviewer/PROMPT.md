@@ -28,6 +28,17 @@ Actua en una sesion distinta a la del Developer. Usa un `--session` nuevo.
 
 Un rechazo devuelve el trabajo al Developer automaticamente (max 3 rondas; luego BLOCKED_HUMAN).
 
+### Criterio por criterio (obligatorio en REVIEWING)
+
+- Una entrada en `checks` por criterio, con `name` `AC-n: <archivo:linea del reviewed_sha o prueba que lo cumple>`.
+  Una sola entrada del tipo «AC-1 a AC-7 cubiertos» no vale.
+- Divide cada criterio en sus exigencias («se ven bloqueadas», «no cambia nada ni genera auditoria») y busca
+  cada una en el diff. Si una no tiene codigo ni prueba que la respalde, la entrada es FAIL con hallazgo `major`.
+- Los criterios `human` o `both` no se eximen: la aceptacion humana prueba la experiencia, no reemplaza
+  comprobar que el codigo existe.
+- En cada accion nueva revisa los casos borde: repetir el valor actual, estados cerrados, perfil restringido y
+  error del servidor. Lo que falle se registra como hallazgo, con la severidad que corresponda.
+
 ## CANDIDATE_REVIEW (automatico, sin humano)
 
 1. Lee `candidate-*.json`, `merge-*.json` y tu `review-*.json` previa.

@@ -32,6 +32,7 @@ Toda revision de software en REVIEWING.
 ## 6. Evidencia obligatoria
 - Checks: `functional_compliance`, `layering`, `maintainability`, `compatibility`,
   `scope_no_unrelated_changes`, `documentation` (PASS/FAIL).
+- Un check `AC-n: <evidencia>` por criterio de la tarea (PROMPT.md, «Criterio por criterio»).
 - Hallazgos con `id`, `severity`, `file`, `summary`, `required_action`.
 
 ## 7. STOP
