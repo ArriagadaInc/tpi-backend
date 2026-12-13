@@ -45,3 +45,24 @@ document.addEventListener("keydown", (event) => {
 document.addEventListener("htmx:responseError", () => {
   showToast("No se pudo actualizar la vista de leads");
 });
+
+// Fallback del adjunto en imagen (antes un onerror inline, bloqueado por la CSP
+// script-src 'self'): si la imagen no carga, se oculta y se muestra el aviso.
+document.addEventListener(
+  "error",
+  (event) => {
+    const image = event.target;
+    if (
+      !(image instanceof HTMLImageElement) ||
+      !image.classList.contains("timeline-attachment-img")
+    ) {
+      return;
+    }
+    image.hidden = true;
+    const fallback = image.nextElementSibling;
+    if (fallback) {
+      fallback.hidden = false;
+    }
+  },
+  true,
+);

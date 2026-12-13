@@ -45,7 +45,9 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
     Agenda/Dashboard y el estilo que htmx inyecta), `X-Frame-Options: DENY`,
     `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` y, solo en el ambiente desplegado
     (`aws-dev`/`production`), `Strict-Transport-Security`. La CSP propia de los adjuntos se conserva: el
-    middleware no pisa una cabecera ya presente.
+    middleware no pisa una cabecera ya presente. Para no perder el aviso del adjunto en imagen que no carga,
+    el `onerror` inline de `lead_detail_panel.html` se paso a un listener delegado en `static/js/app.js`
+    (capture) que oculta la imagen y muestra el aviso; sin scripts en linea.
   - htmx 1.9.12 servido desde `/static/js/htmx.min.js` del propio CRM (tomado de
     `unpkg.com/htmx.org@1.9.12/dist/htmx.min.js` sin modificarlo). Huella del archivo:
     `sha384-ba36f59596328099b3812c28c518206c21dc8dcd2b0765e842bc5e4d4432463ace9e50a862d6bcee22815aadc4b1d336`.

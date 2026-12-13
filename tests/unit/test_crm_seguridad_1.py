@@ -27,6 +27,7 @@ from tests.unit.test_web_app import _build_client
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES_DIR = REPO_ROOT / "app" / "web" / "templates"
 HTMX_PATH = REPO_ROOT / "app" / "web" / "static" / "js" / "htmx.min.js"
+APP_JS_PATH = REPO_ROOT / "app" / "web" / "static" / "js" / "app.js"
 BITACORA_PATH = REPO_ROOT / "docs" / "BITACORA.md"
 
 
@@ -288,3 +289,19 @@ def test_htmx_asset_has_a_content_version() -> None:
     url = versioned_static_url("js/htmx.min.js")
     assert url.startswith("/static/js/htmx.min.js?v=")
     assert not url.endswith("?v=dev")
+
+
+def test_templates_have_no_inline_event_handlers() -> None:
+    inline_handler = re.compile(r"\son[a-z]+\s*=")
+    for template in TEMPLATES_DIR.glob("*.html"):
+        content = template.read_text(encoding="utf-8")
+        assert not inline_handler.search(content), template.name
+
+
+def test_attachment_image_error_fallback_moved_to_app_js() -> None:
+    template = (TEMPLATES_DIR / "lead_detail_panel.html").read_text(encoding="utf-8")
+    app_js = APP_JS_PATH.read_text(encoding="utf-8")
+
+    assert "onerror=" not in template
+    assert "timeline-attachment-img" in app_js
+    assert "Fallback del adjunto en imagen" in app_js
