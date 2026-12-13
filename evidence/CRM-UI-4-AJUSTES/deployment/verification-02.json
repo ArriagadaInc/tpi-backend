@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-UI-4-AJUSTES",
+  "created_at": "2026-12-13T04:00:01Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612130358-deployer-supaac740",
+  "verification_scope": "Postflight de infraestructura repetido tras la aceptacion humana, smoke HTTP no autenticado y conteos de logs del release 6812da3 (de verification-01). AC-1 y AC-2 aceptados por el humano via approve.py accept (acceptance-01).",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "6812da3d86dc94c9032a3e85f4322e26208ee0d8",
+  "deployed_commit": "6812da3d86dc94c9032a3e85f4322e26208ee0d8",
+  "application_version": "h3-crm-ui-4-ajustes-6812da3-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-ui-4-ajustes-6812da3-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-13T03:52:09Z",
+    "observed_at": "2026-12-13T04:00Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Observado en deployment-01 y verification-01; solo INFO. DateUpdated del environment sin cambios desde el cutover."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Cadena verificada en deployment-01 y verification-01; en esta sesion se reconfirmo VersionLabel observada = aprobada."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirigio a un dominio legacy (solo 307 a /login)"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-13T03:51:35Z",
+    "method": "Solo conteos (length(events)) registrados en verification-01; sin lectura de lineas."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "both",
+      "evidence": "Parte automatizada en review-01 (CI verde); parte visual aceptada por el humano en approvals/acceptance-01.json."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "both",
+      "evidence": "Parte automatizada en review-01 (CI verde); parte visual aceptada por el humano en approvals/acceptance-01.json."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde; pruebas de contraste >= 4,5:1 de los 6 estilos."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde; pruebas que fallan sin cada arreglo."
+    }
+  ],
+  "warnings": [],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": false,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

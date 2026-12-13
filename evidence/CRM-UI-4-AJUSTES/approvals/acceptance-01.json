@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "kind": "acceptance",
+  "task_id": "CRM-UI-4-AJUSTES",
+  "created_at": "2026-12-13T03:58:20Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "decision": "accepted",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "accepted"
+    },
+    {
+      "id": "AC-2",
+      "status": "accepted"
+    }
+  ],
+  "notes": "Pruebas en pantalla ejecutadas por Claude con sesion del usuario."
+}

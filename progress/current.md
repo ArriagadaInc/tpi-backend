@@ -6,16 +6,16 @@
 - Tarea: ninguna
 - Proximo paso: Humano elige tarea: python scripts/harness/approve.py activate --task <ID>
 - Ultima transicion: close (DONE -> IDLE)
-- Actualizado: 2026-12-13T02:23:32Z
+- Actualizado: 2026-12-13T04:00:21Z
 <!-- harness:projection:end -->
-- Ultima sesion archivada: progress/sessions/2026-12-13-CRM-UI-4-TABLERO-LECTURA-closure.md
+- Ultima sesion archivada: progress/sessions/2026-12-13-CRM-UI-4-AJUSTES-closure.md
 
 ## Estado reciente
-- DECISION: candidate_review CRM-UI-4-TABLERO-LECTURA APPROVED (sesion claude-202612130146-reviewer-sup4d9dc3): arbol del release == arbol revisado (30d3400), publish run success, digests ACTIVE con scan sin HIGH/CRITICAL, bundle reconstruido con sha256 e6745b5d identico, checksum S3 y AV coinciden, LKG sano con digests en ECR, plan version-only. Evidencia: evidence/CRM-UI-4-TABLERO-LECTURA/reviewer/candidate_review-01.json
-- DECISION: cutover CRM-UI-4-TABLERO-LECTURA exitoso (sesion claude-202612130157-deployer-supc8f497): 1 update-environment version-only aceptado 01:59:42Z a h3-crm-ui-4-tablero-lectura-8c6f4db-domainlocked-r1, Ready/Green/Ok con VersionLabel exacta, cadena AV->S3 checksum coincide, sin rollback. Logs y smoke quedan para VERIFYING. Evidencia: evidence/CRM-UI-4-TABLERO-LECTURA/deployment/deployment-01.json
-- DECISION: VERIFYING CRM-UI-4-TABLERO-LECTURA: environment Ready/Green/Ok con VersionLabel exacta, smoke 6/6 PASS, conteos de logs en 0 (fuertes y Traceback), AC-6 automatico met. Evidencia: evidence/CRM-UI-4-TABLERO-LECTURA/deployment/verification-01.json
-- (resuelto 2026-12-13: aceptado con observaciones en AC-1 y AC-7, ver docs/BITACORA.md) PENDIENTE HUMANO: AC-1, AC-2, AC-3, AC-4, AC-5 y AC-7 en AWS DEV con Socio, Coordinador y Runner (icono Lista/Tablero solo en /leads y eleccion recordada; columnas en orden con totales; inactivos plegados y "Sin leads"; tarjeta con datos, enmascarado y vuelta; dias en la cartera con tramos y texto accesible; "Ver mas" de 20 en 20; deslizamiento horizontal sin desbordar en claro/oscuro a 1280 y 375 px). Luego: `python scripts/harness/approve.py accept --decision accept --criteria AC-1,AC-2,AC-3,AC-4,AC-5,AC-7` en la terminal del humano.
-- 2026-12-13: Tarea CRM-UI-4-TABLERO-LECTURA cerrada; resumen en tasks/completed/CRM-UI-4-TABLERO-LECTURA.yaml
+- DECISION: candidate_review CRM-UI-4-AJUSTES APPROVED (sesion claude-202612130324-reviewer-sup8b7b7f): release_tree == reviewed_tree (29e59e9), publish run 49059968624 success sobre 6812da3, digests ACTIVE con scan sin hallazgos, bundle reconstruido con sha256 identico (0ff75907...), S3 checksum y AV coinciden, LKG 8c6f4db observado Ready/Green/Ok con digests presentes, plan version-only. Evidencia: evidence/CRM-UI-4-AJUSTES/reviewer/candidate_review-01.json
+- DECISION: deploy CRM-UI-4-AJUSTES (sesion claude-202612130349-deployer-supc26778): preflight PASS (cuenta 821656895812, env Ready/Green/Ok sobre el LKG, AV y checksum S3 = candidate-01); un unico update-environment version-only a h3-crm-ui-4-ajustes-6812da3-domainlocked-r1, convergio en ~34 s a Ready/Green/Ok, eventos solo INFO, sin rollback. Conteos de logs y smoke pendientes en VERIFYING. Evidencia: evidence/CRM-UI-4-AJUSTES/deployment/deployment-01.json
+- DECISION: verificacion CRM-UI-4-AJUSTES (sesion claude-202612130349-deployer-supc26778): env Ready/Green/Ok con la version aprobada, smoke 6/6 PASS, conteos de logs 0 (patrones fuertes, debil y Traceback). Evidencia: evidence/CRM-UI-4-AJUSTES/deployment/verification-01.json
+- DECISION: aceptacion humana AC-1 y AC-2 registrada (approvals/acceptance-01.json). Verificacion final CRM-UI-4-AJUSTES (sesion claude-202612130358-deployer-supaac740): env Ready/Green/Ok con la version aprobada, smoke 5/5 repetido PASS, AC-1..AC-4 met, conteos de logs 0. Evidencia: evidence/CRM-UI-4-AJUSTES/deployment/verification-02.json
+- 2026-12-13: Tarea CRM-UI-4-AJUSTES cerrada; resumen en tasks/completed/CRM-UI-4-AJUSTES.yaml
 
 ## Bloqueos
 - Ninguno.

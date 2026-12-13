@@ -22,6 +22,27 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-13 - Harness: tarea CRM-UI-4-AJUSTES cerrada (DONE)
+
+- Titulo: Tablero de leads: ajustes de la aceptación (desborde, icono en la ficha y contraste)
+- Evidencia: `evidence/CRM-UI-4-AJUSTES/` y `tasks/completed/CRM-UI-4-AJUSTES.yaml`.
+- release_sha: `6812da3d86dc94c9032a3e85f4322e26208ee0d8`
+- pr_number: `189`
+- application_version: `h3-crm-ui-4-ajustes-6812da3-domainlocked-r1`
+- bundle_sha256: `0ff75907f78cd8bebdb6e0970fc5f5a4a39df53c2d7167dab126816535ec20c9`
+- lkg: `h3-crm-ui-4-tablero-lectura-8c6f4db-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `6812da3d86dc94c9032a3e85f4322e26208ee0d8`
+- verification: `PASS`
+- Verificacion humana (AC-1 y AC-2): los pasos en pantalla los ejecuto Claude (orquestador interactivo) con una
+  sesion de DEV (Socio) que el humano inicio; el humano acepto con `approve.py accept`, sin observaciones.
+- En DEV: en la vista Tablero la pagina mide lo mismo que la ventana (1280 y 375 px, claro y oscuro) y se llega a
+  la columna «Perdido» deslizando solo el tablero; el icono aparece solo en la bandeja (no en ficha, estudio,
+  Agenda, Estudio de pension ni Dashboard) y la eleccion se recuerda; los 6 estilos del numero de dias quedan
+  sobre 4,5:1 (minimo 4,75 en claro).
+- Con esto quedan resueltas las observaciones de la aceptacion de CRM-UI-4-TABLERO-LECTURA.
+- Siguiente paso: CRM-UI-5-TABLERO-MOVER.
+
 ### 2026-12-13 - CRM-UI-4-AJUSTES: ajustes de la aceptacion del tablero (en desarrollo)
 
 - Titulo: Tablero de leads: ajustes de la aceptacion (desborde, icono en la ficha y contraste).

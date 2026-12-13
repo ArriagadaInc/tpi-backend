@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-UI-4-AJUSTES",
+  "created_at": "2026-12-13T03:55:42Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612130349-deployer-supc26778",
+  "verification_scope": "Postflight de infraestructura, smoke HTTP no autenticado y conteos de logs del release 6812da3. Criterios con verificacion humana quedan pendientes de approve.py accept.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "6812da3d86dc94c9032a3e85f4322e26208ee0d8",
+  "deployed_commit": "6812da3d86dc94c9032a3e85f4322e26208ee0d8",
+  "application_version": "h3-crm-ui-4-ajustes-6812da3-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-ui-4-ajustes-6812da3-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-13T03:52:09Z",
+    "observed_at": "2026-12-13T03:53Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Observado en deployment-01; solo INFO."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Verificada en deployment-01 (VersionLabel observada = aprobada, SourceBundle = key aprobada, ChecksumSHA256 = candidate-01, digests de approval-01/candidate-01)."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirigio a un dominio legacy (solo 307 a /login)"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-13T03:51:35Z",
+    "method": "Solo conteos (length(events)); sin lectura de lineas. Traceback: 0."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatizada cubierta en review-01 (CI verde). Falta verificacion visual humana: documento sin desborde a 1280 y 375 px en claro y oscuro en la vista Tablero."
+    },
+    {
+      "id": "AC-2",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatizada cubierta en review-01 (CI verde). Falta verificacion humana: icono Lista/Tablero solo en /leads, ausente en ficha, estudio, Agenda, Estudio de pension y Dashboard; la eleccion se recuerda."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde; pruebas de contraste >= 4,5:1 de los 6 estilos."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde; pruebas que fallan sin cada arreglo."
+    }
+  ],
+  "warnings": [
+    "AC-1 y AC-2 (verification: both) requieren aceptacion humana via approve.py accept."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [
+      "update-environment version-only (registrado en deployment-01)"
+    ],
+    "update_environment_in_this_session": true,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

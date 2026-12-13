@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-UI-4-AJUSTES",
+  "created_at": "2026-12-13T03:27:33Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612130324-reviewer-sup8b7b7f",
+  "release_sha": "6812da3d86dc94c9032a3e85f4322e26208ee0d8",
+  "reviewed_tree": "29e59e953e56dc6251e16bdf29e611fb6418a457",
+  "release_tree": "29e59e953e56dc6251e16bdf29e611fb6418a457",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse 6812da3^{tree} == 29e59e95; coincide con merge-01 y review-01"
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "origin/main == release SHA; padre unico fb6a616 (squash)"
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 49059968624: success, headSha == release_sha"
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ECR describe-images: app e4ce1b74 y caddy 57ae4d45 ACTIVE, etiqueta == release SHA"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "scan COMPLETE en ambos digests; findings vacio y findingSeverityCounts vacio"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "reconstruccion independiente: sha256 0ff75907... y 4917 bytes, identicos al candidate; template y constructor sin diferencias contra el release SHA (git diff --quiet rc=0)"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "zip con solo docker-compose.yml; sin build:; sin dominio legado; 3 referencias @sha256"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object: ChecksumSHA256 D/dZB/eM... FULL_OBJECT, 4917 bytes == base64 del sha256 local"
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "AV h3-crm-ui-4-ajustes-6812da3-domainlocked-r1 UNPROCESSED con SourceBundle == bucket/key del candidate"
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "commit -> digests -> bundle sha -> key S3 (contiene el sha) -> AV -> VersionLabel, todo consistente"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments: VersionLabel == LKG 8c6f4db, Ready/Green/Ok, sin operacion en curso"
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV del LKG existe, UNPROCESSED, SourceBundle key e6745b5d... igual al candidate"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "app 2141c8ae y caddy 9e26de18 ACTIVE en ECR"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "inspeccion estructural: el bundle es solo compose con referencias por digest y sin valores literales sensibles; la evidencia del candidate solo trae digests, hashes y labels. Sin scan auxiliar humano; limite: no es un escaneo exhaustivo"
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "smoke_plan con 9 pasos, incluida aceptacion humana AC-1 y AC-2"
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "un unico update-environment con --version-label; sin option settings"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "comando de cutover y rollback permitidos al Deployer en DEPLOYING segun policies; no se ejecuto dry-run"
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "plan con un solo comando de cutover y espera por polling"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "max_attempts 1, version-only al LKG nombrado y observado"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "database_changes ninguna; sin IAM, DNS, secretos ni migraciones"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "plan usa solo describe de estado y conteos de logs; sin lineas crudas"
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "S3 key content-addressed y AV UNPROCESSED nuevos sin efecto sobre el environment; residuo benigno por fase"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "conditions exige las 7 condiciones y excluye defecto puramente funcional o visual"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "evidence/CRM-UI-4-AJUSTES/deployment/candidate-01.json",
+      "summary": "Clase A, solo presentacion, sin migraciones ni option settings. La aceptacion visual (AC-1 y AC-2) queda para VERIFYING tras el despliegue.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "C2",
+      "severity": "info",
+      "file": "deployment/",
+      "summary": "El arbol de trabajo local esta en fb6a616, padre del release SHA; la comparacion de template y constructor se hizo contra el release SHA con git diff, que dio vacio.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Ajuste visual: el ancho del documento y el icono se comprueban en DEV en VERIFYING con aceptacion humana.",
+    "El LKG depende de que sus digests sigan en ECR; presentes hoy."
+  ]
+}

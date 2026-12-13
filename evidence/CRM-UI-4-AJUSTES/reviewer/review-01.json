@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-4-AJUSTES",
+  "created_at": "2026-12-13T03:04:29Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612130302-reviewer-sup854a9b",
+  "reviewed_sha": "c87aa1003d7b3b6258c1a9b811a1738087224f1d",
+  "reviewed_tree": "29e59e953e56dc6251e16bdf29e611fb6418a457",
+  "pr_number": 189,
+  "ci": {
+    "run_id": "49058611459",
+    "conclusion": "success",
+    "head_sha": "c87aa1003d7b3b6258c1a9b811a1738087224f1d",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "app/web/routes/leads.py",
+      "summary": "show_board_toggle=True solo lo envia _resolve_board_data (bandeja /leads y sus variantes con error/filtros que reutilizan ese contexto). La ficha y el estudio conservan active_nav leads para marcar el menu y no reciben la bandera. Cambio solo de presentacion: sin consultas, rutas, permisos ni datos.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "app/web/static/css/app.css",
+      "summary": "position: relative en .board-kanban-scroll y token propio --cartera-neutral-fg; solo se oscurecen fg de 8-15 y 16-30 en claro. No se toca --muted ni colores compartidos. Sin scripts inline.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": "docs/BITACORA.md",
+      "summary": "AC-1 (ancho del documento a 1280 y 375 px, claro y oscuro) y la apariencia del icono requieren comprobacion visual y aceptacion humana: quedan para VERIFYING tras el despliegue.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-01; base main; PR abierto y CLEAN",
+      "result": "PASS"
+    },
+    {
+      "name": "ci_green_exact_sha: run 49058611459 success sobre c87aa10; 6 jobs pass",
+      "result": "PASS"
+    },
+    {
+      "name": "diff de 6 archivos dentro del alcance; sin deployment, Dockerfile, .github, migraciones ni dependencias",
+      "result": "PASS"
+    },
+    {
+      "name": "pruebas de ajustes y del tablero re-ejecutadas en worktree del SHA: 13 passed",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1 a AC-4 cubiertos por codigo y pruebas; baseline de calidad sin crecer",
+      "result": "PASS"
+    },
+    {
+      "name": "sin_secretos_ni_PII_en_el_diff",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Ajuste visual: el ancho del documento y el icono se comprueban en VERIFYING en DEV con aceptacion humana."
+  ]
+}
