@@ -22,6 +22,36 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-13 - Harness: tarea CRM-UI-4-TABLERO-LECTURA cerrada (DONE)
+
+- Titulo: Tablero de leads: vista por estado con días en la cartera (solo lectura)
+- Evidencia: `evidence/CRM-UI-4-TABLERO-LECTURA/` y `tasks/completed/CRM-UI-4-TABLERO-LECTURA.yaml`.
+- release_sha: `8c6f4dbc9a0b7fc3c1abdafaf8302a49aedaea0d`
+- pr_number: `187`
+- application_version: `h3-crm-ui-4-tablero-lectura-8c6f4db-domainlocked-r1`
+- bundle_sha256: `e6745b5d4e9f1c5cb56f8650b48f8202ab6e72914a8767e2ce4f634603e74f65`
+- lkg: `h3-crm-calidad-4-refactor-leads-cb0a4f1-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `8c6f4dbc9a0b7fc3c1abdafaf8302a49aedaea0d`
+- verification: `PASS`
+- Verificacion humana (AC-1 a AC-5 y AC-7): los pasos en pantalla los ejecuto Claude (orquestador interactivo)
+  con sesiones de DEV que el humano inicio (Socio, Coordinador y Runner); el humano acepto con
+  `approve.py accept` **con observaciones**.
+- Correcto en DEV: 12 columnas en orden y totales que suman los de la Lista (100, 3 y 15 segun perfil), 5 estados
+  inactivos plegados, «Ver mas» sin recargar, dias en la cartera, mismos datos que la Lista, filtros, eleccion
+  recordada y claro/oscuro. Coordinador y Runner: ningun lead ajeno (tampoco pidiendolo por parametros) y ficha
+  ajena 404.
+- **Pendiente, AC-7 (no se cumple):** en la vista Tablero la pagina entera se desborda en horizontal (375 px: 1887 px
+  de ancho). Causa: los `.sr-only` (`position: absolute`) de las tarjetas escapan de `.board-kanban-scroll`. Arreglo
+  probado en el navegador: `position: relative` en `.board-kanban-scroll`.
+- **Pendiente, AC-1 (menor):** el icono Lista/Tablero aparece tambien en la ficha y en el estudio del lead
+  (`active_nav == 'leads'`), donde no hace nada visible.
+- Mejora opcional: en claro, el contraste de `.cartera-16-30`, `.cartera-8-15` y `.cartera-neutral` queda entre 4,2
+  y 4,4 (bajo 4,5). En DEV todos los leads activos superan 30 dias: los otros tramos solo los cubren las pruebas.
+- Siguiente paso: tarea de ajuste clase A con los dos pendientes, antes de CRM-UI-5-TABLERO-MOVER.
+- Mantenimiento pendiente: la guia `tpi-release-candidate` dice `<repo>@<digest>` y el constructor exige la
+  referencia ECR completa.
+
 ### 2026-12-12 - CRM-UI-4-TABLERO-LECTURA: tablero de leads por estado (en desarrollo)
 
 - Titulo: Tablero de leads: vista por estado con dias en la cartera (solo lectura).

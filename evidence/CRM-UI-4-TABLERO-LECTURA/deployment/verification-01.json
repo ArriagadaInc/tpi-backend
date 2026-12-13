@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-UI-4-TABLERO-LECTURA",
+  "created_at": "2026-12-13T02:05:11Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612130157-deployer-supc8f497",
+  "verification_scope": "Postflight del release 8c6f4db: environment Ready/Green/Ok con la VersionLabel exacta, cadena de identidad, smoke no autenticado y conteos de logs. AC-1..AC-5 y AC-7 requieren aceptacion humana con sesion en AWS DEV; AC-6 automatico.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "8c6f4dbc9a0b7fc3c1abdafaf8302a49aedaea0d",
+  "deployed_commit": "8c6f4dbc9a0b7fc3c1abdafaf8302a49aedaea0d",
+  "application_version": "h3-crm-ui-4-tablero-lectura-8c6f4db-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-ui-4-tablero-lectura-8c6f4db-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-13T02:00:19Z",
+    "observed_at": "2026-12-13T02:05Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Eventos de deployment-01 sin WARN ni error. La transicion de salud Ok a Info del 02:00:29Z fue transitoria; describe-environments en VERIFYING muestra Green/Ok."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "describe-environments: VersionLabel = aprobada. AV SourceBundle = key del candidate-01. head-object: ChecksumSHA256 5nRbXU6fHFy1b4ZQtI+CAqtucpFKh2fizk9jRgPnT2U= = bundle aprobado. Digests app/caddy del candidate ACTIVE en ECR. No se inspecciono el contenedor en ejecucion."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirigio a un dominio legacy (solo 307 a /login)"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-13T01:59:42Z",
+    "method": "aws_guard filter-log-events con --query length(events); solo conteos, sin leer lineas. Traceback: 0."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Con sesion en AWS DEV: icono Lista/Tablero junto al tema solo en /leads, con nombre accesible y estado activo; eleccion recordada; sin eleccion se ve la Lista."
+    },
+    {
+      "id": "AC-2",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Una columna por estado en el orden del flujo, con nombre y total real."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Los 5 estados inactivos plegados al final con nombre y total; al abrir uno vacio dice Sin leads."
+    },
+    {
+      "id": "AC-4",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Tarjetas con nombre, edad, AFP, saldo y fecha dd/mm/aaaa; abren la ficha con la misma vuelta a la bandeja; mismo enmascarado que la Lista."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Numero de dias en la cartera por tarjeta con texto accesible N dias en la cartera, tramos de color solo en estados activos y nunca solo color."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde; filtros y alcance de cartera aplicados en el servidor."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Ver mas trae 20 tarjetas mas por columna sin recargar; deslizamiento horizontal sin desbordar en claro y oscuro a 1280 px y 375 px. Con Socio, Coordinador y Runner."
+    }
+  ],
+  "warnings": [
+    "AC-1 a AC-5 y AC-7 requieren aceptacion humana (approve.py accept); el Deployer no declara DONE sin ella."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": true,
+    "update_environment_note": "El unico update-environment se ejecuto en la etapa DEPLOYING de esta misma sesion (deployment-01); en VERIFYING no hubo escrituras.",
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "approval",
+  "task_id": "CRM-UI-4-TABLERO-LECTURA",
+  "created_at": "2026-12-13T01:57:28Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "approved_commit": "8c6f4dbc9a0b7fc3c1abdafaf8302a49aedaea0d",
+  "app_digest": "sha256:2141c8ae010afcc4f9d1a9a652d2b1836975b7d568b1ca3ffd96212a59ac3a2f",
+  "caddy_digest": "sha256:9e26de185372b8c71e7ad97580be05a524b10617deedff10baa905c1a8f1fefc",
+  "bundle_sha256": "e6745b5d4e9f1c5cb56f8650b48f8202ab6e72914a8767e2ce4f634603e74f65",
+  "s3_key": "tpi-backoffice/dev-releases/h3-crm-ui-4-tablero-lectura-8c6f4db-domainlocked-r1/e6745b5d4e9f1c5cb56f8650b48f8202ab6e72914a8767e2ce4f634603e74f65.zip",
+  "application_version": "h3-crm-ui-4-tablero-lectura-8c6f4db-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "lkg_version_label": "h3-crm-calidad-4-refactor-leads-cb0a4f1-domainlocked-r1",
+  "candidate_evidence": {
+    "path": "evidence/CRM-UI-4-TABLERO-LECTURA/deployment/candidate-01.json",
+    "sha256": "3a4fdbd3f390a38df8c2dd98862d50deccc243ed149a798cccad6e02ea198e84"
+  },
+  "rollback_authorization": {
+    "scope": "single_version_only_rollback_to_named_lkg",
+    "max_attempts": 1,
+    "lkg_version_label": "h3-crm-calidad-4-refactor-leads-cb0a4f1-domainlocked-r1",
+    "conditions": [
+      "update_environment_accepted",
+      "environment_degraded_inconsistent_or_not_expected_state",
+      "lkg_application_version_usable",
+      "lkg_images_present_in_ecr",
+      "no_option_settings_required",
+      "not_purely_functional_defect",
+      "no_previous_rollback_attempt"
+    ]
+  },
+  "decision": "approved"
+}
