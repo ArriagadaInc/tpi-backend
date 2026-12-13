@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-4-AJUSTES",
+  "created_at": "2026-12-13T03:01:57Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612130239-developer-sup3b4aaa",
+  "head_sha": "c87aa1003d7b3b6258c1a9b811a1738087224f1d",
+  "branch": "harness/CRM-UI-4-AJUSTES-tablero-ajustes",
+  "pr_number": 189,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_crm_ui4_ajustes_css.py tests/unit/test_crm_ui4_ajustes_web.py tests/unit/test_crm_ui4_tablero_web.py tests/unit/test_crm_ui4_tablero_service.py tests/unit/test_table_wrap_css.py tests/unit/test_crm_ui2_presentacion_css.py tests/unit/test_ui_css_audit.py tests/unit/test_h3_3_7_theme.py tests/unit/test_crm_ui3_seguimiento_web.py tests/unit/test_sim_rv_web.py --no-cov -q -> 107 passed. CI PR #189 sobre c87aa10: job Tests corre `pytest tests/ --cov=app --cov-report=xml --cov-fail-under=85` y pasa (cobertura >= 85); los 6 jobs success (Lint & Format, Tests, Security Audit, Secret Scan, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "La regla base de .board-kanban-scroll (la que habilita overflow-x: auto) declara position: relative, de modo que el .sr-only (position: absolute) de las tarjetas queda contenido dentro del contenedor con scroll y no escapa ensanchando toda la pagina. Mismo patron que .table-wrap de CRM-SIM-3-AJUSTES. Test: test_board_kanban_scroll_tiene_position_relative (regla unica con overflow-x: auto y position: relative). La comprobacion visual del ancho del documento a 1280 y 375 px (claro y oscuro) se hace en VERIFYING tras el despliegue."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "El alternador Lista/Tablero en base.html pasa de `active_nav == 'leads'` a una bandera `show_board_toggle` que solo _resolve_board_data (la bandeja /leads) envia en True. La ficha (_resolve_detail_context) y el estudio (_form_context con sin_lead=False) conservan active_nav == 'leads' para marcar el menu «Leads» (aria-current=page) pero no reciben show_board_toggle, asi que el boton no aparece. Sin scripts inline. Tests: test_leads_page_renders_board_toggle_button (bandeja lo muestra, ya existente), test_ficha_del_lead_no_renderiza_alternador y test_estudio_de_pension_del_lead_no_renderiza_alternador (ambos verifican ausencia de data-board-toggle y que el menu sigue marcado). Agenda, Dashboard y Estudio sin lead ya usaban active_nav != 'leads' y nunca mostraron el boton. La eleccion se sigue recordando (localStorage) al volver de una ficha."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Los 6 estilos del numero «dias en la cartera» alcanzan >= 4,5:1 sobre la tarjeta en claro y oscuro (medido con la formula WCAG sobre los tokens reales de app.css). Claro: neutral #55657a -> 5,48, 0-2 -> 4,74, 3-7 -> 6,14, 8-15 #92400e -> 6,11, 16-30 #9a3412 -> 5,94, plus30 -> 5,21. Oscuro: neutral #94a3b8 -> 5,71, 0-2 -> 9,14, 3-7 -> 9,26, 8-15 -> 8,00, 16-30 -> 8,03, plus30 -> 7,47. El neutro deja de usar --muted y pasa a un token propio --cartera-neutral-fg (no se tocan --muted ni otros colores compartidos); los tramos 8-15 y 16-30 solo oscurecen su fg en claro. Tests: test_cartera_tones_alcanzan_contraste_aa_en_claro, test_cartera_tones_alcanzan_contraste_aa_en_oscuro y test_neutral_no_usa_el_token_compartido_muted."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Hay una prueba que falla sin cada arreglo: test_board_kanban_scroll_tiene_position_relative (falla sin position: relative), test_cartera_tones_alcanzan_contraste_aa_en_claro (falla con los fg antiguos 4,2-4,4) y test_ficha/estudio_*_no_renderiza_alternador (fallan si base.html aun usa active_nav == 'leads'). Las pruebas existentes del tablero y del CSS pasan (test_crm_ui4_tablero_* y test_table_wrap_css/test_crm_ui2_presentacion_css), y el baseline de calidad no crece: la auditoria ui_css_audit.py queda en colores_sueltos_distintos 64 / usos 124 (sin cambios) y tokens_en_root sube de 65 a 66 (convergencia, no regresion)."
+    }
+  ],
+  "files_changed": [
+    "app/web/routes/leads.py (bandera show_board_toggle: true solo en _resolve_board_data)",
+    "app/web/static/css/app.css (position: relative en .board-kanban-scroll; token --cartera-neutral-fg en claro/oscuro; fg claro de 8-15 #b45309->#92400e y 16-30 #c2410c->#9a3412; .cartera-neutral usa --cartera-neutral-fg)",
+    "app/web/templates/base.html (alternador condicionado a show_board_toggle en lugar de active_nav == 'leads')",
+    "docs/BITACORA.md (entrada de desarrollo de la tarea)",
+    "tests/unit/test_crm_ui4_ajustes_css.py (nuevo: 4 pruebas de position relative y contraste de los 6 tonos)",
+    "tests/unit/test_crm_ui4_ajustes_web.py (nuevo: 2 pruebas del boton ausente en ficha y estudio)"
+  ],
+  "assumptions": [
+    "Base origin/main fb6a616 (worktree creado desde origin/main al activar la tarea).",
+    "Solo presentacion: sin cambios en consultas, rutas, permisos, datos, migraciones ni librerias; sin tocar deployment/, Dockerfile ni .github/.",
+    "No se cambia el token global --muted ni otros colores compartidos: el neutro usa un token propio --cartera-neutral-fg.",
+    "Sin scripts inline: board.js sigue cargado con versioned_static (CSP script-src 'self' intacta).",
+    "La comprobacion visual (ancho del documento a 1280/375 px y aspecto del icono) es del smoke humano en VERIFYING, como exige la tarea (requires_human_acceptance).",
+    "Local (Windows) falla un test ajeno a la tarea: test_typography_is_hosted_locally_without_external_font_requests (MIME del .woff2 devuelve application/octet-stream en Windows); en CI (Linux) pasa, como confirman los checks verdes del PR.",
+    "Sin datos personales reales en pruebas, evidencia ni capturas (ejemplos ficticios).",
+    "docs/BITACORA.md: entrada de desarrollo escrita por el Developer; la de cierre la genera el cierre automatico del Harness."
+  ],
+  "migrations_included": false
+}

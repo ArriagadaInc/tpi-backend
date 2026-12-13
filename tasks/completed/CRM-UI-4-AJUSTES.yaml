@@ -1,0 +1,61 @@
+schema_version: 1
+task:
+  id: CRM-UI-4-AJUSTES
+  title: 'Tablero de leads: ajustes de la aceptación (desborde, icono en la ficha y contraste)'
+  objective: 'Corregir lo observado al aceptar CRM-UI-4 en DEV: la vista Tablero ensancha toda la página,
+    el icono Lista/Tablero aparece también en la ficha y el estudio del lead, y tres colores del número
+    de días quedan apenas bajo el contraste recomendado en modo claro.'
+  source:
+    type: story
+    ref: Definida con el asistente de tareas el 2026-12-13
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'En la vista Tablero la página no se desborda en horizontal: el documento mide lo mismo
+      que la ventana a 1280 y 375 px, en claro y oscuro. Solo se desliza el contenedor del Tablero y se
+      sigue llegando a todas las columnas.'
+    verification: both
+  - id: AC-2
+    description: El icono Lista/Tablero aparece solo en la bandeja (/leads, con o sin filtros). No aparece
+      en la ficha del lead, en su estudio de pensión, en Agenda, en Estudio de pensión ni en el Dashboard.
+      La elección se sigue recordando al volver de una ficha.
+    verification: both
+  - id: AC-3
+    description: Los 6 estilos del número de días (neutro y 5 tramos) tienen contraste de al menos 4,5:1
+      sobre la tarjeta, en claro y oscuro, sin cambiar colores del resto de la aplicación.
+    verification: automated
+  - id: AC-4
+    description: Hay pruebas que fallan sin cada arreglo (contenedor del Tablero, botón ausente en ficha
+      y estudio, contraste). Las pruebas existentes pasan y el baseline de calidad no crece.
+    verification: automated
+  constraints:
+  - 'Solo presentación: sin cambios en consultas, rutas, permisos, datos, migraciones ni librerías; sin
+    tocar deployment/, Dockerfile ni .github/.'
+  - 'Causa vista en DEV: los .sr-only (position absolute) de las tarjetas escapan de .board-kanban-scroll;
+    position: relative en ese contenedor lo corrigió en el navegador (375 px: de 1887 a 375).'
+  - 'El botón está en base.html con active_nav == ''leads'', que también usan la ficha y el estudio: distinguir
+    la bandeja sin cambiar qué opción del menú queda marcada. Sin scripts inline.'
+  - En claro están bajo 4,5:1 los estilos neutro, 8-15 y 16-30 (4,2 a 4,4). No cambiar el token global
+    --muted ni otros colores compartidos.
+  - Sin datos personales reales en pruebas, evidencia ni capturas. Agregar la entrada en docs/BITACORA.md.
+  dependencies: []
+  risk:
+    level: low
+    notes: Ajuste de presentación sobre una vista de solo lectura; no toca datos, consultas ni permisos.
+  status: closed
+closure:
+  closed_at: '2026-12-13T04:00:18Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-UI-4-AJUSTES
+  release:
+    release_sha: 6812da3d86dc94c9032a3e85f4322e26208ee0d8
+    pr_number: 189
+    application_version: h3-crm-ui-4-ajustes-6812da3-domainlocked-r1
+    bundle_sha256: 0ff75907f78cd8bebdb6e0970fc5f5a4a39df53c2d7167dab126816535ec20c9
+    lkg: h3-crm-ui-4-tablero-lectura-8c6f4db-domainlocked-r1
+    deployment: success
+    deployed_commit: 6812da3d86dc94c9032a3e85f4322e26208ee0d8
+    verification: PASS
+  rework_rounds: 0
