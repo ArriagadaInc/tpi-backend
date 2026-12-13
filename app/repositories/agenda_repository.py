@@ -125,6 +125,27 @@ class AgendaRepository:
                 return dict(row) if row else None
 
     @staticmethod
+    def get_lead_ids_with_agendada_cita(lead_ids: list[Any]) -> set[str]:
+        """Lead ids (as strings) that already have an active (agendada) meeting.
+
+        Batch read used by the board to mark cards that cannot schedule a new
+        meeting because one is already active (CRM-UI-5-AJUSTES). Reads only
+        ``tpi.citas``; never ``tpi.auditoria``.
+        """
+        if not lead_ids:
+            return set()
+        query = """
+            SELECT DISTINCT c.id_lead::text AS id_lead
+            FROM tpi.citas c
+            WHERE c.id_lead::text = ANY(%s)
+              AND c.estado_cita = %s
+        """
+        with get_db_connection(operation="agenda.leads_with_agendada_cita") as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, ([str(x) for x in lead_ids], CITA_ESTADO_AGENDADA))
+                return {str(row["id_lead"]) for row in cur.fetchall()}
+
+    @staticmethod
     def get_lead_agenda_events(id_lead: UUID) -> list[dict[str, Any]]:
         """Eventos de la agenda de un lead desde el read model sanitizado (migracion 011).
 

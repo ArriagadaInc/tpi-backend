@@ -517,6 +517,32 @@ def _attach_card_detail_urls(cards: list[Any], return_to_url: str) -> list[Any]:
     return out
 
 
+def _attach_active_meeting_flags(cards: list[Any], request: Request) -> None:
+    """Mark board cards that already have an active meeting (CRM-UI-5-AJUSTES).
+
+    The board cannot schedule a new meeting for a lead that already has one: the
+    ficha would show «Reagendar» instead of the agendar form. The client uses the
+    flag to explain why and what to do instead of navigating to a formless ficha.
+    Fail-soft: if the agenda lookup is unavailable, no card is marked and the
+    client keeps its existing behavior.
+    """
+    lead_ids: list[Any] = [
+        card.get("id_lead") for card in cards if isinstance(card, dict) and card.get("id_lead")
+    ]
+    if not lead_ids:
+        return
+    try:
+        agenda_service = resolve_agenda_service(request)
+        active = agenda_service.get_lead_ids_with_agendada_cita(lead_ids)
+    except DatabaseAppError:
+        return
+    if not active:
+        return
+    for card in cards:
+        if isinstance(card, dict) and card.get("id_lead") and str(card["id_lead"]) in active:
+            card["tiene_reunion_vigente"] = True
+
+
 def _resolve_tablero_data(request: Request) -> dict[str, Any]:
     """Resolve the read-only Kanban board context from the same filters as the list."""
     service = _resolve_service(request)
@@ -550,6 +576,7 @@ def _resolve_tablero_data(request: Request) -> dict[str, Any]:
                 "/leads/tablero/columna",
                 {**current_query, "estado": column["estado"], "offset": len(cards)},
             )
+        _attach_active_meeting_flags(cards, request)
         columns.append(item)
     return {
         "columns": columns,
@@ -595,9 +622,11 @@ def _resolve_tablero_columna_data(request: Request) -> dict[str, Any]:
     )
     current_query = _build_board_current_query(params, filters)
     return_to_url = _board_return_url(current_query)
+    cards = _attach_card_detail_urls(result["cards"], return_to_url)
+    _attach_active_meeting_flags(cards, request)
     return {
         "estado": result["estado"],
-        "cards": _attach_card_detail_urls(result["cards"], return_to_url),
+        "cards": cards,
         "has_more": result["has_more"],
         "next_offset": result["next_offset"],
         "more_url": (

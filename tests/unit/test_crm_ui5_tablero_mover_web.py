@@ -155,11 +155,31 @@ class _AuthProvider:
         )
 
 
+class _NoAgendaRepo:
+    """Agenda repository fake sin reuniones vigentes (el tablero no depende de la DB)."""
+
+    def get_lead_ids_with_agendada_cita(self, lead_ids: list[Any]) -> set[str]:
+        return set()
+
+    def get_cita_for_lead(self, lead_id: UUID) -> dict[str, Any] | None:
+        return None
+
+    def get_responsables(self) -> list[dict[str, Any]]:
+        return []
+
+    def get_lead_agenda_events(self, lead_id: UUID) -> list[dict[str, Any]]:
+        return []
+
+    def lead_active_assignment_owner(self, lead_id: UUID) -> UUID | None:
+        return None
+
+
 def _client(role: str, repo: _Repo, advisor_id: UUID | None = None) -> TestClient:
     service, _ = _service(repo)
     app = create_web_app()
     app.state.web_service = service
     app.state.auth_provider = _AuthProvider(role, advisor_id)
+    app.state.agenda_service = AgendaService(repository=cast(Any, _NoAgendaRepo()))
     app.state.settings = Settings(
         APP_ENV="local",
         AUTH_ENABLED=True,
@@ -375,6 +395,7 @@ def _board_client(service: _FakeBoardService, role: str = "ceo") -> TestClient:
     app = create_web_app()
     app.state.web_service = service
     app.state.auth_provider = _AuthProvider(role)
+    app.state.agenda_service = AgendaService(repository=cast(Any, _NoAgendaRepo()))
     app.state.settings = Settings(
         APP_ENV="local",
         AUTH_ENABLED=True,
@@ -467,7 +488,7 @@ def test_detail_opens_agenda_form_when_requested_from_board() -> None:
     assert response.status_code == 303
 
     body = client.get(f"/leads/{LEAD_ID}?agendar=1").text
-    assert '<details class="agenda-form-details" open>' in body
+    assert '<details class="agenda-form-details" id="agendar-form" open>' in body
 
     body_sin_flag = client.get(f"/leads/{LEAD_ID}").text
-    assert '<details class="agenda-form-details" open>' not in body_sin_flag
+    assert '<details class="agenda-form-details" id="agendar-form" open>' not in body_sin_flag

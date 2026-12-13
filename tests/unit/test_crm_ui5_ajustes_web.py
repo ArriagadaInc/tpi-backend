@@ -27,6 +27,7 @@ from fastapi.testclient import TestClient
 from app.auth.models import AuthenticatedUser, AuthenticationResult, UserRole
 from app.config import Settings
 from app.models.crm_states import CRM_STATE_CONTRACT
+from app.services.agenda_service import AgendaService
 from app.web.main import create_web_app
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -75,6 +76,16 @@ class _FakeBoardService:
         return user.role in ("ceo", "cto")
 
 
+class _FakeAgendaRepo:
+    """Agenda repository fake: controla qué leads tienen una reunión vigente."""
+
+    def __init__(self, active_ids: set[str] | None = None) -> None:
+        self.active_ids = active_ids or set()
+
+    def get_lead_ids_with_agendada_cita(self, lead_ids: list[Any]) -> set[str]:
+        return set(self.active_ids)
+
+
 class _AuthProvider:
     def __init__(self, role: str) -> None:
         self._role = role
@@ -91,10 +102,15 @@ class _AuthProvider:
         )
 
 
-def _board_client(service: _FakeBoardService, role: str = "ceo") -> TestClient:
+def _board_client(
+    service: _FakeBoardService,
+    role: str = "ceo",
+    agenda_repo: _FakeAgendaRepo | None = None,
+) -> TestClient:
     app = create_web_app()
     app.state.web_service = service
     app.state.auth_provider = _AuthProvider(role)
+    app.state.agenda_service = AgendaService(repository=cast(Any, agenda_repo or _FakeAgendaRepo()))
     app.state.settings = Settings(
         APP_ENV="local",
         AUTH_ENABLED=True,
@@ -211,3 +227,55 @@ def test_board_js_handle_move_no_hace_nada_en_su_propia_columna() -> None:
     assert "estado === sourceEstado" in body
     # La rama de «misma columna» retorna antes de moveLead.
     assert body.index("estado === sourceEstado") < body.index("moveLead(")
+
+
+# ---------------------------------------------------------------------------
+# Retrabajo tras el rechazo humano (F-2, F-3 y F-4)
+# ---------------------------------------------------------------------------
+
+
+def _func_named(name: str) -> str:
+    return _func_body(BOARD_JS.read_text(encoding="utf-8"), name)
+
+
+def test_board_js_sync_card_move_menu_no_reagrega_estado_sin_drop() -> None:
+    """F-2: el estado de origen solo vuelve al menú si su columna admite drop."""
+    body = _func_named("syncCardMoveMenu")
+    assert 'getAttribute("data-can-drop") === "true"' in body
+    assert "findColumn(previousEstado)" in body
+
+
+def test_board_js_handle_move_avisa_si_hay_reunion_vigente() -> None:
+    """F-3: con una reunión vigente avisa y no navega a una ficha sin formulario."""
+    body = _handle_move_body()
+    assert "data-tiene-reunion-vigente" in body
+    assert "ACTIVE_MEETING_WARNING" in body
+
+
+def test_board_js_open_agenda_form_baja_hasta_el_formulario() -> None:
+    """F-3: cuando se puede agendar, la ficha se abre con el formulario a la vista."""
+    body = _func_named("openAgendaForm")
+    assert "#agendar-form" in body
+
+
+def test_board_js_handle_move_actualiza_offset_de_ver_mas() -> None:
+    """F-4: «Ver más» no salta ni repite tarjetas tras mover sin recargar."""
+    body = _handle_move_body()
+    assert "setColumnMoreOffset(source)" in body
+    assert "setColumnMoreOffset(target)" in body
+
+
+def test_tablero_marca_tarjeta_con_reunion_vigente() -> None:
+    """F-3: el servidor marca con data-tiene-reunion-vigente la tarjeta con cita."""
+    service = _FakeBoardService()
+    client = _board_client(service, agenda_repo=_FakeAgendaRepo({str(LEAD_ID)}))
+    body = client.get("/leads/tablero").text
+    assert 'data-tiene-reunion-vigente="true"' in body
+
+
+def test_tablero_no_marca_tarjeta_sin_reunion_vigente() -> None:
+    """F-3: sin reunión vigente la tarjeta no lleva la marca."""
+    service = _FakeBoardService()
+    client = _board_client(service, agenda_repo=_FakeAgendaRepo())
+    body = client.get("/leads/tablero").text
+    assert 'data-tiene-reunion-vigente="true"' not in body

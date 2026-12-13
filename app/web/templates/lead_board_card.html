@@ -1,4 +1,4 @@
-<article class="lead-board-card" data-id-lead="{{ card.id_lead }}"{% if can_move %} draggable="true"{% endif %}>
+<article class="lead-board-card" data-id-lead="{{ card.id_lead }}"{% if card.tiene_reunion_vigente %} data-tiene-reunion-vigente="true"{% endif %}{% if can_move %} draggable="true"{% endif %}>
   <a class="lead-board-card-link" draggable="false" href="{{ card.detail_url or '/leads/' ~ card.id_lead }}" data-detail-url="{{ card.detail_url or '/leads/' ~ card.id_lead }}">
     <div class="lead-board-card-top">
       <span class="lead-board-card-name">{{ card.nombre_completo }}</span>
