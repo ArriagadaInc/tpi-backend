@@ -20,6 +20,12 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ### ✨ Añadido
 
+- **Mover tarjetas entre estados en el Tablero** (CRM-UI-5-TABLERO-MOVER)
+  - En el Tablero de `/leads`, una tarjeta se arrastra a otra columna o se mueve con «Mover a…» (alternativa para teclado y táctil) para cambiar el estado del lead. El movimiento reutiliza el mismo servicio de cambio de estado de la ficha (`SolicitudService.update_lead_status`): mismos permisos, validaciones, token CSRF y auditoría `cambio_estado_lead`, con una ruta nueva `/leads/tablero/{id}/mover` que responde JSON; la ruta de la ficha no cambia.
+  - «Asignado» no recibe tarjetas (solo por asignación); el Runner no puede mover a «Reunión realizada», «Ficha generada» ni «Cerrado»; con perfil de solo lectura no hay arrastre ni «Mover a…». El servidor rechaza cualquier intento igualmente.
+  - Soltar en «Reunión agendada» no cambia el estado: abre el formulario de agendar de la ficha; el lead pasa a esa columna solo al confirmar. Mover al estado actual no cambia nada ni genera auditoría.
+  - JS propio en `/static` con `versioned_static`, sin scripts inline ni librerías; `prefers-reduced-motion` respetado. Pruebas de la ruta por perfil en `tests/unit/test_crm_ui5_tablero_mover_web.py`.
+
 - **Tablero de leads por estado con días en la cartera** (CRM-UI-4-TABLERO-LECTURA)
   - En `/leads`, junto al icono de tema, un icono alterna entre la Lista (la vista vigente) y un Tablero tipo Kanban; la elección se recuerda en el navegador (sin elección se ve la Lista) y el icono solo aparece en `/leads`.
   - El Tablero tiene una columna por estado en el orden del flujo (`Nuevo` → `Perdido`), con el nombre y el total real del estado; los 5 estados inactivos (`Cerrado`, `No interesado`, `Datos erróneos`, `No contactado`, `Perdido`) van plegados al final y se abren con un clic («Sin leads» si no hay).

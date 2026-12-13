@@ -10,7 +10,13 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import (
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException
 
@@ -548,6 +554,11 @@ def _resolve_tablero_data(request: Request) -> dict[str, Any]:
     return {
         "columns": columns,
         "current_filters": _build_board_current_filters(params, filters),
+        # Movimiento de tarjetas (CRM-UI-5): solo roles de escritura; el cliente
+        # refleja exactamente lo que el servicio permite y nunca inventa reglas.
+        "can_move": _can_write(user),
+        "move_states": service.get_crm_estado_lead_options_for_update(actor=user),
+        "csrf_token": _get_csrf_token(request),
     }
 
 
@@ -597,6 +608,9 @@ def _resolve_tablero_columna_data(request: Request) -> dict[str, Any]:
             if result["has_more"]
             else None
         ),
+        "can_move": _can_write(user),
+        "move_states": service.get_crm_estado_lead_options_for_update(actor=user),
+        "csrf_token": _get_csrf_token(request),
     }
 
 
@@ -845,6 +859,67 @@ def leads_tablero_columna(request: Request):
         "leads_tablero_columna.html",
         {"request": request, **context},
     )
+
+
+@router.post("/leads/tablero/{lead_id}/mover", response_class=JSONResponse)
+async def lead_tablero_move(request: Request, lead_id: str):
+    """Cambia el estado de un lead desde el tablero y responde JSON (CRM-UI-5).
+
+    Reutiliza ``SolicitudService.update_lead_status``: mismos permisos, validaciones
+    y auditoria ``cambio_estado_lead`` que el formulario de la ficha. La ruta de la
+    ficha (``POST /leads/{id}/status``) no cambia. El cliente nunca envia
+    ``reunion_agendada`` aqui: para ese estado abre el formulario de agendar.
+    """
+    user = _require_web_user(request)
+    if not user:
+        return JSONResponse(
+            {"ok": False, "error": "Sesion no iniciada."},
+            status_code=401,
+        )
+    if not _can_write(user):
+        return JSONResponse(
+            {"ok": False, "error": "Esta accion no esta disponible para este usuario."},
+            status_code=403,
+        )
+
+    form = await request.form()
+    if not _validate_csrf_token(request, str(form.get("csrf_token") or "")):
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": "La sesion de seguridad ha expirado. Recarga la pagina e intenta nuevamente.",
+            },
+            status_code=403,
+        )
+
+    estado_lead = str(form.get("estado_lead") or "").strip()
+    if not estado_lead:
+        return JSONResponse(
+            {"ok": False, "error": "Debes seleccionar un estado valido."},
+            status_code=400,
+        )
+
+    service = _resolve_service(request)
+    try:
+        updated = service.update_lead_status(lead_id, estado_lead, actor=user)
+    except PermissionError:
+        return JSONResponse(
+            {"ok": False, "error": "Este perfil no puede fijar el estado seleccionado."},
+            status_code=403,
+        )
+    except ValueError:
+        return JSONResponse(
+            {"ok": False, "error": "No fue posible actualizar el estado."},
+            status_code=400,
+        )
+
+    if not updated:
+        return JSONResponse(
+            {"ok": False, "error": "No encontramos el lead solicitado."},
+            status_code=404,
+        )
+
+    return JSONResponse({"ok": True})
 
 
 @router.get("/leads/clear", response_class=HTMLResponse)

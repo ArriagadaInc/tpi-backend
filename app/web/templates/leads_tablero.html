@@ -1,7 +1,10 @@
-<section class="board-kanban" aria-label="Tablero de leads por estado">
+<section class="board-kanban" aria-label="Tablero de leads por estado"
+  {% if can_move %}data-can-move="true"{% else %}data-can-move="false"{% endif %}
+  data-csrf="{{ csrf_token }}"
+  data-agenda-state="reunion_agendada">
   <div class="board-kanban-scroll">
     {% for column in columns %}
-      <div class="board-col{% if column.inactive %} board-col-collapsed{% endif %}" data-estado="{{ column.estado }}">
+      <div class="board-col{% if column.inactive %} board-col-collapsed{% endif %}" data-estado="{{ column.estado }}"{% if can_move and column.estado in move_states %} data-can-drop="true"{% endif %}>
         <button
           type="button"
           class="board-col-head"

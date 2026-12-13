@@ -84,6 +84,9 @@ class _FakeBoardService:
     def get_crm_estado_lead_options(self) -> list[str]:
         return ["nuevo", "cerrado"]
 
+    def get_crm_estado_lead_options_for_update(self, actor=None) -> list[str]:
+        return ["nuevo", "cerrado"]
+
     def can_view_full_pii(self, user: AuthenticatedUser) -> bool:
         return user.role in ("ceo", "cto")
 
