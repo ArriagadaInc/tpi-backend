@@ -22,6 +22,38 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-13 - CRM-SEGURIDAD-1: limite de intentos, cabeceras de seguridad y htmx propio (en desarrollo)
+
+- Titulo: CRM: limite de intentos de acceso, cabeceras de seguridad y htmx propio.
+- Origen: revision de seguridad del 2026-12-13 (el login no limita intentos, el backoffice publica su esquema
+  de rutas sin sesion, no envia cabeceras de proteccion y carga htmx desde un sitio externo sin verificarlo).
+- Cambios (clase A, solo codigo de la aplicacion; sin migraciones, librerias nuevas, `deployment/`,
+  `Dockerfile`, `.github/` ni compose):
+  - Login: contador de fallos en memoria con ventana deslizante (`app/security/login_guard.py`). Por defecto
+    5 fallos por (usuario, IP) o 20 por IP en 10 minutos frenan el login con 429 y un mensaje generico, sin
+    evaluar la clave ni revelar si el usuario existe; un ingreso correcto reinicia la cuenta y el bloqueo se
+    libera al pasar el tiempo. Limites configurables por variables: `WEB_LOGIN_RATE_LIMIT_REQUESTS` (5),
+    `WEB_LOGIN_RATE_LIMIT_IP_REQUESTS` (20) y `WEB_LOGIN_RATE_LIMIT_WINDOW_SECONDS` (600). El contador en
+    memoria vale para una sola instancia; en un despliegue con mas de una instancia el limite no es global.
+  - IP del cliente: detras de Caddy (172.30.0.10) se resuelve con `app/api/abuse.py:resolve_client_ip` y
+    `WEB_TRUSTED_PROXY_CIDRS` (por defecto `172.30.0.10/32`, configurable); si no se conoce la IP real no se
+    aplica el limite global por IP para no dejar fuera a todos.
+  - Esquema de rutas: `/openapi.json`, `/docs` y `/redoc` quedan deshabilitados (404) en el backoffice y en la
+    API publica (`openapi_url=None` junto a `docs_url`/`redoc_url=None`).
+  - Cabeceras del backoffice (`app/web/main.py`): `Content-Security-Policy` propia (`script-src 'self'`, sin
+    scripts en linea ni de otros sitios, y `style-src 'self' 'unsafe-inline'` para los atributos `style` de
+    Agenda/Dashboard y el estilo que htmx inyecta), `X-Frame-Options: DENY`,
+    `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` y, solo en el ambiente desplegado
+    (`aws-dev`/`production`), `Strict-Transport-Security`. La CSP propia de los adjuntos se conserva: el
+    middleware no pisa una cabecera ya presente.
+  - htmx 1.9.12 servido desde `/static/js/htmx.min.js` del propio CRM (tomado de
+    `unpkg.com/htmx.org@1.9.12/dist/htmx.min.js` sin modificarlo). Huella del archivo:
+    `sha384-ba36f59596328099b3812c28c518206c21dc8dcd2b0765e842bc5e4d4432463ace9e50a862d6bcee22815aadc4b1d336`.
+    Ninguna plantilla carga scripts de otro sitio.
+- No se registran claves ni datos personales en logs.
+- Siguiente paso: gates, PR a `main` y revision; la verificacion visual (AC-4, claro/oscuro y consola sin
+  errores de CSP) la hace el humano en DEV.
+
 ### 2026-12-13 - Harness: tarea CRM-UI-5-AJUSTES cerrada (DONE)
 
 - Titulo: Tablero de leads: ajustes de uso al mover tarjetas
