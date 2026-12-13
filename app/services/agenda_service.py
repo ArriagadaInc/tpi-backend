@@ -140,6 +140,10 @@ class AgendaService:
     def get_cita_for_lead(self, lead_id: UUID) -> dict[str, Any] | None:
         return self.repository.get_cita_for_lead(lead_id)
 
+    def get_lead_ids_with_agendada_cita(self, lead_ids: list[Any]) -> set[str]:
+        """Lead ids (as strings) with an active meeting, for the board cards."""
+        return self.repository.get_lead_ids_with_agendada_cita(lead_ids)
+
     def get_lead_agenda_events(self, lead_id: UUID) -> list[dict[str, Any]]:
         """Eventos de la agenda de un lead para la linea de tiempo del historial.
 

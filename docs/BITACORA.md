@@ -42,7 +42,27 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   - `static/css/app.css`: reglas `.board-col-blocked` / `.board-col-blocked-note` y token `--board-blocked-fg`
     (propio, para contraste AA ≥ 4,5:1 sobre `--surface-soft` sin tocar `--muted`).
   - Pruebas nuevas: `tests/unit/test_crm_ui5_ajustes_web.py` y `tests/unit/test_crm_ui5_ajustes_css.py`.
-- Siguiente paso: gates (ruff/black pasan), PR a `main` y revision; la aceptacion visual (claro/oscuro y
+- Retrabajo tras el rechazo humano del gate (hallazgos F-2 a F-4 de `review-02.json`), todo en `app/web/` y
+  `tests/unit/`:
+  - F-2 (no reofrecer estados prohibidos): `syncCardMoveMenu` solo vuelve a ofrecer el estado de origen si su
+    columna tiene `data-can-drop`; un estado prohibido (p. ej. `asignado`) no reaparece en «Mover a…».
+  - F-3 (reunion vigente sin formulario): el tablero marca las tarjetas con reunión vigente
+    (`data-tiene-reunion-vigente`, calculado en `_attach_active_meeting_flags` de `leads.py` con una lectura
+    batch de `tpi.citas` vía `AgendaRepository.get_lead_ids_with_agendada_cita`, fail-soft); `board.js` avisa
+    por qué y qué hacer (reagendar o cancelar) en lugar de navegar a una ficha sin formulario. Cuando sí se
+    puede agendar, `openAgendaForm` navega a `#agendar-form` y el `<details>` de «Agendar reunión» lleva ese
+    ancla para quedar a la vista.
+  - F-4 (offset de «Ver más»): `setColumnMoreOffset` recalcula el offset de «Ver más» con el número real de
+    tarjetas visibles tras mover sin recargar, para no saltar ni repetir tarjetas al paginar.
+  - Pruebas nuevas en `tests/unit/test_crm_ui5_ajustes_web.py` (F-2/F-3/F-4) y fakes de agenda inyectados en
+    los clientes del tablero de `test_crm_ui4_tablero_web.py` y `test_crm_ui5_tablero_mover_web.py`.
+- Retrabajo tras la revision (hallazgo F-1 de `review-04.json`):
+  - F-1 (offset de «Ver más» sin efecto en htmx): `setColumnMoreOffset` cambiaba `hx-get` solo con
+    `setAttribute`; htmx 1.9.12 fija la ruta del verbo al procesar el nodo, así que «Ver más» seguía pidiendo
+    el offset viejo. Ahora, tras actualizar `hx-get`, se llama `htmx.process(more)` (con guarda si htmx no
+    está disponible) para que la petición use el offset recalculado y no salte ni repita tarjetas.
+  - Prueba nueva `test_board_js_set_column_more_offset_reprocesa_htmx` en `tests/unit/test_crm_ui5_ajustes_web.py`.
+- Siguiente paso: gates (ruff/black/mypy pasan), PR a `main` y revision; la aceptacion visual (claro/oscuro y
   375 px) y el smoke en DEV los hace el humano.
 
 ### 2026-12-13 - Harness: tarea CRM-UI-5-TABLERO-MOVER cerrada (DONE)

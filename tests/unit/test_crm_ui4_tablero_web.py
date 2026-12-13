@@ -10,9 +10,17 @@ from fastapi.testclient import TestClient
 
 from app.auth.models import AuthenticatedUser, AuthenticationResult, UserRole
 from app.config import Settings
+from app.services.agenda_service import AgendaService
 from app.web.main import create_web_app
 
 CRM_TZ = ZoneInfo("America/Santiago")
+
+
+class _NoAgendaRepo:
+    """Agenda repository fake sin reuniones vigentes (el tablero no depende de la DB)."""
+
+    def get_lead_ids_with_agendada_cita(self, lead_ids: list[Any]) -> set[str]:
+        return set()
 
 
 def _card(nombre: str = "Juan Perez") -> dict[str, Any]:
@@ -111,6 +119,7 @@ def _client(service: _FakeBoardService, role: str = "ceo") -> TestClient:
     app = create_web_app()
     app.state.web_service = service
     app.state.auth_provider = _AuthProvider(role)
+    app.state.agenda_service = AgendaService(repository=cast(Any, _NoAgendaRepo()))
     app.state.settings = Settings(
         APP_ENV="local",
         AUTH_ENABLED=True,

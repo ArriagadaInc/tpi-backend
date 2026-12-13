@@ -18,6 +18,8 @@
   var NO_AGENDA_STATES = ["cerrado", "perdido", "no_interesado", "datos_erroneos", "no_contactado"];
   var NO_AGENDA_WARNING =
     "No se puede agendar una reunión para un lead en este estado. Ábrelo desde su ficha para revisarlo.";
+  var ACTIVE_MEETING_WARNING =
+    "Este lead ya tiene una reunión agendada. Ábrelo desde su ficha para reagendarla o cancelarla.";
 
   function normalize(value) {
     return value === BOARD ? BOARD : LIST;
@@ -210,9 +212,16 @@
         options[index].remove();
       }
     }
+    // El estado de origen solo vuelve al menú si su columna es un destino válido
+    // (data-can-drop); un estado prohibido (p. ej. «asignado») no se reofrece
+    // (CRM-UI-5-AJUSTES, F-2).
+    var previousColumn = previousEstado ? findColumn(previousEstado) : null;
+    var canDrop =
+      !!previousColumn && previousColumn.getAttribute("data-can-drop") === "true";
     if (
       previousEstado &&
       previousLabel &&
+      canDrop &&
       !menu.querySelector('[data-move-to="' + previousEstado + '"]')
     ) {
       var button = global.document.createElement("button");
@@ -232,7 +241,8 @@
       return;
     }
     var separator = url.indexOf("?") >= 0 ? "&" : "?";
-    global.location.href = url + separator + "agendar=1";
+    // El ancla #agendar-form baja la vista hasta el formulario ya desplegado (AC-3).
+    global.location.href = url + separator + "agendar=1#agendar-form";
   }
 
   function moveLead(leadId, estado, onSuccess, onError) {
@@ -268,6 +278,46 @@
       });
   }
 
+  // «Ver más» pide la siguiente página con un offset renderizado en el servidor.
+  // Al mover tarjetas sin recargar, ese offset queda desactualizado y la siguiente
+  // página saltaría o repetiría tarjetas; se recalcula con el número real de
+  // tarjetas visibles en la columna (CRM-UI-5-AJUSTES, F-4).
+  function setColumnMoreOffset(column) {
+    var more = column ? column.querySelector(".board-col-more") : null;
+    if (!more) {
+      return;
+    }
+    var container = column.querySelector(".board-col-cards");
+    var count = container ? container.querySelectorAll(".lead-board-card").length : 0;
+    var url = more.getAttribute("hx-get");
+    if (!url) {
+      return;
+    }
+    more.setAttribute("hx-get", replaceOffsetParam(url, count));
+    // htmx 1.9.12 fija la ruta del verbo al procesar el nodo; tras cambiar
+    // hx-get hay que reprocesar el botón para que la petición use el offset
+    // recalculado y «Ver más» no salte ni repita tarjetas (CRM-UI-5-AJUSTES, F-1).
+    if (
+      typeof global.htmx !== "undefined" &&
+      typeof global.htmx.process === "function"
+    ) {
+      global.htmx.process(more);
+    }
+  }
+
+  function replaceOffsetParam(url, count) {
+    var marker = "offset=";
+    var start = url.indexOf(marker);
+    if (start === -1) {
+      return url;
+    }
+    var end = url.indexOf("&", start);
+    if (end === -1) {
+      end = url.length;
+    }
+    return url.slice(0, start + marker.length) + String(count) + url.slice(end);
+  }
+
   function handleMove(card, estado) {
     var leadId = card.getAttribute("data-id-lead");
     var source = card.closest(".board-col");
@@ -288,6 +338,14 @@
         notify(NO_AGENDA_WARNING);
         return;
       }
+      // Un lead con una reunión vigente fuera de «Reunión agendada» tampoco puede
+      // agendar una nueva: la ficha mostraría «Reagendar» y no el formulario
+      // (CRM-UI-5-AJUSTES, F-3). El servidor marca estas tarjetas con
+      // data-tiene-reunion-vigente.
+      if (card.getAttribute("data-tiene-reunion-vigente") === "true") {
+        notify(ACTIVE_MEETING_WARNING);
+        return;
+      }
       openAgendaForm(card);
       return;
     }
@@ -305,9 +363,12 @@
       estado,
       function () {
         // Sin recargar: se conservan la posición, las columnas abiertas y lo
-        // cargado con «Ver más» (AC-1). Solo se actualiza el menú de la tarjeta.
+        // cargado con «Ver más» (AC-1). Solo se actualiza el menú de la tarjeta
+        // y el offset de «Ver más» de las dos columnas afectadas (F-4).
         notify("Lead movido correctamente.");
         syncCardMoveMenu(card, sourceEstado, sourceLabel);
+        setColumnMoreOffset(source);
+        setColumnMoreOffset(target);
       },
       function (message) {
         // Si el servidor rechaza, la tarjeta vuelve enseguida a su columna (AC-1).
@@ -316,6 +377,8 @@
         ensureColumnEmptyState(target);
         updateColumnTotal(source, 1);
         updateColumnTotal(target, -1);
+        setColumnMoreOffset(source);
+        setColumnMoreOffset(target);
       }
     );
   }

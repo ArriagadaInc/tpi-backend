@@ -97,7 +97,7 @@
         </div>
       {% elif agenda.can_agendar and selected_lead.estado_lead not in ['cerrado', 'perdido', 'no_interesado', 'datos_erroneos', 'no_contactado'] %}
         <div class="agenda-actions">
-          <details class="agenda-form-details"{% if request.query_params.get('agendar') == '1' %} open{% endif %}>
+          <details class="agenda-form-details" id="agendar-form"{% if request.query_params.get('agendar') == '1' %} open{% endif %}>
             <summary class="primary">{{ icono('mas') }} Agendar reunión</summary>
             <form class="agenda-form" method="post" action="/leads/{{ selected_lead_id }}/agenda/agendar">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
