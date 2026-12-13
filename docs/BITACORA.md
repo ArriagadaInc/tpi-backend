@@ -22,6 +22,29 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-13 - CRM-UI-5-AJUSTES: ajustes de uso del tablero al mover tarjetas (en desarrollo)
+
+- Titulo: Tablero de leads: ajustes de uso al mover tarjetas.
+- Alcance: clase A; sin cambios en el servicio de estados, permisos, consultas de escritura, auditoria,
+  migraciones ni librerias; sin tocar `deployment/`, `Dockerfile` ni `.github/`.
+- Origen: observaciones de la aceptacion humana de `CRM-UI-5-TABLERO-MOVER` (la recarga pierde la posicion,
+  columnas bloqueadas sin marca visual, «Reunion agendada» desde un lead cerrado lleva a una ficha sin
+  formulario, y elegir el estado actual dice que se movio).
+- Cambios (todos en `app/web/` y `tests/unit/`):
+  - `static/js/board.js`: `handleMove` deja de llamar a `loadBoard()` tras mover (sin recarga, se conservan
+    la posicion, las columnas abiertas y «Ver mas»); si el servidor rechaza, la tarjeta vuelve a su columna
+    y se restauran los totales; soltar en la propia columna es un no-op; «Reunion agendada» avisa (y no
+    navega) cuando el lead esta en un estado que no permite agendar, y el menu «Mover a…» se re-sincroniza
+    tras el movimiento (deja de ofrecer el estado actual y vuelve a ofrecer el de origen).
+  - `templates/lead_board_card.html`: el menu «Mover a…» filtra el estado actual (`card.estado_lead`).
+  - `templates/leads_tablero.html`: las columnas que el perfil no puede usar como destino llevan la clase
+    `board-col-blocked` y una nota visible «No disponible como destino» (candado + texto).
+  - `static/css/app.css`: reglas `.board-col-blocked` / `.board-col-blocked-note` y token `--board-blocked-fg`
+    (propio, para contraste AA ≥ 4,5:1 sobre `--surface-soft` sin tocar `--muted`).
+  - Pruebas nuevas: `tests/unit/test_crm_ui5_ajustes_web.py` y `tests/unit/test_crm_ui5_ajustes_css.py`.
+- Siguiente paso: gates (ruff/black pasan), PR a `main` y revision; la aceptacion visual (claro/oscuro y
+  375 px) y el smoke en DEV los hace el humano.
+
 ### 2026-12-13 - Harness: tarea CRM-UI-5-TABLERO-MOVER cerrada (DONE)
 
 - Titulo: Tablero de leads: mover tarjetas entre estados (arrastrar y «Mover a…»)

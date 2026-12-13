@@ -34,7 +34,9 @@
         <span>Mover a…</span>
       </summary>
       <div class="lead-board-card-move-menu" role="menu" aria-label="Mover a…">
-        {% for estado in move_states %}
+        {# «Mover a…» no ofrece el estado que la tarjeta ya tiene (CRM-UI-5-AJUSTES, AC-4).
+           card.estado_lead coincide con la columna en la que se renderiza la tarjeta. #}
+        {% for estado in move_states if estado != card.estado_lead %}
           <button type="button" role="menuitem" class="lead-board-card-move-option" data-move-to="{{ estado }}">
             {{ estado|crm_state_label }}
           </button>
