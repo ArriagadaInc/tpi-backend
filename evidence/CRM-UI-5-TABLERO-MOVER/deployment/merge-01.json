@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-UI-5-TABLERO-MOVER",
+  "created_at": "2026-12-13T04:51:02Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612130449-deployer-sup5b5bfd",
+  "pr_number": 191,
+  "reviewed_sha": "3b41f142fa4a4a7a5ab3942807c60339aba397b7",
+  "reviewed_tree": "ae2f80c93fef48942c9b7d206c1e84c71d6cc2fb",
+  "release_sha": "575b51ba5493ad38b04cb0854a1ba5fc98acd195",
+  "release_tree": "ae2f80c93fef48942c9b7d206c1e84c71d6cc2fb",
+  "main_parent_sha": "f9408310c1702cfee167329b0cc444921ec90376",
+  "method": "squash",
+  "match_head_commit_used": true
+}

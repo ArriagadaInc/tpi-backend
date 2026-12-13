@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-UI-5-TABLERO-MOVER",
+  "created_at": "2026-12-13T13:49:12Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612131342-deployer-supd2394a",
+  "verification_scope": "Postflight de infraestructura, smoke HTTP no autenticado y conteos de logs del release 575b51b tras el cutover. Criterios con verification both (AC-2 a AC-6) pendientes de aceptacion humana en DEV con leads de prueba.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "575b51ba5493ad38b04cb0854a1ba5fc98acd195",
+  "deployed_commit": "575b51ba5493ad38b04cb0854a1ba5fc98acd195",
+  "application_version": "h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-13T13:45:12Z",
+    "observed_at": "2026-12-13T13:46Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Observado en deployment-01; solo INFO. Transicion de salud Ok a Info transitoria durante el update, luego Ok."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Cadena verificada en deployment-01 (VersionLabel observada = aprobada; SourceBundle = key de approval-01; head-object ChecksumSHA256 Twe7S3bj... = candidate-01). Digests app 0726535e... / caddy 6b6fca6e... ACTIVE en ECR e iguales a approval-01. La identidad de imagen se infiere de la cadena."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects, sin credenciales",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "board_js_static",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "move_route_requires_auth",
+      "result": "PASS",
+      "observed": "POST sin sesion ni token CSRF: 401"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirigio a un dominio legacy (solo 307 a /login)"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-13T13:44:38Z",
+    "method": "Solo conteos (length(events)); sin lectura de lineas. Conteo de Traceback tambien 0."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde (reutiliza el servicio de cambio de estado)."
+    },
+    {
+      "id": "AC-2",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatizada en review-01; arrastrar y rechazo visibles pendientes de prueba humana en DEV."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatizada en review-01; Mover a... por teclado y a 375 px pendiente de prueba humana."
+    },
+    {
+      "id": "AC-4",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatizada en review-01; columnas bloqueadas por perfil pendientes de prueba humana. Smoke: la ruta nueva sin sesion responde 401."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatizada en review-01; flujo de agendar desde Reunion agendada pendiente de prueba humana."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatizada en review-01; Seguimiento y dias en la cartera pendientes de prueba humana."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde (pruebas por perfil de la ruta nueva)."
+    }
+  ],
+  "warnings": [
+    "Criterios AC-2 a AC-6 pendientes de approve.py accept (humano). Residuo posible: estados de leads de prueba modificados durante la aceptacion."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": true,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

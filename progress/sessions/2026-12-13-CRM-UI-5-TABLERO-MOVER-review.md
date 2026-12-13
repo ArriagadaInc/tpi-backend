@@ -1,0 +1,27 @@
+# Sesion archivada: CRM-UI-5-TABLERO-MOVER-review
+
+- Archivada: 2026-12-13T04:48:48Z
+- Estado: REVIEWING
+
+# Progreso actual
+
+## Estado
+<!-- harness:projection:begin (autogenerado desde harness/state.json por transition.py; no editar a mano) -->
+- Estado del Harness: REVIEWING (rol: reviewer)
+- Tarea: CRM-UI-5-TABLERO-MOVER
+- Proximo paso: Reviewer: revisar SHA exacto, CI verde, registrar review y review_approve o review_reject
+- Ultima transicion: start_review (READY_FOR_REVIEW -> REVIEWING)
+- Actualizado: 2026-12-13T04:47:09Z
+<!-- harness:projection:end -->
+- Ultima sesion archivada: progress/sessions/2026-12-13-CRM-UI-5-TABLERO-MOVER-developer.md
+
+## Estado reciente
+- DECISION: review CRM-UI-5-TABLERO-MOVER APPROVED (sesion claude-202612130446-reviewer-sup41a05f): SHA 3b41f14 (arbol ae2f80c) con CI verde (run 49067603839, 6 jobs), PR 191, diff dentro del alcance, ruta nueva reutiliza update_lead_status con CSRF y permisos, 27 pruebas re-ejecutadas PASS. Parte visual (arrastre, 375 px, agenda) queda para aceptacion humana en VERIFYING. Evidencia: evidence/CRM-UI-5-TABLERO-MOVER/reviewer/review-01.json
+- DECISION: candidate_review CRM-UI-4-AJUSTES APPROVED (sesion claude-202612130324-reviewer-sup8b7b7f): release_tree == reviewed_tree (29e59e9), publish run 49059968624 success sobre 6812da3, digests ACTIVE con scan sin hallazgos, bundle reconstruido con sha256 identico (0ff75907...), S3 checksum y AV coinciden, LKG 8c6f4db observado Ready/Green/Ok con digests presentes, plan version-only. Evidencia: evidence/CRM-UI-4-AJUSTES/reviewer/candidate_review-01.json
+- DECISION: deploy CRM-UI-4-AJUSTES (sesion claude-202612130349-deployer-supc26778): preflight PASS (cuenta 821656895812, env Ready/Green/Ok sobre el LKG, AV y checksum S3 = candidate-01); un unico update-environment version-only a h3-crm-ui-4-ajustes-6812da3-domainlocked-r1, convergio en ~34 s a Ready/Green/Ok, eventos solo INFO, sin rollback. Conteos de logs y smoke pendientes en VERIFYING. Evidencia: evidence/CRM-UI-4-AJUSTES/deployment/deployment-01.json
+- DECISION: verificacion CRM-UI-4-AJUSTES (sesion claude-202612130349-deployer-supc26778): env Ready/Green/Ok con la version aprobada, smoke 6/6 PASS, conteos de logs 0 (patrones fuertes, debil y Traceback). Evidencia: evidence/CRM-UI-4-AJUSTES/deployment/verification-01.json
+- DECISION: aceptacion humana AC-1 y AC-2 registrada (approvals/acceptance-01.json). Verificacion final CRM-UI-4-AJUSTES (sesion claude-202612130358-deployer-supaac740): env Ready/Green/Ok con la version aprobada, smoke 5/5 repetido PASS, AC-1..AC-4 met, conteos de logs 0. Evidencia: evidence/CRM-UI-4-AJUSTES/deployment/verification-02.json
+- 2026-12-13: Tarea CRM-UI-4-AJUSTES cerrada; resumen en tasks/completed/CRM-UI-4-AJUSTES.yaml
+
+## Bloqueos
+- Ninguno.

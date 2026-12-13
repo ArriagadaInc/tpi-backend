@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-5-TABLERO-MOVER",
+  "created_at": "2026-12-13T04:48:29Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612130446-reviewer-sup41a05f",
+  "reviewed_sha": "3b41f142fa4a4a7a5ab3942807c60339aba397b7",
+  "reviewed_tree": "ae2f80c93fef48942c9b7d206c1e84c71d6cc2fb",
+  "pr_number": 191,
+  "ci": {
+    "run_id": "49067603839",
+    "conclusion": "success",
+    "head_sha": "3b41f142fa4a4a7a5ab3942807c60339aba397b7",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "app/web/routes/leads.py",
+      "summary": "La ruta nueva POST /leads/tablero/{lead_id}/mover valida sesion, rol de escritura y token CSRF antes de llamar a SolicitudService.update_lead_status con el actor real; traduce PermissionError a 403, ValueError a 400 y lead ausente o fuera de cartera a 404. La ruta de la ficha no cambia. Sin consultas ni reglas duplicadas.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "app/web/static/js/board.js",
+      "summary": "JS propio en archivo estatico, sin scripts inline ni librerias. El cliente solo refleja los estados que el servidor renderiza (data-can-drop, move_states). Reunion agendada abre el formulario de agendar de la ficha y no llama a la ruta de mover. Tras exito o error recarga el tablero, asi que la tarjeta vuelve a su columna si el servidor rechaza.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": "docs/BITACORA.md",
+      "summary": "El arrastre real, el uso de Mover a... a 375 px y la confirmacion o cancelacion de la agenda requieren comprobacion visual y aceptacion humana: quedan para VERIFYING tras el despliegue.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-01; base main; PR abierto",
+      "result": "PASS"
+    },
+    {
+      "name": "ci_green_exact_sha: run 49067603839 success sobre 3b41f14; 6 jobs pass",
+      "result": "PASS"
+    },
+    {
+      "name": "diff de 10 archivos dentro del alcance; sin deployment, Dockerfile, .github, migraciones ni dependencias",
+      "result": "PASS"
+    },
+    {
+      "name": "pruebas de la ruta nueva, del tablero y quality gates re-ejecutadas en worktree del SHA: 27 passed",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1 a AC-7 cubiertos por codigo y pruebas; parte visual queda para aceptacion humana en VERIFYING",
+      "result": "PASS"
+    },
+    {
+      "name": "sin_secretos_ni_PII_en_el_diff",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Comportamiento de arrastre y 375 px solo comprobable en navegador: se acepta con prueba humana en DEV."
+  ]
+}

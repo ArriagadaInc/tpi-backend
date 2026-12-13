@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-5-TABLERO-MOVER",
+  "created_at": "2026-12-13T04:45:56Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612130413-developer-sup41678c",
+  "head_sha": "3b41f142fa4a4a7a5ab3942807c60339aba397b7",
+  "branch": "harness/CRM-UI-5-TABLERO-MOVER-mover-tarjetas",
+  "pr_number": 191,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_crm_ui5_tablero_mover_web.py tests/unit/test_crm_ui4_tablero_web.py tests/unit/test_crm_perfiles_rbac.py tests/unit/test_agenda_web.py tests/unit/test_agenda_historial_web.py tests/unit/test_crm_ui4_ajustes_web.py tests/unit/test_crm_ui4_ajustes_css.py tests/unit/test_crm_ui3_static_cache.py tests/unit/test_crm_ui2_presentacion_css.py tests/unit/test_quality_gates.py --no-cov -q -> todos PASS (nuevo test_crm_ui5_tablero_mover_web.py: 16 pruebas). Suite completa tests/unit local: 1443 passed y 12 failed ajenos a la tarea (11 de executive_dashboard requieren PostgreSQL local y 1 test_web_app::test_typography_* falla por MIME del .woff2 en Windows); en CI el job Tests corre `pytest tests/ --cov=app --cov-report=xml --cov-fail-under=85` y pasa (cobertura >= 85). CI PR #191 sobre 3b41f14: los 6 jobs success (Lint & Format, Tests, Security Audit, Secret Scan, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Ruta nueva POST /leads/tablero/{lead_id}/mover responde JSON y llama a SolicitudService.update_lead_status(lead_id, estado_lead, actor=user): mismos permisos, validaciones, token CSRF y auditoria cambio_estado_lead que la ficha. La ruta de la ficha POST /leads/{id}/status no cambia (sin editar). Pruebas: test_move_runner_allowed_state_is_200, test_move_runner_forbidden_state_is_403, test_move_asignado_is_400_for_every_role, test_move_invalid_state_is_400, test_move_socio_can_set_every_state_except_asignado y test_move_coordinator_can_set_every_state_except_asignado."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "El cliente (board.js) mueve la tarjeta optimistamente a la columna nueva, actualiza los totales de ambas y muestra un aviso; en exito recarga el tablero y en error recarga tambien, con lo que la tarjeta vuelve a su columna y se explica el motivo con el mensaje del servidor (JSON `error`). El servidor rechaza con 403/400/404 segun el caso. La verificacion visual del arrastre (pasar la tarjeta y que los totales se actualicen) es del smoke humano en VERIFYING (requires_human_acceptance)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Cada tarjeta con permiso de escritura tiene «Mover a…» (details/summary con role=menu y botones role=menuitem con etiquetas por estado), operable con teclado (Enter/Espacio sobre summary) y tactil; el arrastre nunca es la unica forma. Pruebas: test_tablero_writer_renders_move_controls (Mover a… presente y draggable=true) y test_tablero_readonly_has_no_move_controls. La comprobacion a 375 px con «Mover a…» es del smoke humano."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "«Asignado» no recibe tarjetas: get_crm_estado_lead_options_for_update excluye asignado, su columna no recibe data-can-drop y el servidor rechaza asignado (ValueError -> 400). El Runner no puede mover a reunion_realizada/ficha_generada/cerrado (PermissionError -> 403) y esas columnas no reciben data-can-drop. Solo lectura: data-can-move=false y sin «Mover a…» ni draggable; la ruta rechaza igualmente (403). Pruebas: test_move_asignado_is_400_for_every_role, test_move_runner_forbidden_state_is_403, test_move_readonly_is_403_and_does_not_call_service, test_tablero_asignado_column_is_not_droppable y test_tablero_readonly_has_no_move_controls."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Soltar en «Reunion agendada» (o elegirla en «Mover a…») no cambia el estado: el cliente navega a la ficha con ?agendar=1, que abre el <details> del formulario de agendar (fecha, hora, duracion, responsable, modalidad, enlace, nota). El lead pasa a esa columna solo al confirmar la agenda (POST /leads/{id}/agenda/agendar -> create_cita deja reunion_agendada); cancelar deja la tarjeta donde estaba. Prueba: test_detail_opens_agenda_form_when_requested_from_board. La confirmacion/cancelacion visual es del smoke humano."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "El movimiento usa update_lead_status, que audita cambio_estado_lead con el actor real y es idempotente (mismo estado = sin UPDATE ni auditoria); los dias en la cartera no se reinician (no se toca fecha_ingreso). Cubierto por el contrato ya probado en test_lead_state_history.py y test_crm_perfiles_rbac.py (idempotencia y auditoria del servicio), mas las pruebas de la ruta nueva. El detalle del Seguimiento con autor/fecha/estado nuevo es del smoke humano."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_ui5_tablero_mover_web.py: 16 pruebas de la ruta nueva por perfil (Runner, Coordinador, Socio ceo/cto, solo lectura): permisos, rechazo de asignado y de estados invalidos, lead inexistente, alcance de cartera (lead ajeno del Runner -> 404), token CSRF invalido, render de controles y apertura del formulario de agenda. Sin datos personales reales (fixtures ficticios)."
+    }
+  ],
+  "files_changed": [
+    "app/web/routes/leads.py (ruta POST /leads/tablero/{lead_id}/mover JSON; can_move/move_states/csrf_token en _resolve_tablero_data y _resolve_tablero_columna_data)",
+    "app/web/static/js/board.js (arrastre, menu «Mover a…», fetch a la ruta JSON, apertura de agenda para reunion_agendada)",
+    "app/web/templates/lead_board_card.html (tarjeta como article draggable + enlace + menu «Mover a…» con estados permitidos)",
+    "app/web/templates/leads_tablero.html (data-can-move/data-csrf/data-agenda-state y data-can-drop por columna)",
+    "app/web/templates/reunion_card.html (details de agendar se abre con ?agendar=1)",
+    "app/web/static/css/app.css (estilos del enlace, menu «Mover a…», arrastre y columna destino con tokens del sistema de diseño)",
+    "tests/unit/test_crm_ui5_tablero_mover_web.py (nuevo: 16 pruebas de la ruta por perfil y del render)",
+    "tests/unit/test_crm_ui4_tablero_web.py (el fake agrega get_crm_estado_lead_options_for_update requerido por el contexto del tablero)",
+    "CHANGELOG.md (entrada Añadido)",
+    "docs/BITACORA.md (entrada de desarrollo de la tarea)"
+  ],
+  "assumptions": [
+    "Base origin/main f940831 (worktree creado desde origin/main al activar la tarea).",
+    "Sin migraciones, librerias nuevas ni cambios de autorizacion; sin tocar deployment/, Dockerfile ni .github/.",
+    "La ruta de la ficha POST /leads/{id}/status no cambia; el tablero agrega una ruta nueva que reutiliza el mismo servicio.",
+    "El cliente solo refleja lo que el servidor permite: estados desde get_crm_estado_lead_options_for_update (sin asignado; Runner sin reunion_realizada/ficha_generada/cerrado).",
+    "«Reunion agendada» no se envia a la ruta de mover: el cliente abre el formulario de agendar de la ficha (ruta existente /leads/{id}/agenda/agendar).",
+    "Sin scripts inline ni librerias: board.js sigue cargado con versioned_static (CSP script-src 'self' intacta); prefers-reduced-motion cubierto por la regla global existente.",
+    "La verificacion visual (arrastre, 375 px con «Mover a…», confirmar/cancelar agenda) es del smoke humano en VERIFYING, como exige la tarea (requires_human_acceptance).",
+    "Local (Windows) fallan 12 pruebas ajenas a la tarea: 11 de executive_dashboard requieren PostgreSQL local y 1 test_web_app::test_typography_* por MIME del .woff2 en Windows; en CI (Linux + PostgreSQL) pasan, como confirman los 6 jobs verdes del PR #191.",
+    "Sin datos personales reales en pruebas, evidencia ni capturas (fixtures ficticios).",
+    "docs/BITACORA.md: entrada de desarrollo escrita por el Developer; la de cierre la genera el cierre automatico del Harness."
+  ],
+  "migrations_included": false
+}
