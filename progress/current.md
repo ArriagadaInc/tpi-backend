@@ -6,16 +6,16 @@
 - Tarea: ninguna
 - Proximo paso: Humano elige tarea: python scripts/harness/approve.py activate --task <ID>
 - Ultima transicion: close (DONE -> IDLE)
-- Actualizado: 2026-12-13T04:00:21Z
+- Actualizado: 2026-12-13T14:21:40Z
 <!-- harness:projection:end -->
-- Ultima sesion archivada: progress/sessions/2026-12-13-CRM-UI-4-AJUSTES-closure.md
+- Ultima sesion archivada: progress/sessions/2026-12-13-CRM-UI-5-TABLERO-MOVER-closure.md
 
 ## Estado reciente
-- DECISION: candidate_review CRM-UI-4-AJUSTES APPROVED (sesion claude-202612130324-reviewer-sup8b7b7f): release_tree == reviewed_tree (29e59e9), publish run 49059968624 success sobre 6812da3, digests ACTIVE con scan sin hallazgos, bundle reconstruido con sha256 identico (0ff75907...), S3 checksum y AV coinciden, LKG 8c6f4db observado Ready/Green/Ok con digests presentes, plan version-only. Evidencia: evidence/CRM-UI-4-AJUSTES/reviewer/candidate_review-01.json
-- DECISION: deploy CRM-UI-4-AJUSTES (sesion claude-202612130349-deployer-supc26778): preflight PASS (cuenta 821656895812, env Ready/Green/Ok sobre el LKG, AV y checksum S3 = candidate-01); un unico update-environment version-only a h3-crm-ui-4-ajustes-6812da3-domainlocked-r1, convergio en ~34 s a Ready/Green/Ok, eventos solo INFO, sin rollback. Conteos de logs y smoke pendientes en VERIFYING. Evidencia: evidence/CRM-UI-4-AJUSTES/deployment/deployment-01.json
-- DECISION: verificacion CRM-UI-4-AJUSTES (sesion claude-202612130349-deployer-supc26778): env Ready/Green/Ok con la version aprobada, smoke 6/6 PASS, conteos de logs 0 (patrones fuertes, debil y Traceback). Evidencia: evidence/CRM-UI-4-AJUSTES/deployment/verification-01.json
-- DECISION: aceptacion humana AC-1 y AC-2 registrada (approvals/acceptance-01.json). Verificacion final CRM-UI-4-AJUSTES (sesion claude-202612130358-deployer-supaac740): env Ready/Green/Ok con la version aprobada, smoke 5/5 repetido PASS, AC-1..AC-4 met, conteos de logs 0. Evidencia: evidence/CRM-UI-4-AJUSTES/deployment/verification-02.json
+- DECISION: cutover CRM-UI-5-TABLERO-MOVER (sesion claude-202612131342-deployer-supd2394a): preflight PASS (cuenta, env Ready/Green/Ok sobre el LKG, AV y digests ACTIVE); un unico update-environment version-only aceptado y convergido en ~34 s; env Ready/Green/Ok con VersionLabel h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1; eventos solo INFO; checksum S3 = candidate. Sin rollback. Evidencia: evidence/CRM-UI-5-TABLERO-MOVER/deployment/deployment-01.json
+- DECISION: verificacion CRM-UI-5-TABLERO-MOVER (sesion claude-202612131342-deployer-supd2394a): deploy_succeeded registrado; env Ready/Green/Ok con la version aprobada, smoke 8/8 PASS (ruta nueva sin sesion: 401), conteos de logs 0 en todos los patrones y Traceback. Evidencia: evidence/CRM-UI-5-TABLERO-MOVER/deployment/verification-01.json
+- DECISION: verificacion final CRM-UI-5-TABLERO-MOVER (sesion claude-202612131418-deployer-supeff7ba): acceptance-01 registra AC-2..AC-6 aceptados por el humano (con observaciones para una tarea de ajuste: la recarga pierde la posicion, columnas bloqueadas sin marca visual, entre otras). Env Ready/Green/Ok con la version aprobada, smoke PASS; conteos de logs de verification-01. Evidencia: evidence/CRM-UI-5-TABLERO-MOVER/deployment/verification-02.json
 - 2026-12-13: Tarea CRM-UI-4-AJUSTES cerrada; resumen en tasks/completed/CRM-UI-4-AJUSTES.yaml
+- 2026-12-13: Tarea CRM-UI-5-TABLERO-MOVER cerrada; resumen en tasks/completed/CRM-UI-5-TABLERO-MOVER.yaml
 
 ## Bloqueos
 - Ninguno.

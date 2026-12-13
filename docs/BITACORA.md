@@ -22,6 +22,37 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-13 - Harness: tarea CRM-UI-5-TABLERO-MOVER cerrada (DONE)
+
+- Titulo: Tablero de leads: mover tarjetas entre estados (arrastrar y «Mover a…»)
+- Evidencia: `evidence/CRM-UI-5-TABLERO-MOVER/` y `tasks/completed/CRM-UI-5-TABLERO-MOVER.yaml`.
+- release_sha: `575b51ba5493ad38b04cb0854a1ba5fc98acd195`
+- pr_number: `191`
+- application_version: `h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1`
+- bundle_sha256: `4f07bb4b76e3f3305379412c87763d9059ba50fa63fbbc87561cf66e2a3119c3`
+- lkg: `h3-crm-ui-4-ajustes-6812da3-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `575b51ba5493ad38b04cb0854a1ba5fc98acd195`
+- verification: `PASS`
+- Verificacion humana (AC-2 a AC-6): los pasos en pantalla los ejecuto Claude (orquestador interactivo) con
+  sesiones de DEV (Socio y Runner) que el humano inicio; el arrastre con el mouse lo hizo el humano y confirmo
+  que funciono. El humano acepto con observaciones (`approve.py accept`).
+- En DEV: mover actualiza columna, totales y aviso; un rechazo del servidor devuelve la tarjeta con el motivo;
+  «Mover a…» funciona con teclado y a 375 px sin desbordar la pagina; agendar cambia el estado solo al confirmar;
+  el Seguimiento registra autor, fecha y cambio, sin reiniciar los dias; al Runner se le rechaza lo prohibido y
+  los leads ajenos.
+- Observaciones para una tarea de ajuste:
+  1. Tras cada movimiento el tablero se recarga: vuelve al inicio y pliega las columnas inactivas abiertas.
+  2. Las columnas que no reciben tarjetas se ven iguales a las demas (AC-4 pide «se ven bloqueadas»).
+  3. Desde un lead cerrado (p. ej. «No interesado»), «Reunion agendada» lleva a la ficha sin formulario ni
+     explicacion (AC-5).
+  4. Elegir el estado que la tarjeta ya tiene muestra «Lead movido correctamente».
+  Menores: el formulario de agendar queda abierto bajo el borde visible; tras un rechazo la tarjeta vuelve
+  recien cuando termina la recarga.
+- Datos de DEV: los movimientos de prueba se devolvieron a su estado y la reunion ficticia se cancelo; los
+  registros quedan en el Seguimiento de esos leads de prueba.
+- Siguiente paso: ajuste clase A con estas observaciones y luego CRM-CALIDAD-5-REFACTOR-DATOS.
+
 ### 2026-12-13 - CRM-UI-5-TABLERO-MOVER: mover tarjetas entre estados (en desarrollo)
 
 - Titulo: Tablero de leads: mover tarjetas entre estados (arrastrar y «Mover a…»).
