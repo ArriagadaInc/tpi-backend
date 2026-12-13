@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-UI-5-AJUSTES",
+  "created_at": "2026-12-13T17:22:09Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612131720-deployer-sup7de673",
+  "pr_number": 194,
+  "reviewed_sha": "dc49d63471a9d6de987e2b95f190c75446fbc238",
+  "reviewed_tree": "2eea937a2df27134a43fbf8e5fe161b3fa94a3ff",
+  "release_sha": "c3b8f7922fbf3f1d8f05c92573622f485e085ed4",
+  "release_tree": "2eea937a2df27134a43fbf8e5fe161b3fa94a3ff",
+  "main_parent_sha": "41b405d66e0628852b20705c02d1f5a3023f4895",
+  "method": "squash",
+  "match_head_commit_used": true
+}

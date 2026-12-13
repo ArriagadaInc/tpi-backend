@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-5-AJUSTES",
+  "created_at": "2026-12-13T15:37:43Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612131535-reviewer-sup1b4b03",
+  "reviewed_sha": "77955a56272e25293211a49b02e0589b37a8b198",
+  "reviewed_tree": "e25b28e2272c6d3b203b2c364dece9de415ec9e2",
+  "pr_number": 193,
+  "ci": {
+    "run_id": "49127442211",
+    "conclusion": "success",
+    "head_sha": "77955a56272e25293211a49b02e0589b37a8b198",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "info",
+      "file": "app/web/static/js/board.js",
+      "summary": "La conservacion visual de posicion, el contraste en claro/oscuro y el flujo de agendar en el navegador no son verificables en pruebas de servidor; quedan para la aceptacion humana en VERIFYING.",
+      "required_action": "Ninguna para el merge; validar en el smoke humano."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI PR 193 en 77955a5: 6 jobs success (Lint, Tests con cobertura, Security Audit, Secret Scan, Docker Build, Release Tooling).",
+      "result": "PASS"
+    },
+    {
+      "name": "Base == origin/main 85ce675; PR MERGEABLE; arbol revisado e25b28e.",
+      "result": "PASS"
+    },
+    {
+      "name": "Worktree de revision en el SHA exacto: 33 pruebas del tablero (nuevas y existentes UI-4/UI-5) PASS; ruff limpio.",
+      "result": "PASS"
+    },
+    {
+      "name": "Diff solo en board.js, dos plantillas, app.css, pruebas, CHANGELOG y BITACORA; sin cambios en servicio, permisos, migraciones, deployment, Dockerfile ni .github.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: handleMove ya no llama a loadBoard; revierte tarjeta y totales al rechazo. AC-2: board-col-blocked con borde discontinuo, nota visible con candado y token propio de contraste. AC-3: aviso para estados sin formulario de agenda, reglas de agenda intactas. AC-4: menu sin estado actual, no-op en columna propia, menu re-sincronizado tras mover. AC-5: 11 pruebas nuevas.",
+      "result": "PASS"
+    },
+    {
+      "name": "Sin PII ni secretos en el diff; movimientos siguen pasando por el mismo servicio y validacion servidor.",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Riesgo bajo: estado en pantalla distinto del guardado si el cliente diverge; mitigado por reversion al rechazo y validacion server-side intacta."
+  ]
+}

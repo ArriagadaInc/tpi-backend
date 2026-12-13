@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-UI-5-AJUSTES",
+  "created_at": "2026-12-13T15:59:17Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612131556-reviewer-sup488ed8",
+  "release_sha": "41b405d66e0628852b20705c02d1f5a3023f4895",
+  "reviewed_tree": "e25b28e2272c6d3b203b2c364dece9de415ec9e2",
+  "release_tree": "e25b28e2272c6d3b203b2c364dece9de415ec9e2",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse 41b405d^{tree} == e25b28e2; coincide con merge-01 y review-02"
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "tras git fetch, origin/main contiene 41b405d (merge-base --is-ancestor)"
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 49129378436: success, headSha == release_sha"
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ECR describe-images: app bef0167e y caddy 9dde41ee ACTIVE, etiqueta == release SHA; repositorios IMMUTABLE segun environments/dev.yaml"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "scan COMPLETE en ambos digests; findingSeverityCounts vacio"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "reconstruccion independiente con build_domain_locked_bundle: sha256 74004204... == candidate; 4917 bytes; git diff --quiet de template y constructor contra el release SHA: igual"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "zip con una sola entrada docker-compose.yml; sin build:, sin dominio legado, 3 referencias @sha256"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object ChecksumSHA256 dABCBDAP... == base64 del sha256 reconstruido; FULL_OBJECT; 4917 bytes"
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions: SourceBundle bucket y key == candidate; label exacto; UNPROCESSED"
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "commit 41b405d -> digests app/caddy -> bundle sha256 -> key S3 (contiene el sha256) -> AV h3-crm-ui-5-ajustes-41b405d-domainlocked-r1"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments: VersionLabel h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1, Ready/Green/Ok, sin operacion abortable"
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV del LKG existe con SourceBundle == candidate.lkg.source_bundle; UNPROCESSED"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "ECR describe-images: app 0726535e y caddy 6b6fca6e ACTIVE"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "inspeccion estructural: el compose solo referencia variables y digests; la evidencia del candidate no contiene valores sensibles"
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "smoke_plan con publico, login, catalogos, leads con auth, estaticos, cadena de identidad, logs y aceptacion humana AC-1 a AC-4"
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "un unico update-environment con --version-label; sin option-settings, template, platform ni tier"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "inspeccion contra harness/policies.yaml del Deployer en DEPLOYING; no se ejecuto dry-run"
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "un comando de promocion; espera por describe-environments sin reintentos de update"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "rollback_plan: un intento, solo version-label al LKG nombrado"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "database_changes ninguna; sin IAM, DNS, secretos ni migraciones"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "el plan usa aws_guard.py y log_counts solo con conteos"
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "residuo posible: leads de prueba modificados durante la aceptacion; S3 y AV ya creados y content-addressed"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "conditions: un defecto funcional o visual no autoriza rollback"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "evidence/CRM-UI-5-AJUSTES/deployment/candidate-01.json",
+      "summary": "Clase A sin migraciones ni cambios de configuracion. La parte visual del Tablero queda para aceptacion humana en DEV. Quedan los hallazgos minor F-2 a F-4 de review-02 (no bloquean).",
+      "required_action": "Ninguna."
+    }
+  ]
+}

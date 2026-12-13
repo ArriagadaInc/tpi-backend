@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-5-AJUSTES",
+  "created_at": "2026-12-13T15:34:44Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612131505-developer-sup74e05d",
+  "head_sha": "77955a56272e25293211a49b02e0589b37a8b198",
+  "branch": "harness/CRM-UI-5-AJUSTES-ajustes-tablero",
+  "pr_number": 193,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_crm_ui5_ajustes_web.py tests/unit/test_crm_ui5_ajustes_css.py --no-cov -q -> 11 PASS (nuevos). Regresion del tablero: python -m pytest tests/unit/test_crm_ui5_tablero_mover_web.py tests/unit/test_crm_ui4_ajustes_web.py tests/unit/test_crm_ui4_ajustes_css.py tests/unit/test_crm_ui4_tablero_web.py tests/unit/test_crm_ui4_tablero_service.py --no-cov -q -> 39 PASS. Suite tests/unit completa local: 1454 passed y 12 failed ajenos a la tarea (11 de executive_dashboard requieren PostgreSQL local y 1 test_web_app::test_typography_* falla por MIME del .woff2 en Windows); en CI el job Tests corre con PostgreSQL y cobertura. CI PR #193 sobre 77955a5: 6 jobs success (Lint & Format, Tests, Security Audit, Secret Scan, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "board.js deja de llamar a loadBoard() dentro de handleMove: la tarjeta se mueve y los totales se actualizan en el DOM sin recargar el fragmento, por lo que se conservan el desplazamiento horizontal/vertical, las columnas inactivas abiertas y lo cargado con «Ver más». Si el servidor rechaza, el callback de error devuelve la tarjeta a su columna (moveCardInto(card, source)) y restaura los totales (updateColumnTotal(source, 1)/updateColumnTotal(target, -1)). Pruebas: test_board_js_handle_move_no_recarga_el_tablero y test_board_js_handle_move_revierte_al_rechazar. La conservacion visual de la posicion es del smoke humano (requires_human_acceptance)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "leads_tablero.html marca con board-col-blocked y una nota visible «No disponible como destino» (candado + texto) las columnas cuyo estado no esta en move_states; app.css usa borde discontinuo (no solo color) y el token propio --board-blocked-fg, con contraste AA >= 4,5:1 sobre --surface-soft en claro y oscuro. Pruebas: test_tablero_columnas_bloqueadas_tienen_marca_y_nota, test_tablero_solo_lectura_no_marca_columnas_bloqueadas, test_board_blocked_note_alcanza_contraste_aa_en_claro/oscuro y test_board_blocked_note_no_depende_solo_de_color. La revision visual claro/oscuro es del smoke humano."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "board.js, al elegir o soltar en «Reunion agendada», comprueba NO_AGENDA_STATES (cerrado, perdido, no_interesado, datos_erroneos, no_contactado): si el lead esta en uno de ellos muestra NO_AGENDA_WARNING (por que y que hacer) y no navega; en los demas estados navega a la ficha con ?agendar=1, que abre el formulario desplegado (comportamiento existente probado en test_detail_opens_agenda_form_when_requested_from_board). Prueba: test_board_js_handle_move_avisa_si_no_se_puede_agendar. Las reglas de agenda no cambian (reunion_card.html intacto)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "lead_board_card.html filtra move_states con card.estado_lead, de modo que «Mover a…» no ofrece el estado actual; board.js convierte en no-op soltar en la propia columna (estado === sourceEstado retorna antes de moveLead, sin aviso ni navegacion) y re-sincroniza el menu tras mover sin recargar (syncCardMoveMenu quita el estado nuevo y re-agrega el de origen con la etiqueta de la columna). Pruebas: test_tablero_move_menu_no_ofrece_el_estado_actual y test_board_js_handle_move_no_hace_nada_en_su_propia_columna."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_ui5_ajustes_web.py (7 pruebas: plantillas renderizadas y contenido de board.js) y tests/unit/test_crm_ui5_ajustes_css.py (4 pruebas: contraste AA, token propio y marca no-color) fallan sin cada arreglo. Las pruebas existentes del tablero pasan sin cambios y el baseline de tests/unit/test_quality_gates.py no crece (solo se agregan tests, no funciones nuevas en app/). Sin datos personales reales (fixtures ficticios)."
+    }
+  ],
+  "files_changed": [
+    "app/web/static/js/board.js (handleMove sin loadBoard; reversion al rechazo; no-op en columna propia; aviso NO_AGENDA_STATES; re-sincronizado del menu con syncCardMoveMenu; helpers cardEstado/columnTitle/ensureColumnEmptyState)",
+    "app/web/templates/lead_board_card.html (el menu «Mover a…» filtra move_states por card.estado_lead)",
+    "app/web/templates/leads_tablero.html (clase board-col-blocked y nota visible «No disponible como destino» con icono candado en columnas no destino)",
+    "app/web/static/css/app.css (reglas .board-col-blocked / .board-col-blocked-note y token --board-blocked-fg en :root y [data-theme=dark])",
+    "tests/unit/test_crm_ui5_ajustes_web.py (nuevo: 7 pruebas de plantillas y board.js)",
+    "tests/unit/test_crm_ui5_ajustes_css.py (nuevo: 4 pruebas de contraste y marca no-color)",
+    "CHANGELOG.md (entrada Corregido)",
+    "docs/BITACORA.md (entrada de desarrollo de la tarea)"
+  ],
+  "assumptions": [
+    "Base origin/main 85ce675 (worktree creado desde origin/main al activar la tarea).",
+    "Sin cambios en el servicio de estados, permisos, consultas de escritura, auditoria, migraciones ni librerias; sin tocar deployment/, Dockerfile ni .github/.",
+    "El cliente solo refleja lo que el servidor permite: move_states viene de get_crm_estado_lead_options_for_update (sin asignado; Runner sin reunion_realizada/ficha_generada/cerrado); las columnas bloqueadas son las que no estan en move_states.",
+    "La regla de agenda no cambia: los estados en los que la ficha oculta el formulario (cerrado, perdido, no_interesado, datos_erroneos, no_contactado) coinciden con NO_AGENDA_STATES del cliente; reunion_card.html queda intacto.",
+    "card.estado_lead coincide con la columna en la que se renderiza la tarjeta (los repositorios agrupan las tarjetas por estado), por lo que filtrar move_states por card.estado_lead es equivalente a filtrar por la columna.",
+    "La etiqueta del estado de origen se recupera del titulo de la columna (column.label = crm_state_label(estado)) para re-agregar la opcion en el menu tras mover.",
+    "Local (Windows) fallan 12 pruebas ajenas a la tarea: 11 de executive_dashboard requieren PostgreSQL local y 1 test_web_app::test_typography_* por MIME del .woff2 en Windows; en CI (Linux + PostgreSQL) pasan, como confirman los 6 jobs verdes del PR #193.",
+    "Sin datos personales reales en pruebas, evidencia ni capturas (fixtures ficticios).",
+    "La verificacion visual (posicion conservada, columnas bloqueadas en claro/oscuro, 375 px, flujo de agendar) es del smoke humano en VERIFYING, como exige la tarea (requires_human_acceptance).",
+    "docs/BITACORA.md: entrada de desarrollo escrita por el Developer; la de cierre la genera el cierre automatico del Harness."
+  ],
+  "migrations_included": false
+}

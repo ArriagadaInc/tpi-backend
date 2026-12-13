@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-5-AJUSTES",
+  "created_at": "2026-12-13T17:04:50Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612131624-developer-sup5b1347",
+  "head_sha": "dcbbf977a17f7f7bf59e67760f5e7805ae3f7717",
+  "branch": "harness/CRM-UI-5-AJUSTES-retrabajo",
+  "pr_number": 194,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_crm_ui5_ajustes_web.py tests/unit/test_crm_ui4_tablero_web.py tests/unit/test_crm_ui5_tablero_mover_web.py --no-cov -q -> 36 PASS; python -m pytest tests/unit/test_agenda_service.py tests/unit/test_crm_ui4_ajustes_web.py tests/unit/test_crm_ui5_ajustes_css.py --no-cov -q -> 25 PASS; python -m pytest tests/unit/test_agenda_web.py tests/unit/test_agenda_historial_web.py --no-cov -q -> 76 PASS. CI PR #194 sobre dcbbf97: 6 jobs success (Lint & Format, Tests con cobertura, Security Audit, Secret Scan, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Mantiene el arreglo de la ronda anterior (handleMove no llama a loadBoard, reversión al rechazo). Retrabajo F-4: tras mover sin recargar, setColumnMoreOffset recalcula el offset de «Ver más» de las dos columnas afectadas con el número real de tarjetas visibles, de modo que lo ya cargado con «Ver más» sigue en pantalla y la siguiente página no salta ni repite. Pruebas: test_board_js_handle_move_actualiza_offset_de_ver_mas y las existentes de AC-1. La conservación visual de la posición es del smoke humano."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Sin cambios en esta ronda (columnas bloqueadas con board-col-blocked, nota visible y contraste AA ≥ 4,5:1). Las pruebas existentes test_tablero_columnas_bloqueadas_tienen_marca_y_nota y test_tablero_solo_lectura_no_marca_columnas_bloqueadas siguen pasando. La revisión visual claro/oscuro es del smoke humano."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Retrabajo F-3: el tablero marca las tarjetas con reunión vigente (data-tiene-reunion-vigente, calculado en _attach_active_meeting_flags de leads.py con una lectura batch fail-soft de tpi.citas vía AgendaRepository.get_lead_ids_with_agendada_cita). board.js, al elegir o soltar en «Reunión agendada», además de NO_AGENDA_STATES ahora avisa ACTIVE_MEETING_WARNING (por qué y qué hacer: reagendar o cancelar) y no navega a una ficha sin formulario. Cuando sí se puede agendar, openAgendaForm navega a ?agendar=1#agendar-form y el <details> de «Agendar reunión» lleva id=agendar-form para quedar a la vista. Pruebas: test_board_js_handle_move_avisa_si_hay_reunion_vigente, test_board_js_open_agenda_form_baja_hasta_el_formulario, test_tablero_marca_tarjeta_con_reunion_vigente, test_tablero_no_marca_tarjeta_sin_reunion_vigente y test_detail_opens_agenda_form_when_requested_from_board (actualizada). Las reglas de agenda no cambian (reunion_card.html solo agrega el ancla)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Mantiene el arreglo de la ronda anterior (menú sin el estado actual, no-op en columna propia). Retrabajo F-2: syncCardMoveMenu solo vuelve a ofrecer el estado de origen si su columna tiene data-can-drop=true, de modo que un estado prohibido (p. ej. «asignado») no reaparece en el menú tras mover. Pruebas: test_board_js_sync_card_move_menu_no_reagrega_estado_sin_drop y las existentes de AC-4."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Nuevas pruebas en tests/unit/test_crm_ui5_ajustes_web.py (F-2: syncCardMoveMenu con data-can-drop; F-3: aviso de reunión vigente, ancla #agendar-form y marca data-tiene-reunion-vigente; F-4: setColumnMoreOffset) que fallan sin cada arreglo. Fakes de agenda inyectados en los clientes del tablero de test_crm_ui4_tablero_web.py y test_crm_ui5_tablero_mover_web.py para que el tablero no dependa de la DB en unit tests. Sin datos personales reales (fixtures ficticios)."
+    }
+  ],
+  "files_changed": [
+    "app/web/static/js/board.js (F-2: syncCardMoveMenu solo reofrece el estado de origen con data-can-drop; F-3: aviso ACTIVE_MEETING_WARNING y ancla #agendar-form en openAgendaForm; F-4: setColumnMoreOffset/replaceOffsetParam)",
+    "app/web/routes/leads.py (_attach_active_meeting_flags y llamadas en _resolve_tablero_data y _resolve_tablero_columna_data)",
+    "app/repositories/agenda_repository.py (get_lead_ids_with_agendada_cita: lectura batch de tpi.citas)",
+    "app/services/agenda_service.py (wrapper get_lead_ids_with_agendada_cita)",
+    "app/web/templates/lead_board_card.html (data-tiene-reunion-vigente en el <article>)",
+    "app/web/templates/reunion_card.html (id=agendar-form en el <details> de agendar)",
+    "tests/unit/test_crm_ui5_ajustes_web.py (7 pruebas nuevas de F-2/F-3/F-4 y fakes de agenda)",
+    "tests/unit/test_crm_ui4_tablero_web.py (fake de agenda inyectado)",
+    "tests/unit/test_crm_ui5_tablero_mover_web.py (fake de agenda inyectado y actualización de test_detail_opens_agenda_form_when_requested_from_board)",
+    "CHANGELOG.md (entrada Corregido ampliada con F-2/F-3/F-4)",
+    "docs/BITACORA.md (nota de retrabajo)"
+  ],
+  "assumptions": [
+    "Base origin/main 41b405d (ya contiene el primer cambio de CRM-UI-5-AJUSTES); rama nueva harness/CRM-UI-5-AJUSTES-retrabajo.",
+    "Sin cambios en el servicio de estados, permisos, consultas de escritura, auditoría, migraciones ni librerías; sin tocar deployment/, Dockerfile ni .github/.",
+    "La lectura de tpi.citas para la marca de reunión vigente es fail-soft: si la agenda no está disponible (DatabaseAppError), no se marca ninguna tarjeta y el cliente conserva el comportamiento anterior; el tablero no pasa a depender de la agenda para renderizar.",
+    "La regla de agenda no cambia: los estados en los que la ficha oculta el formulario (cerrado, perdido, no_interesado, datos_erroneos, no_contactado) siguen en NO_AGENDA_STATES; reunion_card.html solo agrega el ancla id=agendar-form.",
+    "La marca data-tiene-reunion-vigente la calcula el servidor (fuente de verdad) y el cliente solo la refleja; el servidor sigue siendo la autoridad de permisos y estados.",
+    "El offset de «Ver más» se recalcula con querySelectorAll('.lead-board-card').length, el número real de tarjetas visibles de la columna tras el movimiento.",
+    "Sin datos personales reales en pruebas, evidencia ni capturas (fixtures ficticios).",
+    "La verificación visual (posición conservada, columnas bloqueadas en claro/oscuro, 375 px, flujo de agendar con reunión vigente) es del smoke humano en VERIFYING, como exige la tarea (requires_human_acceptance).",
+    "docs/BITACORA.md: entrada de desarrollo escrita por el Developer; la de cierre la genera el cierre automático del Harness."
+  ],
+  "migrations_included": false
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "kind": "approval",
+  "task_id": "CRM-UI-5-AJUSTES",
+  "created_at": "2026-12-13T16:24:16Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "approved_commit": "41b405d66e0628852b20705c02d1f5a3023f4895",
+  "app_digest": "sha256:bef0167e7e05f03be20fe1abe5fbfd3d60809907ddd3c82ec4d466a66516739f",
+  "caddy_digest": "sha256:9dde41ee79d6681ead376c71b5b3dc1e0a2c58a3f2dc3492ef7e263825fa8983",
+  "bundle_sha256": "74004204300fa3be50cd2d39ff7fc5a3011f53205519d07c25f68b17df14a0c3",
+  "s3_key": "tpi-backoffice/dev-releases/h3-crm-ui-5-ajustes-41b405d-domainlocked-r1/74004204300fa3be50cd2d39ff7fc5a3011f53205519d07c25f68b17df14a0c3.zip",
+  "application_version": "h3-crm-ui-5-ajustes-41b405d-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "lkg_version_label": "h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1",
+  "candidate_evidence": {
+    "path": "evidence/CRM-UI-5-AJUSTES/deployment/candidate-01.json",
+    "sha256": "c1268bc28517c66ffc69e76f87a80b01f86388f081392bfe026c5307ec12aef6"
+  },
+  "rollback_authorization": {
+    "scope": "single_version_only_rollback_to_named_lkg",
+    "max_attempts": 1,
+    "lkg_version_label": "h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1",
+    "conditions": [
+      "update_environment_accepted",
+      "environment_degraded_inconsistent_or_not_expected_state",
+      "lkg_application_version_usable",
+      "lkg_images_present_in_ecr",
+      "no_option_settings_required",
+      "not_purely_functional_defect",
+      "no_previous_rollback_attempt"
+    ]
+  },
+  "decision": "rejected",
+  "reason": "Corregir antes de desplegar: explicar cuando no se puede agendar (reunion vigente), bajar hasta el formulario, no reofrecer estados prohibidos en Mover a y no saltar tarjetas en Ver mas"
+}

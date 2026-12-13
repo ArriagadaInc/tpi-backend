@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-5-AJUSTES",
+  "created_at": "2026-12-13T17:07:40Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612131705-reviewer-sup01af6c",
+  "reviewed_sha": "dcbbf977a17f7f7bf59e67760f5e7805ae3f7717",
+  "reviewed_tree": "ec9e266a28b79a165d60fd05c1f9112dfedb4a6e",
+  "pr_number": 194,
+  "ci": {
+    "run_id": "49136997837",
+    "conclusion": "success",
+    "head_sha": "dcbbf977a17f7f7bf59e67760f5e7805ae3f7717",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "info",
+      "file": "app/web/static/js/board.js",
+      "summary": "La conservacion visual de posicion, el contraste en claro/oscuro y el flujo de agendar en el navegador no son verificables en pruebas de servidor; quedan para la aceptacion humana en VERIFYING.",
+      "required_action": "Ninguna para el merge; validar en el smoke humano."
+    },
+    {
+      "id": "F-2",
+      "severity": "info",
+      "file": "app/repositories/agenda_repository.py",
+      "summary": "Se agrega una lectura batch de tpi.citas (solo SELECT, parametrizada, estado agendada) por columna del tablero, fail-soft ante DatabaseAppError. Coincide con la condicion hay_agendada de la ficha. No toca escrituras, auditoria ni migraciones. El offset de Ver mas recalculado en cliente es una heuristica: la tarjeta movida puede ubicarse distinto en el orden del servidor.",
+      "required_action": "Ninguna; validar paginacion en el smoke humano."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI PR 194 en dcbbf97: 6 jobs success (Lint, Tests con cobertura, Security Audit, Secret Scan, Docker Build, Release Tooling).",
+      "result": "PASS"
+    },
+    {
+      "name": "Base == origin/main 41b405d; PR MERGEABLE y CLEAN; arbol revisado ec9e266.",
+      "result": "PASS"
+    },
+    {
+      "name": "Worktree de revision en el SHA exacto: 59 pruebas (tablero UI-4/UI-5, css, agenda_service) PASS; ruff y black limpios.",
+      "result": "PASS"
+    },
+    {
+      "name": "Rechazo humano previo atendido: no reofrecer estados prohibidos en Mover a (syncCardMoveMenu con data-can-drop), aviso de reunion vigente y ancla #agendar-form, offset de Ver mas recalculado. Reglas de agenda y NO_AGENDA_STATES intactas; reunion_card.html solo agrega id.",
+      "result": "PASS"
+    },
+    {
+      "name": "Diff sin cambios en servicio de estados, permisos, escrituras, auditoria, migraciones, deployment, Dockerfile ni .github; sin PII ni secretos.",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Riesgo bajo: estado en pantalla distinto del guardado si el cliente diverge; mitigado por reversion al rechazo y validacion server-side intacta.",
+    "Nueva lectura de citas por columna en el render del tablero; fail-soft, sin impacto en escrituras."
+  ]
+}

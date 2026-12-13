@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-5-AJUSTES",
+  "created_at": "2026-12-13T17:18:15Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612131708-developer-supbfa14a",
+  "head_sha": "dc49d63471a9d6de987e2b95f190c75446fbc238",
+  "branch": "harness/CRM-UI-5-AJUSTES-retrabajo",
+  "pr_number": 194,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_crm_ui4_tablero_web.py tests/unit/test_crm_ui5_tablero_mover_web.py tests/unit/test_crm_ui5_ajustes_css.py tests/unit/test_crm_ui5_ajustes_web.py --no-cov -q -> 41 PASS (incluye la nueva test_board_js_set_column_more_offset_reprocesa_htmx). CI PR #194 sobre dc49d63: 6 jobs success (Lint & Format, Tests con cobertura, Security Audit, Secret Scan, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "handleMove no llama a loadBoard (sin recarga: conserva posición, columnas abiertas y «Ver más»); si el servidor rechaza, la tarjeta vuelve a su columna y se restauran los totales. Corrección F-1: setColumnMoreOffset recalcula el offset con el número real de tarjetas visibles y ahora llama htmx.process(more) tras actualizar hx-get (htmx 1.9.12 fija la ruta al procesar el nodo), de modo que «Ver más» usa el offset recalculado y no salta ni repite tarjetas. Pruebas: test_board_js_set_column_more_offset_reprocesa_htmx, test_board_js_handle_move_actualiza_offset_de_ver_mas y las existentes de AC-1. La conservación visual de la posición es del smoke humano."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Sin cambios en esta ronda (columnas bloqueadas con board-col-blocked, nota visible y contraste AA ≥ 4,5:1). Las pruebas test_tablero_columnas_bloqueadas_tienen_marca_y_nota y test_tablero_solo_lectura_no_marca_columnas_bloqueadas siguen pasando. La revisión visual claro/oscuro es del smoke humano."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "El tablero marca las tarjetas con reunión vigente (data-tiene-reunion-vigente, lectura batch fail-soft de tpi.citas vía AgendaRepository.get_lead_ids_with_agendada_cita). board.js, al elegir o soltar en «Reunión agendada», además de NO_AGENDA_STATES avisa ACTIVE_MEETING_WARNING (por qué y qué hacer: reagendar o cancelar) y no navega a una ficha sin formulario. Cuando sí se puede agendar, openAgendaForm navega a ?agendar=1#agendar-form y el <details> de «Agendar reunión» lleva id=agendar-form para quedar a la vista. Pruebas: test_board_js_handle_move_avisa_si_hay_reunion_vigente, test_board_js_open_agenda_form_baja_hasta_el_formulario, test_tablero_marca_tarjeta_con_reunion_vigente, test_tablero_no_marca_tarjeta_sin_reunion_vigente. Las reglas de agenda no cambian."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "El menú «Mover a…» no ofrece el estado actual y soltar en la propia columna es un no-op (sin recargar). syncCardMoveMenu solo vuelve a ofrecer el estado de origen si su columna tiene data-can-drop=true, de modo que un estado prohibido (p. ej. «asignado») no reaparece. Pruebas: test_board_js_sync_card_move_menu_no_reagrega_estado_sin_drop, test_board_js_handle_move_no_hace_nada_en_su_propia_columna y las existentes de AC-4."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Pruebas nuevas en tests/unit/test_crm_ui5_ajustes_web.py que fallan sin cada arreglo: F-2 (syncCardMoveMenu con data-can-drop), F-3 (aviso de reunión vigente, ancla #agendar-form, marca data-tiene-reunion-vigente), F-4 (setColumnMoreOffset) y F-1 (test_board_js_set_column_more_offset_reprocesa_htmx exige htmx.process(more)). Fakes de agenda inyectados para no depender de la DB en unit tests. Sin datos personales reales (fixtures ficticios)."
+    }
+  ],
+  "files_changed": [
+    "app/web/static/js/board.js (F-1: setColumnMoreOffset llama htmx.process(more) tras actualizar hx-get; además mantiene F-2/F-3/F-4 de la ronda anterior)",
+    "tests/unit/test_crm_ui5_ajustes_web.py (nueva test_board_js_set_column_more_offset_reprocesa_htmx que exige htmx.process(more))",
+    "docs/BITACORA.md (nota de retrabajo F-1)"
+  ],
+  "assumptions": [
+    "Base origin/main 41b405d; rama harness/CRM-UI-5-AJUSTES-retrabajo (commits dcbbf97 -> dc49d63 sin reescribir historia ya publicada).",
+    "Sin cambios en el servicio de estados, permisos, consultas de escritura, auditoría, migraciones ni librerías; sin tocar deployment/, Dockerfile ni .github/.",
+    "La llamada htmx.process(more) está guardada por typeof htmx !== 'undefined' y typeof htmx.process === 'function': si htmx no está disponible, el cambio de atributo se mantiene y no se rompe el resto del tablero.",
+    "El offset de «Ver más» se recalcula con querySelectorAll('.lead-board-card').length, el número real de tarjetas visibles de la columna tras el movimiento.",
+    "Sin datos personales reales en pruebas, evidencia ni capturas (fixtures ficticios).",
+    "La verificación visual (posición conservada, columnas bloqueadas en claro/oscuro, 375 px, flujo de agendar con reunión vigente) es del smoke humano en VERIFYING, como exige la tarea (requires_human_acceptance).",
+    "docs/BITACORA.md: entrada de desarrollo escrita por el Developer; la de cierre la genera el cierre automático del Harness."
+  ],
+  "migrations_included": false
+}

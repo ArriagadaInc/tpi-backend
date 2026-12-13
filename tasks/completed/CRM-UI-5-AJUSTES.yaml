@@ -1,0 +1,68 @@
+schema_version: 1
+task:
+  id: CRM-UI-5-AJUSTES
+  title: 'Tablero de leads: ajustes de uso al mover tarjetas'
+  objective: 'Corregir las fallas de uso vistas al aceptar CRM-UI-5 en DEV: el Tablero se recarga y pierde
+    la posición tras cada movimiento, las columnas prohibidas no se ven bloqueadas, desde un lead cerrado
+    «Reunión agendada» lleva a una ficha sin formulario y elegir el estado actual dice que se movió.'
+  source:
+    type: story
+    ref: Definida con el asistente de tareas el 2026-12-13
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Tras mover una tarjeta, el Tablero conserva la posición: mismo desplazamiento horizontal
+      y vertical, columnas inactivas abiertas siguen abiertas y lo cargado con «Ver más» sigue a la vista.
+      Totales correctos. Si el servidor rechaza, la tarjeta vuelve enseguida a su columna.'
+    verification: both
+  - id: AC-2
+    description: Las columnas que el perfil no puede usar como destino se distinguen a simple vista, sin
+      pasar el cursor y no solo por color, y se anuncian a lectores de pantalla. En claro y oscuro, texto
+      con contraste de al menos 4,5:1.
+    verification: both
+  - id: AC-3
+    description: Si no se puede agendar (lead cerrado o ficha sin formulario), elegir o soltar en «Reunión
+      agendada» avisa por qué y qué hacer, sin dejar al usuario en una ficha sin formulario. Si se puede,
+      la ficha se abre a la vista del formulario desplegado.
+    verification: both
+  - id: AC-4
+    description: '«Mover a…» no ofrece el estado que la tarjeta ya tiene, y soltarla en su propia columna
+      no hace nada: ni aviso, ni llamada al servidor, ni navegación. Vale también después de moverla,
+      sin recargar la página.'
+    verification: both
+  - id: AC-5
+    description: Hay pruebas automáticas que fallan sin cada arreglo en lo que se puede probar en el servidor
+      o en los archivos estáticos. Las pruebas existentes pasan y el baseline de calidad no crece.
+    verification: automated
+  constraints:
+  - Sin cambios en el servicio de estados, permisos, consultas de escritura, auditoría, migraciones ni
+    librerías; sin tocar deployment/, Dockerfile ni .github/. Sin scripts inline.
+  - 'Causa vista en DEV: board.js llama a loadBoard() tras cada movimiento y reemplaza todo el fragmento;
+    por eso se pierden la posición y las columnas abiertas.'
+  - La ficha oculta el formulario de agendar en cerrado, perdido, no_interesado, datos_erroneos y no_contactado
+    (reunion_card.html), o si ya hay reunión. No cambiar esas reglas de agenda.
+  - 'No reabrir lo corregido en CRM-UI-4-AJUSTES: la página no se desborda a 375 px y el icono Lista/Tablero
+    solo aparece en la bandeja. Seguir docs/UI_DESIGN_SYSTEM.md.'
+  - Sin datos personales reales en pruebas, evidencia ni capturas. Agregar la entrada en docs/BITACORA.md.
+  dependencies: []
+  risk:
+    level: low
+    notes: Ajuste de la interfaz del Tablero. Los movimientos siguen pasando por el mismo servicio; el
+      riesgo es mostrar en pantalla un estado distinto del guardado.
+  status: closed
+closure:
+  closed_at: '2026-12-13T19:17:02Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-UI-5-AJUSTES
+  release:
+    release_sha: c3b8f7922fbf3f1d8f05c92573622f485e085ed4
+    pr_number: 194
+    application_version: h3-crm-ui-5-ajustes-c3b8f79-domainlocked-r1
+    bundle_sha256: a24fcfb4c4bcb5ff70171619ff0fd6e369c51b00cebaefb731b21ba9db7d3278
+    lkg: h3-crm-ui-5-tablero-mover-575b51b-domainlocked-r1
+    deployment: success
+    deployed_commit: c3b8f7922fbf3f1d8f05c92573622f485e085ed4
+    verification: PASS
+  rework_rounds: 1
