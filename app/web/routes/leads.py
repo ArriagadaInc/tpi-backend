@@ -473,6 +473,10 @@ def _resolve_board_data(request: Request) -> dict[str, Any]:
         "can_export_xlsx": _can_export_xlsx(user),
         "export_url": _build_query_url("/leads/export.xlsx", current_query),
         "active_nav": "leads",
+        # El boton Lista/Tablero solo pertenece a la bandeja /leads; la ficha y el
+        # estudio tambien usan active_nav == 'leads' para el menu, pero no deben
+        # mostrar el alternador (CRM-UI-4-AJUSTES, AC-2).
+        "show_board_toggle": True,
         "can_write": _can_write(user),
         "csrf_token": _get_csrf_token(request),
         "web_env_label": getattr(request.app.state, "web_env_label", ""),

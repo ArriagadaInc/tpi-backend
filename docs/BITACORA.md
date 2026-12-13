@@ -22,6 +22,24 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-13 - CRM-UI-4-AJUSTES: ajustes de la aceptacion del tablero (en desarrollo)
+
+- Titulo: Tablero de leads: ajustes de la aceptacion (desborde, icono en la ficha y contraste).
+- Alcance: clase A de presentacion; sin cambios en consultas, rutas, permisos, datos, migraciones ni librerias.
+- AC-1 (desborde): `position: relative` en `.board-kanban-scroll` para que el `.sr-only` (`position: absolute`)
+  de las tarjetas quede contenido dentro del contenedor con `overflow-x: auto` y la pagina no se desborde en
+  horizontal (mismo patron que `.table-wrap` de CRM-SIM-3-AJUSTES).
+- AC-2 (icono): el alternador Lista/Tablero pasa de `active_nav == 'leads'` a una bandera `show_board_toggle`
+  que solo la bandeja `/leads` recibe; la ficha y el estudio conservan `active_nav == 'leads'` para marcar el
+  menu sin mostrar el boton. Sin scripts inline.
+- AC-3 (contraste): contraste AA (>= 4,5:1) de los 6 estilos del numero «dias en la cartera» en claro y oscuro.
+  En claro, el neutro pasa de `--muted` a un token propio `--cartera-neutral-fg` (#55657a), `--cartera-8-15-fg`
+  #b45309 -> #92400e y `--cartera-16-30-fg` #c2410c -> #9a3412; en oscuro el neutro queda en #94a3b8. Sin
+  tocar `--muted` ni otros colores compartidos.
+- Pruebas: `tests/unit/test_crm_ui4_ajustes_css.py` (position relative y contraste de los 6 tonos) y
+  `tests/unit/test_crm_ui4_ajustes_web.py` (boton ausente en ficha y estudio).
+- Siguiente paso: correr gates locales, abrir PR y entregar a revision.
+
 ### 2026-12-13 - Harness: tarea CRM-UI-4-TABLERO-LECTURA cerrada (DONE)
 
 - Titulo: Tablero de leads: vista por estado con días en la cartera (solo lectura)

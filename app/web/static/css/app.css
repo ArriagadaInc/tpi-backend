@@ -2241,7 +2241,10 @@ a:focus-visible {
   --tone-danger-bg: rgba(220, 38, 38, 0.1);
   --tone-danger-fg: #b91c1c;
   --tone-danger-bd: rgba(220, 38, 38, 0.26);
-  /* Tonos del numero «dias en la cartera» del tablero (CRM-UI-4, AC-5). */
+  /* Tonos del numero «dias en la cartera» del tablero (CRM-UI-4, AC-5).
+     El neutro usa un fg propio (no --muted) para alcanzar el contraste AA de 4,5:1
+     sobre la tarjeta sin tocar colores compartidos (CRM-UI-4-AJUSTES, AC-3). */
+  --cartera-neutral-fg: #55657a;
   --cartera-0-2-bg: rgba(13, 148, 136, 0.12);
   --cartera-0-2-fg: #0f766e;
   --cartera-0-2-bd: rgba(13, 148, 136, 0.24);
@@ -2249,10 +2252,10 @@ a:focus-visible {
   --cartera-3-7-fg: #155e75;
   --cartera-3-7-bd: rgba(14, 116, 144, 0.24);
   --cartera-8-15-bg: rgba(217, 119, 6, 0.14);
-  --cartera-8-15-fg: #b45309;
+  --cartera-8-15-fg: #92400e;
   --cartera-8-15-bd: rgba(217, 119, 6, 0.28);
   --cartera-16-30-bg: rgba(194, 65, 12, 0.14);
-  --cartera-16-30-fg: #c2410c;
+  --cartera-16-30-fg: #9a3412;
   --cartera-16-30-bd: rgba(194, 65, 12, 0.28);
   --cartera-plus30-bg: rgba(220, 38, 38, 0.14);
   --cartera-plus30-fg: #b91c1c;
@@ -2286,6 +2289,7 @@ a:focus-visible {
   --tone-danger-fg: #fca5a5;
   --tone-danger-bg: rgba(248, 113, 113, 0.14);
   --tone-danger-bd: rgba(248, 113, 113, 0.3);
+  --cartera-neutral-fg: #94a3b8;
   --cartera-0-2-bg: rgba(45, 212, 191, 0.14);
   --cartera-0-2-fg: #5eead4;
   --cartera-0-2-bd: rgba(45, 212, 191, 0.3);
@@ -4308,6 +4312,11 @@ a.ev:focus-visible {
   padding-bottom: var(--space-3);
   max-width: 100%;
   scrollbar-width: thin;
+  /* position: relative contiene al .sr-only (position: absolute) de las tarjetas
+     dentro de la zona con overflow-x: auto; sin esto, el .sr-only se posiciona
+     contra un ancestro y escapa del contenedor, ensanchando toda la pagina en
+     celular (CRM-UI-4-AJUSTES, AC-1). */
+  position: relative;
 }
 
 .board-col {
@@ -4432,7 +4441,7 @@ a.ev:focus-visible {
 
 .cartera-neutral {
   background: var(--surface-muted);
-  color: var(--muted);
+  color: var(--cartera-neutral-fg);
   border-color: var(--border);
 }
 .cartera-0-2 {
