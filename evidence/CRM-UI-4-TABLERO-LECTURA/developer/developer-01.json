@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-4-TABLERO-LECTURA",
+  "created_at": "2026-12-13T01:23:52Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612130120-developer-supd1e304",
+  "head_sha": "af428420b6c2e0cfe4cbc8494c5eec260c1a74f7",
+  "branch": "harness/CRM-UI-4-TABLERO-LECTURA-tablero-lectura",
+  "pr_number": 187,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_crm_ui4_tablero_service.py tests/unit/test_crm_ui4_tablero_web.py tests/unit/test_crm_ui3_static_cache.py --no-cov -q -> 25 passed. CI PR #187 sobre af42842: job Tests corre `pytest tests/ --cov=app --cov-report=xml --cov-fail-under=85` y pasa (cobertura >= 85); los 6 jobs success (Lint & Format, Tests, Security Audit, Secret Scan, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "base.html renderiza junto al boton de tema un boton `data-board-toggle` solo cuando `active_nav == 'leads'` (fuera de /leads no aparece), con `aria-label=\"Cambiar entre lista y tablero de leads\"`, `aria-pressed` sincronizado por JS y title. board.js (servido con versioned_static, sin scripts inline; CSP script-src 'self' se mantiene) alterna Lista/Tablero y persiste la eleccion en localStorage, con Lista como default sin eleccion guardada; leads.html agrega el contenedor `#tablero-fragment` para el HTMX. Tests: test_leads_page_renders_board_toggle_button; test_real_css_and_js_assets_have_a_content_version y test_templates_version_every_css_and_js_link (board.js versionado). La comprobacion visual del icono se hace en VERIFYING tras el despliegue."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "get_crm_tablero devuelve las columnas en el orden de CRM_STATE_CONTRACT con `label` (crm_state_label) y `total` real del estado, obtenido con get_crm_board_counts (GROUP BY LOWER(TRIM(l.estado_lead))) que reutiliza _build_crm_query_filters sin modificar su cuerpo. Tests: test_get_crm_tablero_returns_columns_in_contract_order_with_inactive_flag (orden y labels completos Nuevo..Perdido) y test_get_crm_tablero_uses_counts_and_has_more (total 25 real)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "CRM_BOARD_INACTIVE_STATES = {cerrado, no_interesado, datos_erroneos, no_contactado, perdido} son exactamente los 5 ultimos de CRM_STATE_CONTRACT y se marcan `inactive`; el template los pliega al final con la clase board-col-collapsed y, sin leads, muestra «Sin leads». Tests: test_get_crm_tablero_returns_columns_in_contract_order_with_inactive_flag (inactive == CRM_STATE_CONTRACT[-5:]) y test_leads_tablero_renders_columns_and_collapses_inactive (board-col-collapsed y «Sin leads»)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "La tarjeta (lead_board_card.html) muestra nombre_completo, edad, afp, saldo_afp y la fecha de ingreso formateada dd/mm/aaaa por _fecha_ingreso_display (hora de Chile); _attach_card_detail_urls agrega `detail_url` hacia /leads/{id_lead} con el mismo return_to de la Lista (_board_return_url). El enmascarado usa _mask_board_cards -> mask_row_for_display sobre los mismos campos sensibles (rut/email/telefono) para quienes no ven PII completa (no ceo/cto). Tests: test_leads_tablero_renders_columns_and_collapses_inactive (fecha 01/12/2026) y test_get_crm_tablero_masks_cards_for_non_superuser (executive no ve rut/email/telefono)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "_dias_en_cartera calcula dias calendario en America/Santiago desde fecha_ingreso (0 el mismo dia); _antiguedad_bucket mapea a 0-2/3-7/8-15/16-30/+30; _enrich_board_card asigna `cartera_tone` (cartera-{tramo}) solo en estados activos y cartera-neutral en inactivos, de modo que el color nunca es la unica senal. El template renderiza el texto accesible «N dias en la cartera». Tests: test_get_crm_tablero_enriches_cards_with_days_and_tones, test_get_crm_tablero_inactive_column_uses_neutral_tone, test_dias_en_cartera_and_bucket (limites 0/2/3/7/8/15/16/30/31 y None) y test_leads_tablero_renders_columns_and_collapses_inactive («11 dias en la cartera»)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "_resolve_board_scope aplica los mismos filtros de la Lista (search, afp, estado, fechas, sort, asesor, origen, fuente, sin_asignar, estancado) y el alcance de cartera del Runner/Coordinador (has_portfolio_scope -> resolve_advisor_identity, fail-closed a tablero vacio si no hay identidad), todo en el servidor; get_crm_board_counts/get_crm_board_cards reutilizan _build_crm_query_filters. Con filtro de estado solo se consulta y trae esa columna. Tests: test_get_crm_tablero_estado_filter_narrows_to_one_column (solo se consulta la columna filtrada), test_get_crm_tablero_portfolio_role_without_scope_is_empty, test_leads_tablero_passes_filters_to_service y test_leads_tablero_columna_passes_filters_to_service."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "get_crm_tablero carga 20 tarjetas por columna (per_column_limit=20) con has_more; get_crm_tablero_columna pagina por limit/offset y reporta has_more/next_offset. El boton «Ver mas» usa hx-get hacia /leads/tablero/columna (HTMX, sin recargar la pagina). El CSS (app.css) da scroll horizontal dentro del contenedor, en claro y oscuro. Tests: test_get_crm_tablero_columna_paginates_and_reports_has_more (offset 0/4, has_more y next_offset), test_get_crm_tablero_uses_counts_and_has_more (20 tarjetas + has_more) y test_leads_tablero_columna_renders_cards_and_more_button. El chequeo visual a 1280px y 375px se hace en VERIFYING."
+    }
+  ],
+  "files_changed": [
+    "app/repositories/solicitud_repository.py (get_crm_board_counts y get_crm_board_cards; l.fecha_ingreso agregado a _CRM_BOARD_SELECT, aditivo)",
+    "app/services/solicitud_service.py (get_crm_tablero/get_crm_tablero_columna y helpers _resolve_board_scope, _dias_en_cartera, _antiguedad_bucket, _fecha_ingreso_display, _enrich_board_card, _mask_board_cards, _empty_board_columns, _load_board_column_cards; CRM_BOARD_INACTIVE_STATES)",
+    "app/web/routes/leads.py (_resolve_tablero_data, _resolve_tablero_columna_data, _board_return_url, _attach_card_detail_urls; rutas GET /leads/tablero y /leads/tablero/columna)",
+    "app/web/static/css/app.css (estilos del tablero, columnas, tarjetas, scroll horizontal, claro/oscuro)",
+    "app/web/static/js/board.js (alternador Lista/Tablero, localStorage, carga HTMX del fragmento)",
+    "app/web/templates/base.html (boton alternador junto al de tema, solo en /leads, con versioned_static de board.js)",
+    "app/web/templates/leads.html (contenedor #tablero-fragment)",
+    "app/web/templates/lead_board_card.html (tarjeta del tablero)",
+    "app/web/templates/leads_tablero.html (columnas del tablero)",
+    "app/web/templates/leads_tablero_columna.html (columna del «Ver mas»)",
+    "tests/unit/test_crm_ui4_tablero_service.py (nuevo: 13 pruebas del servicio)",
+    "tests/unit/test_crm_ui4_tablero_web.py (nuevo: 7 pruebas de rutas/plantillas)",
+    "tests/unit/test_crm_ui3_static_cache.py (incluir js/board.js en las pruebas de versionado de estaticos)",
+    "CHANGELOG.md (entrada en Unreleased, seccion Añadido)",
+    "docs/BITACORA.md (entrada de desarrollo de la tarea)"
+  ],
+  "assumptions": [
+    "Base origin/main f75bb7b (verificado al activar y al retomar; main sigue en f75bb7b). Worktree sobre f75bb7b.",
+    "Agregar l.fecha_ingreso a _CRM_BOARD_SELECT es aditivo: el XLSX usa su allowlist explicita de columnas y no cambia de columnas.",
+    "Solo lectura: ninguna ruta ni gesto cambia datos; sin librerias nuevas, migraciones ni cambios de autorizacion; sin tocar deployment/, Dockerfile ni .github/.",
+    "JS y CSS propios en /static con versioned_static y sin scripts inline (CSP script-src 'self' se mantiene estricto).",
+    "Los dias en la cartera usan America/Santiago (hora de Chile), mismo calculo que el panel ejecutivo.",
+    "Sin datos personales reales en pruebas, evidencia ni capturas (ejemplos ficticios).",
+    "El baseline de tests/unit/test_quality_gates.py no crece: funciones nuevas y pequenas (ruff sin noqa; los 25 tests del tablero pasan).",
+    "docs/BITACORA.md: entrada de desarrollo escrita por el Developer; la de cierre la genera el cierre automatico del Harness."
+  ],
+  "migrations_included": false
+}

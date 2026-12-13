@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-4-TABLERO-LECTURA",
+  "created_at": "2026-12-13T01:26:41Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612130124-reviewer-sup808af1",
+  "reviewed_sha": "af428420b6c2e0cfe4cbc8494c5eec260c1a74f7",
+  "reviewed_tree": "30d3400d4b9eb4a4a5b22157f26a27aa42789d89",
+  "pr_number": 187,
+  "ci": {
+    "run_id": "48976225102",
+    "conclusion": "success",
+    "head_sha": "af428420b6c2e0cfe4cbc8494c5eec260c1a74f7",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "app/services/solicitud_service.py",
+      "summary": "El tablero reutiliza _build_crm_query_filters sin modificarlo y replica la normalizacion de fechas/estado y el alcance de cartera fail-closed de la Lista (sin identidad de asesor, tablero vacio). El enmascarado de PII usa la misma regla que la Lista, en el servidor. Rutas GET de solo lectura, sin escrituras ni cambios de autorizacion.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "app/web/static/js/board.js",
+      "summary": "JS y CSS propios y versionados (versioned_static), sin scripts inline; CSP se mantiene. El icono solo se renderiza con active_nav leads. Las plantillas autoescapan los datos; el color de dias va acompanado de texto accesible.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": "docs/BITACORA.md",
+      "summary": "Los criterios AC-1, AC-2, AC-3, AC-5 y AC-7 incluyen comprobacion visual (1280 px y 375 px, claro y oscuro) y aceptacion humana: quedan para VERIFYING tras el despliegue.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "pr_head_sha_igual_a_evidencia_developer-01; base main igual a f75bb7b; PR abierto y mergeable",
+      "result": "PASS"
+    },
+    {
+      "name": "ci_green_exact_sha: run 48976225102 success sobre af42842; 6 jobs pass",
+      "result": "PASS"
+    },
+    {
+      "name": "diff de 15 archivos dentro del alcance; sin deployment, Dockerfile, .github, migraciones ni dependencias",
+      "result": "PASS"
+    },
+    {
+      "name": "pruebas del tablero, estaticos y quality gates re-ejecutadas en worktree del SHA: 29 passed",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1 a AC-7 cubiertos por codigo y pruebas; baseline de calidad sin crecer",
+      "result": "PASS"
+    },
+    {
+      "name": "sin_secretos_ni_PII_en_el_diff",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Vista nueva sobre datos personales: la comprobacion visual y de enmascarado por rol queda para VERIFYING en DEV."
+  ]
+}
