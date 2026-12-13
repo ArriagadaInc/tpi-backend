@@ -1,10 +1,11 @@
+{% from "agenda_macros.html" import icono %}
 <section class="board-kanban" aria-label="Tablero de leads por estado"
   {% if can_move %}data-can-move="true"{% else %}data-can-move="false"{% endif %}
   data-csrf="{{ csrf_token }}"
   data-agenda-state="reunion_agendada">
   <div class="board-kanban-scroll">
     {% for column in columns %}
-      <div class="board-col{% if column.inactive %} board-col-collapsed{% endif %}" data-estado="{{ column.estado }}"{% if can_move and column.estado in move_states %} data-can-drop="true"{% endif %}>
+      <div class="board-col{% if column.inactive %} board-col-collapsed{% endif %}{% if can_move and column.estado not in move_states %} board-col-blocked{% endif %}" data-estado="{{ column.estado }}"{% if can_move and column.estado in move_states %} data-can-drop="true"{% endif %}>
         <button
           type="button"
           class="board-col-head"
@@ -14,6 +15,12 @@
           <span class="board-col-title">{{ column.label }}</span>
           <span class="board-col-total pill pill-muted">{{ column.total }}</span>
         </button>
+        {% if can_move and column.estado not in move_states %}
+          <p class="board-col-blocked-note">
+            {{ icono('candado') }}
+            <span>No disponible como destino</span>
+          </p>
+        {% endif %}
         <div class="board-col-cards" id="col-{{ column.estado }}-cards">
           {% for card in column.cards %}
             {% include "lead_board_card.html" %}

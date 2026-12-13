@@ -13,6 +13,11 @@
   var LIST = "list";
   var BOARD = "board";
   var AGENDA_STATE = "reunion_agendada";
+  // Estados en los que la ficha no muestra el formulario de agendar (reunion_card.html):
+  // «Reunión agendada» no debe navegar a una ficha sin formulario (CRM-UI-5-AJUSTES, AC-3).
+  var NO_AGENDA_STATES = ["cerrado", "perdido", "no_interesado", "datos_erroneos", "no_contactado"];
+  var NO_AGENDA_WARNING =
+    "No se puede agendar una reunión para un lead en este estado. Ábrelo desde su ficha para revisarlo.";
 
   function normalize(value) {
     return value === BOARD ? BOARD : LIST;
@@ -163,6 +168,63 @@
     total.textContent = String(current + delta);
   }
 
+  function cardEstado(card) {
+    var column = card.closest(".board-col");
+    return column ? column.getAttribute("data-estado") : null;
+  }
+
+  function columnTitle(column) {
+    var title = column.querySelector(".board-col-title");
+    return title ? title.textContent.trim() : "";
+  }
+
+  // Devuelve la columna al estado vacío cuando queda sin tarjetas: el total baja a
+  // cero pero el «Sin leads» vuelve a aparecer sin recargar el tablero (AC-1).
+  function ensureColumnEmptyState(column) {
+    var container = column.querySelector(".board-col-cards");
+    if (!container) {
+      return;
+    }
+    if (
+      !container.querySelector(".lead-board-card") &&
+      !container.querySelector(".board-col-empty")
+    ) {
+      var empty = global.document.createElement("p");
+      empty.className = "board-col-empty";
+      empty.textContent = "Sin leads";
+      container.appendChild(empty);
+    }
+  }
+
+  // Tras mover una tarjeta sin recargar, su menú «Mover a…» deja de ofrecer el
+  // estado actual y vuelve a ofrecer el de origen (CRM-UI-5-AJUSTES, AC-4).
+  function syncCardMoveMenu(card, previousEstado, previousLabel) {
+    var menu = card.querySelector(".lead-board-card-move-menu");
+    if (!menu) {
+      return;
+    }
+    var current = cardEstado(card);
+    var options = menu.querySelectorAll(".lead-board-card-move-option");
+    for (var index = 0; index < options.length; index += 1) {
+      if (options[index].getAttribute("data-move-to") === current) {
+        options[index].remove();
+      }
+    }
+    if (
+      previousEstado &&
+      previousLabel &&
+      !menu.querySelector('[data-move-to="' + previousEstado + '"]')
+    ) {
+      var button = global.document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "menuitem");
+      button.className = "lead-board-card-move-option";
+      button.setAttribute("data-move-to", previousEstado);
+      button.textContent = previousLabel;
+      menu.appendChild(button);
+    }
+  }
+
   function openAgendaForm(card) {
     var link = card.querySelector(".lead-board-card-link");
     var url = link ? link.getAttribute("data-detail-url") || link.getAttribute("href") : null;
@@ -208,10 +270,24 @@
 
   function handleMove(card, estado) {
     var leadId = card.getAttribute("data-id-lead");
-    if (!leadId) {
+    var source = card.closest(".board-col");
+    if (!leadId || !source) {
+      return;
+    }
+    var sourceEstado = cardEstado(card);
+    // Soltar en su propia columna no hace nada (AC-4): ni aviso, ni llamada al
+    // servidor, ni navegación. También aplica después de mover, sin recargar.
+    if (estado === sourceEstado) {
       return;
     }
     if (estado === boardAgendaState()) {
+      // «Reunión agendada» abre el formulario de la ficha; si el lead no permite
+      // agendar (estados cerrados o ficha sin formulario), avisa en lugar de
+      // navegar y dejar al usuario sin formulario (AC-3).
+      if (NO_AGENDA_STATES.indexOf(sourceEstado) !== -1) {
+        notify(NO_AGENDA_WARNING);
+        return;
+      }
       openAgendaForm(card);
       return;
     }
@@ -219,23 +295,27 @@
     if (!target || target.getAttribute("data-can-drop") !== "true") {
       return;
     }
-    var source = card.closest(".board-col");
-    var moved = target !== source;
-    if (moved) {
-      moveCardInto(card, target);
-      updateColumnTotal(source, -1);
-      updateColumnTotal(target, 1);
-    }
+    var sourceLabel = columnTitle(source);
+    moveCardInto(card, target);
+    ensureColumnEmptyState(source);
+    updateColumnTotal(source, -1);
+    updateColumnTotal(target, 1);
     moveLead(
       leadId,
       estado,
       function () {
+        // Sin recargar: se conservan la posición, las columnas abiertas y lo
+        // cargado con «Ver más» (AC-1). Solo se actualiza el menú de la tarjeta.
         notify("Lead movido correctamente.");
-        loadBoard();
+        syncCardMoveMenu(card, sourceEstado, sourceLabel);
       },
       function (message) {
+        // Si el servidor rechaza, la tarjeta vuelve enseguida a su columna (AC-1).
         notify(message);
-        loadBoard();
+        moveCardInto(card, source);
+        ensureColumnEmptyState(target);
+        updateColumnTotal(source, 1);
+        updateColumnTotal(target, -1);
       }
     );
   }

@@ -62,6 +62,13 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ### 🐛 Corregido
 
+- **Ajustes de uso del Tablero al mover tarjetas** (CRM-UI-5-AJUSTES)
+  - Mover una tarjeta ya no recarga el tablero completo: se conservan la posición (desplazamiento horizontal y vertical), las columnas inactivas abiertas y lo cargado con «Ver más»; los totales se actualizan en el acto y, si el servidor rechaza, la tarjeta vuelve enseguida a su columna (AC-1).
+  - Las columnas que el perfil no puede usar como destino se distinguen a simple vista con un borde discontinuo y una nota visible «No disponible como destino» (candado + texto, no solo por color ni al pasar el cursor), anunciada a lectores de pantalla y con contraste AA (≥ 4,5:1) en claro y oscuro (AC-2).
+  - «Reunión agendada» sobre un lead en un estado que no permite agendar (Cerrado, Perdido, No interesado, Datos erróneos, No contactado) avisa por qué y qué hacer en lugar de navegar a una ficha sin formulario; si se puede, la ficha sigue abriéndose con el formulario desplegado (AC-3).
+  - «Mover a…» ya no ofrece el estado que la tarjeta tiene y soltarla en su propia columna no hace nada (ni aviso, ni llamada al servidor, ni navegación), también después de moverla sin recargar (AC-4).
+  - Sin cambios en el servicio de estados, permisos, consultas de escritura, auditoría, migraciones ni librerías; sin tocar `deployment/`, `Dockerfile` ni `.github/`. Pruebas en `tests/unit/test_crm_ui5_ajustes_web.py` y `tests/unit/test_crm_ui5_ajustes_css.py`.
+
 - **Desborde en celular y página sobrante del PDF del estudio** (CRM-SIM-3-AJUSTES)
   - La regla base de `.table-wrap` declara `position: relative`: el `.sr-only` (`position: absolute`) de las tablas queda contenido dentro del contenedor con `overflow-x: auto` y a 375 px ya no hay desplazamiento horizontal de página en el estudio (con y sin lead), la tarjeta «Estudios de pensión» ni «Estudios guardados», en claro y oscuro.
   - El PDF de un estudio de 6 filas (3 en Opción I y 3 en Opción II) vuelve a ocupar una sola página: la maquetación del estudio se compacta (interlineado de la leyenda y espaciados/paddings de las tablas) y el pie, la leyenda y la banda del logo se mantienen juntos (`KeepTogether`), de modo que de 1 a 10 filas ninguna página queda solo con la banda del logo. El PDF de una simulación individual no cambia.
