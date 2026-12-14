@@ -124,6 +124,42 @@ def test_guard_user_key_is_case_insensitive() -> None:
     assert guard.is_blocked("USUARIO", "198.51.100.1")
 
 
+def test_guard_discards_expired_keys_after_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr("app.security.login_guard.time.monotonic", clock)
+    guard = _guard(max_user_ip=1, max_ip=10, window=600)
+
+    guard.record_failure("usuario", "198.51.100.1")
+    assert guard.is_blocked("usuario", "198.51.100.1")
+
+    clock.advance(601)
+    assert not guard.is_blocked("usuario", "198.51.100.1")
+
+    # Las claves vencidas se descartan en vez de quedar retenidas para siempre.
+    assert guard._user_failures == {}
+    assert guard._ip_failures == {}
+
+
+def test_guard_is_blocked_does_not_create_entries() -> None:
+    guard = _guard(max_user_ip=5, max_ip=20)
+
+    assert not guard.is_blocked("usuario-inexistente", "198.51.100.9")
+
+    assert guard._user_failures == {}
+    assert guard._ip_failures == {}
+
+
+def test_guard_user_key_hashes_long_username_without_retaining_it() -> None:
+    guard = _guard()
+    long_username = "a" * 1_000_000
+
+    guard.record_failure(long_username, "198.51.100.1")
+
+    key, _queue = next(iter(guard._user_failures.items()))
+    assert len(key) < 200
+    assert long_username not in key
+
+
 # --- AC-1: login HTTP ------------------------------------------------------------------
 
 
