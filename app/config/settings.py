@@ -179,6 +179,18 @@ class Settings(BaseSettings):
     api_rate_limit_window_seconds: int = Field(default=600, alias="API_RATE_LIMIT_WINDOW_SECONDS")
     api_trusted_proxy_cidrs: str = Field(default="", alias="API_TRUSTED_PROXY_CIDRS")
 
+    # Login del CRM: limite de intentos fallidos (CRM-SEGURIDAD-1, AC-1). Valores por
+    # defecto en codigo porque el backoffice no recibe estas variables del compose;
+    # el proxy de confianza por defecto es Caddy en la red tpi_internal (172.30.0.10).
+    web_trusted_proxy_cidrs: str = Field(default="172.30.0.10/32", alias="WEB_TRUSTED_PROXY_CIDRS")
+    web_login_rate_limit_requests: int = Field(default=5, alias="WEB_LOGIN_RATE_LIMIT_REQUESTS")
+    web_login_rate_limit_ip_requests: int = Field(
+        default=20, alias="WEB_LOGIN_RATE_LIMIT_IP_REQUESTS"
+    )
+    web_login_rate_limit_window_seconds: int = Field(
+        default=600, alias="WEB_LOGIN_RATE_LIMIT_WINDOW_SECONDS"
+    )
+
     database_url: SecretStr | None = Field(default=None, alias="DATABASE_URL")
     database_host: str | None = Field(default=None, alias="DATABASE_HOST")
     database_port: int | None = Field(default=None, alias="DATABASE_PORT")
@@ -283,6 +295,9 @@ class Settings(BaseSettings):
         "web_session_max_age_seconds",
         "attachments_rate_limit_requests",
         "attachments_rate_limit_window_seconds",
+        "web_login_rate_limit_requests",
+        "web_login_rate_limit_ip_requests",
+        "web_login_rate_limit_window_seconds",
     )
     @classmethod
     def validate_positive_api_limit(cls, value: int) -> int:

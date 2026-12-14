@@ -26,7 +26,9 @@ def create_api_app(
     """Build the public adapter without coupling it to deployment concerns."""
     resolved_settings = settings or get_settings()
     resolved_settings.validate_public_api_configuration()
-    app = FastAPI(title="TPI Public API", version="1.0.0", docs_url=None, redoc_url=None)
+    app = FastAPI(
+        title="TPI Public API", version="1.0.0", docs_url=None, redoc_url=None, openapi_url=None
+    )
     app.state.settings = resolved_settings
     app.state.service_factory = service_factory
     app.state.rate_limiter = InMemoryRateLimiter(

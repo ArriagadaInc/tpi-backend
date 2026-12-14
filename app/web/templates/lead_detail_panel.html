@@ -335,7 +335,6 @@
                             src="/leads/{{ selected_lead_id }}/adjuntos/{{ attachment.attachment_id }}"
                             alt="Imagen adjunta"
                             loading="lazy"
-                            onerror="this.hidden=true;this.nextElementSibling.hidden=false"
                           >
                           <span class="attachment-unavailable" hidden>Adjunto no disponible (en revision o bloqueado); actualiza la pagina</span>
                         {% else %}
