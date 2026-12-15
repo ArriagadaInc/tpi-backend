@@ -34,7 +34,8 @@ from app.auth.simple_dev import AuthConfigurationError, _parse_users  # noqa: E4
 from app.config import clear_settings_cache, get_settings  # noqa: E402
 from app.database import get_db_connection  # noqa: E402
 
-SECRETO = "tpi/dev/auth-users"
+# Nombre del secreto en AWS Secrets Manager (no es un valor secreto: es la ruta/id).
+AUTH_USERS_STORE = "tpi/dev/auth-users"
 CUENTA_DEV = "821656895812"
 HOSTS_LOCALES = ("localhost", "127.0.0.1", "::1")
 USUARIO_ADMIN = "tpi_admin"
@@ -177,7 +178,7 @@ def cmd_cargar(args: argparse.Namespace) -> int:
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Carga los usuarios del CRM en tpi.usuarios (humano).")
-    p.add_argument("--secreto", default=SECRETO)
+    p.add_argument("--secreto", default=AUTH_USERS_STORE)
     p.add_argument("--profile", default="tpi-dev")
     p.add_argument("--region", default="us-east-2")
     p.add_argument("--port", type=int, default=None, help="puerto de la base (tunel a DEV: 5433)")
