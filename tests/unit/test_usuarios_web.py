@@ -42,7 +42,7 @@ class _FakeAuthProvider:
 class _FakeUsuarioService:
     def __init__(self) -> None:
         self.users: list[dict[str, Any]] = []
-        self.is_active_flag = True
+        self.is_deactivated_flag = False
         self.calls: list[tuple[str, Any]] = []
 
     def list_users(self, actor: AuthenticatedUser) -> list[dict[str, Any]]:
@@ -87,8 +87,8 @@ class _FakeUsuarioService:
             "reuniones": 2,
         }
 
-    def is_active(self, username: str) -> bool:
-        return self.is_active_flag
+    def is_deactivated(self, username: str) -> bool:
+        return self.is_deactivated_flag
 
 
 def _client(
@@ -312,7 +312,7 @@ def test_sesion_de_usuario_dado_de_baja_se_invalida() -> None:
     client, fake = _client(role="advisor")
     _login(client)
 
-    fake.is_active_flag = False
+    fake.is_deactivated_flag = True
     leads = client.get("/leads", follow_redirects=False)
     assert leads.status_code == 307
     assert leads.headers["location"] == "/login"

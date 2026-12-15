@@ -59,9 +59,9 @@ class UsuarioService:
             **counts,
         }
 
-    def is_active(self, username: str) -> bool:
+    def is_deactivated(self, username: str) -> bool:
         """Consulta rapida para invalidar la sesion de un usuario dado de baja."""
-        return self._repository.is_active(username)
+        return self._repository.is_deactivated(username)
 
     # ------------------------------------------------------------------- escritura
     def create_user(

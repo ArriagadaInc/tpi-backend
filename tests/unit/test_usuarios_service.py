@@ -56,9 +56,9 @@ class FakeRepo:
                 return row
         return None
 
-    def is_active(self, username: str) -> bool:
+    def is_deactivated(self, username: str) -> bool:
         row = self.find_by_username(username)
-        return bool(row and row.get("activo"))
+        return row is not None and not bool(row.get("activo"))
 
     def count_active_socios(self) -> int:
         return self.active_socios
@@ -275,7 +275,13 @@ def test_change_own_password_hashea_y_marca_own() -> None:
     assert call[1]["own"] is True
 
 
-def test_is_active_delega() -> None:
-    repo = FakeRepo(rows=[_row(ID_RUNNER, usuario="runner", rol="advisor")])
-    assert _service(repo).is_active("runner") is True
-    assert _service(repo).is_active("nadie") is False
+def test_is_deactivated_delega() -> None:
+    repo = FakeRepo(
+        rows=[
+            _row(ID_RUNNER, usuario="runner", rol="advisor"),
+            _row(ID_SOCIO, usuario="inactivo", rol="advisor", activo=False),
+        ]
+    )
+    assert _service(repo).is_deactivated("runner") is False
+    assert _service(repo).is_deactivated("inactivo") is True
+    assert _service(repo).is_deactivated("nadie") is False

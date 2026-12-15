@@ -75,12 +75,20 @@ def test_find_by_username_sin_fila_devuelve_none() -> None:
         assert UsuarioRepository.find_by_username("nadie") is None
 
 
-def test_is_active_devuelve_booleano() -> None:
+def test_is_deactivated_usuario_activo_devuelve_false() -> None:
     with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
         cur = _cursor(gdb.return_value.__enter__.return_value)
         cur.fetchone.return_value = {"activo": True}
 
-        assert UsuarioRepository.is_active("runner") is True
+        assert UsuarioRepository.is_deactivated("runner") is False
+
+
+def test_is_deactivated_usuario_inactivo_devuelve_true() -> None:
+    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
+        cur = _cursor(gdb.return_value.__enter__.return_value)
+        cur.fetchone.return_value = {"activo": False}
+
+        assert UsuarioRepository.is_deactivated("runner") is True
 
 
 def test_count_active_socios_devuelve_entero() -> None:
@@ -254,12 +262,12 @@ def test_list_all_devuelve_lista() -> None:
     assert result == [_row()]
 
 
-def test_is_active_fila_inexistente_devuelve_false() -> None:
+def test_is_deactivated_fila_inexistente_devuelve_false() -> None:
     with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
         cur = _cursor(gdb.return_value.__enter__.return_value)
         cur.fetchone.return_value = None
 
-        assert UsuarioRepository.is_active("nadie") is False
+        assert UsuarioRepository.is_deactivated("nadie") is False
 
 
 def test_count_active_socios_sin_filas_devuelve_cero() -> None:

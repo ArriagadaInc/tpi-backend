@@ -114,13 +114,18 @@ class UsuarioRepository:
                 return [dict(row) for row in cur.fetchall()]
 
     @staticmethod
-    def is_active(username: str) -> bool:
+    def is_deactivated(username: str) -> bool:
+        """True solo si el usuario existe y esta inactivo (baja).
+
+        No confunde la ausencia de fila con la baja: como la baja no borra nada,
+        un usuario inexistente no es un usuario dado de baja.
+        """
         query = "SELECT activo FROM tpi.usuarios WHERE lower(usuario) = lower(%s) LIMIT 1"
-        with get_db_connection(operation="usuario.is_active") as conn:
+        with get_db_connection(operation="usuario.is_deactivated") as conn:
             with conn.cursor() as cur:
                 cur.execute(query, (username.strip(),))
                 row = cur.fetchone()
-                return bool(row["activo"]) if row else False
+                return row is not None and not bool(row["activo"])
 
     @staticmethod
     def count_active_socios() -> int:

@@ -116,14 +116,14 @@ class _SessionGuardMiddleware(BaseHTTPMiddleware):
         if isinstance(username, str) and username:
             service = getattr(request.app.state, "usuario_service", None) or UsuarioService()
             try:
-                active = service.is_active(username)
+                deactivated = service.is_deactivated(username)
             except DatabaseConfigurationError:
                 # Sin base de datos configurada (tests/local sin DB): no hay sesion
                 # que invalidar y el login tampoco habria podido ocurrir contra la DB.
-                active = True
+                deactivated = False
             except Exception:
-                active = False  # sin base de datos, nadie entra (fail closed)
-            if not active:
+                deactivated = True  # sin base de datos, nadie entra (fail closed)
+            if deactivated:
                 request.session.clear()
                 return RedirectResponse(url="/login", status_code=307)
 
