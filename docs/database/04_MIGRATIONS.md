@@ -33,7 +33,7 @@ scripts versionados, debe tratarse como drift.
 | `scripts/sql/011_drop_historial_agenda.sql` | Revertir la vista `tpi.v_historial_agenda` (REVOKE SELECT + DROP VIEW idempotente) | `tpi.v_historial_agenda` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
 | `scripts/sql/012_create_estudios_pension.sql` | Crear la tabla `tpi.estudios_pension` (estudio de pension guardado: lead opcional con FK `ON DELETE CASCADE`, autor, `nombre_cliente` solo sin lead, `datos_fijos` y `simulaciones` JSONB con CHECK de forma y tamano, version de esquema y fechas) con sus indices parciales, `COMMENT` de datos personales y `tpi_app` con `SELECT, INSERT, UPDATE, DELETE` solo sobre esta tabla | `tpi.leads`, `tpi_app`, `pgcrypto` | Versionado; **aplicado en AWS RDS DEV el 2026-12-09** por el humano desde `08ed7ec` (change_class D, Human Gate) | AWS DEV (post-merge, Human Gate) | `scripts/sql/012_drop_estudios_pension.sql` |
 | `scripts/sql/012_drop_estudios_pension.sql` | Revertir la tabla `tpi.estudios_pension` (revoca privilegios, elimina indices y tabla; aborta si tiene filas) | `tpi.estudios_pension` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
-| `scripts/sql/013_create_usuarios.sql` | Crear la tabla `tpi.usuarios` (usuarios del CRM: `usuario` unico sin distinguir mayusculas, `nombre`, huella Argon2id, `rol` con CHECK de los 9 roles de la app, enlace opcional a `tpi.asesores`, `activo`, `debe_cambiar_clave`, autor y fechas) con su indice unico `lower(usuario)`, `COMMENT` de datos sensibles y `tpi_app` con `SELECT, INSERT, UPDATE` solo sobre esta tabla; ademas `tpi_app` gana `INSERT, UPDATE` sobre `tpi.asesores` para crear y desactivar asesores (sin `DELETE`) | `tpi.asesores`, `tpi_app`, `pgcrypto` | Versionado; **NO aplicado en AWS RDS DEV al cierre de la etapa de desarrollo** (change_class D requiere Human Gate explicito) | AWS DEV (post-merge, Human Gate) | `scripts/sql/013_drop_usuarios.sql` |
+| `scripts/sql/013_create_usuarios.sql` | Crear la tabla `tpi.usuarios` (usuarios del CRM: `usuario` unico sin distinguir mayusculas, `nombre`, huella Argon2id, `rol` con CHECK de los 9 roles de la app, enlace opcional a `tpi.asesores`, `activo`, `debe_cambiar_clave`, autor y fechas) con su indice unico `lower(usuario)`, `COMMENT` de datos sensibles y `tpi_app` con `SELECT, INSERT, UPDATE` solo sobre esta tabla; ademas `tpi_app` gana `INSERT, UPDATE` sobre `tpi.asesores` para crear y desactivar asesores (sin `DELETE`) | `tpi.asesores`, `tpi_app`, `pgcrypto` | Versionado; **aplicado en AWS RDS DEV el 2026-12-15** por el humano desde `cbad196` (change_class D, Human Gate) | AWS DEV (post-merge, Human Gate) | `scripts/sql/013_drop_usuarios.sql` |
 | `scripts/sql/013_drop_usuarios.sql` | Revertir la tabla `tpi.usuarios` (revoca privilegios, revoca `INSERT, UPDATE` sobre `tpi.asesores`, elimina indice y tabla; aborta si tiene filas) | `tpi.usuarios`, `tpi.asesores` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
 | `scripts/sql/dev/002_enable_test_cleanup.sql` | Conceder DELETE solo para limpieza controlada en DEV | `tpi.leads`, `tpi.consentimientos` | Ayuda DEV-only | AWS DEV solamente | `scripts/sql/dev/002_disable_test_cleanup.sql` |
 | `scripts/sql/dev/002_disable_test_cleanup.sql` | Revocar el DELETE DEV-only | Script de habilitacion previo | Ayuda DEV-only | AWS DEV solamente | Revocar DELETE |
@@ -350,7 +350,7 @@ Procedimiento de aplicacion y reversa en AWS DEV (para el humano):
 Estado de aplicacion:
 
 - **Aplicada en AWS RDS DEV el 2026-12-09** por el humano, desde `08ed7ec` (merge de `CRM-SIM-3-ESTUDIO-MIGRACION`),
-  con `tpi_admin` por el tunel y el script humano `C:	cplicar_012_dev.py`: comprueba la huella SHA-256 del SQL,
+  con `tpi_admin` por el tunel y el script humano `C:\tc\aplicar_012_dev.py`: comprueba la huella SHA-256 del SQL,
   simula primero con `ROLLBACK` (restricciones, privilegios de `tpi_app` y filas de prueba) y confirma con la frase
   `APLICAR 012`. La verificacion en una conexion nueva termino en orden. La tabla quedo vacia; `tpi.auditoria` y
   `tpi.leads` conservan los privilegios de `tpi_app` que tenian. La aplicacion en AWS DEV es `change_class D`
@@ -413,8 +413,20 @@ Procedimiento de aplicacion y reversa en AWS DEV (para el humano):
 
 Estado de aplicacion:
 
-- **No aplicada en AWS RDS DEV** al cierre de la etapa de desarrollo. La aplicacion en AWS DEV es
-  `change_class D` (db_path) y requiere Human Gate explicito.
+- **Aplicada en AWS RDS DEV el 2026-12-15** por el humano, desde `cbad196` (merge de `CRM-USUARIOS-1-MIGRACION`, PR 200),
+  con `tpi_admin` por el tunel y el script humano `C:\tc\aplicar_013_dev.py`: comprueba la huella SHA-256 de los dos SQL
+  (`61f2e4dc36a0...` y `d1faf248727a...`), simula primero con `ROLLBACK` (filas de prueba para cada restriccion, los 9 roles,
+  el indice unico sin mayusculas y los privilegios de `tpi_app`: insertar, leer y actualizar, pero no borrar en `tpi.usuarios`
+  ni en `tpi.asesores`) y confirma con la frase `APLICAR 013`. La verificacion en una conexion nueva termino en orden:
+  `tpi_app` con `SELECT/INSERT/UPDATE` sobre `tpi.usuarios` y sobre `tpi.asesores` (sin `DELETE`), `PUBLIC` sin privilegios
+  y `tpi.leads` con los mismos privilegios que antes. Antes de aplicar la tabla no existia y `tpi_app` solo tenia `SELECT`
+  sobre `tpi.asesores`. La aplicacion en AWS DEV es `change_class D` (db_path) y requirio Human Gate explicito.
+- **Carga de usuarios el 2026-12-15:** el humano ejecuto `scripts/load_usuarios.py --port 5433 --ejecutar` (frase
+  `CARGAR USUARIOS DEV`): 7 usuarios cargados desde el secreto `tpi/dev/auth-users` con su huella tal cual (2 `advisor`,
+  2 `coordinator`, 1 `ceo`, 1 `cto` y 1 `tester`; 4 con asesor de cartera). El script no imprimio huellas ni claves.
+- **La aplicacion todavia no lee la tabla:** sigue autenticando con `AUTH_USERS_JSON` (el secreto) hasta
+  `CRM-USUARIOS-2-MODULO`. Mientras tanto el secreto manda y la tabla puede quedar desactualizada: cambiar usuarios con
+  `scripts/dev_usuarios.py` solo modifica el secreto, no la tabla.
 - El forward/rollback y la carga se probaron en PostgreSQL local/integracion
   (`tests/integration/test_usuarios_migration.py`), incluidas las restricciones de rol, el indice
   unico sin mayusculas, la FK inexistente, el preflight contra doble aplicacion, la reversa con/sin

@@ -47,7 +47,7 @@ Medido con `scripts/dev_reset_leads.py --inspeccionar` y con su simulacion (solo
 | `tpi.citas` | 0 | `id_lead` -> `leads`, `id_asesor` (obligatorio tras 010) -> `asesores` | NO ACTION |
 | `tpi.fichas_diagnosticas` | 0 | `id_lead` -> `leads`, `id_asesor` (opcional) | NO ACTION |
 | `tpi.estudios_pension` | 0 (tabla nueva, creada vacia por la migracion 012 aplicada en DEV el 2026-12-09) | `id_lead` -> `leads` (opcional) | **CASCADE** |
-| `tpi.usuarios` | 0 (tabla nueva, creada vacia por la migracion 013; la carga de los usuarios actuales la hace el humano con `scripts/load_usuarios.py`) | `id_asesor` -> `asesores` (opcional) | NO ACTION |
+| `tpi.usuarios` | 7 (tabla nueva creada por la migracion 013 aplicada en DEV el 2026-12-15 y cargada el mismo dia con `scripts/load_usuarios.py`: 2 `advisor`, 2 `coordinator`, 1 `ceo`, 1 `cto` y 1 `tester`; 4 con asesor de cartera) | `id_asesor` -> `asesores` (opcional) | NO ACTION |
 | `tpi.asesores` | 4 activos con rol `asesor` (los Socios CEO/CTO entran con rol `socio` tras 010) | referenciada por `asignaciones`, `citas`, `fichas_diagnosticas` y `usuarios`; `atiende_reuniones` (010) marca a los responsables de reuniones | - |
 | Bucket de adjuntos `leads/` | 7 objetos | clave `leads/{id_lead}/{id_adjunto}` | no es una FK (ver abajo) |
 
@@ -160,7 +160,7 @@ Antes de borrar nada, el script exige que los catalogos tengan los valores que n
 
 ### Que conserva
 
-`tpi.asesores`, los catalogos, los eventos de `auditoria` sin lead ni persona, las filas de `ingesta_google_sheets` que no generaron un
+`tpi.asesores`, `tpi.usuarios`, los catalogos, los eventos de `auditoria` sin lead ni persona, las filas de `ingesta_google_sheets` que no generaron un
 lead, los estudios de pension sin lead (`tpi.estudios_pension` con `id_lead IS NULL`), los roles y los privilegios. No cambia el esquema.
 
 ### Barreras de seguridad
@@ -223,9 +223,16 @@ Los usuarios de la aplicacion en DEV viven en el secreto `tpi/dev/auth-users` de
 con `aws:elasticbeanstalk:application:environmentsecrets`); no se versionan. La app lo lee una sola vez al arrancar: un cambio solo se ve tras
 `RestartAppServer` o un `UpdateEnvironment`, que ejecuta el humano fuera del Harness.
 
+Desde el 2026-12-15 esos usuarios tambien estan copiados en la tabla `tpi.usuarios` (migracion 013, cargada con
+`scripts/load_usuarios.py`: 7 usuarios con su huella). **La aplicacion todavia no lee esa tabla**: sigue autenticando con el
+secreto hasta `CRM-USUARIOS-2-MODULO`, asi que el secreto manda y `scripts/dev_usuarios.py` (`agregar`, `quitar`) solo cambia
+el secreto, no la tabla. Antes de desplegar el modulo hay que comparar ambos: `load_usuarios.py` carga los que falten (omite a
+los ya cargados) pero no desactiva a los que se quitaron del secreto.
+
 Usuarios conocidos al 2026-10-26 (sin claves): `asesor.desarrollo1` y `asesor.desarrollo2` (rol `advisor`, perfil Runner, con `advisor_id`),
 `diego.operaciones` (`ceo`) y `alvaro.operaciones` (`cto`) (perfil Socio), `h2-5d-smoke` (`tester`) y, mientras dure la prueba del perfil Coordinador,
-`coordinador.ejemplo1` y `coordinador.ejemplo2` (rol `coordinator`, cada uno con su propio asesor en `tpi.asesores`).
+`coordinador.ejemplo1` y `coordinador.ejemplo2` (rol `coordinator`, cada uno con su propio asesor en `tpi.asesores`). La carga a `tpi.usuarios` del 2026-12-15 confirmo que el
+secreto tiene exactamente estos 7.
 
 Herramienta del humano: [`scripts/dev_usuarios.py`](../../scripts/dev_usuarios.py) (`listar`, `asesores`, `agregar`, `quitar`). Conserva a los usuarios existentes,
 valida el resultado con el parser de la app, no imprime hashes ni claves, pide una frase de confirmacion antes de escribir y deja la version anterior del

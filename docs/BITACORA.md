@@ -22,6 +22,36 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-15 - Harness: tarea CRM-USUARIOS-1-MIGRACION cerrada (DONE)
+
+- Titulo: Usuarios del CRM: tabla tpi.usuarios y carga de los usuarios actuales (migración 013)
+- Evidencia: `evidence/CRM-USUARIOS-1-MIGRACION/` y `tasks/completed/CRM-USUARIOS-1-MIGRACION.yaml`.
+- release_sha: `cbad1962476584b2cb56abc56d329e5eae1b18b9`
+- pr_number: `200`
+- Que se hizo en DEV (humano, 2026-12-15): aplico la migracion `013` (tabla `tpi.usuarios`) desde `cbad196`, con `tpi_admin` por el
+  tunel y el script humano `C:\tc\aplicar_013_dev.py`: comprueba la huella SHA-256 de los dos SQL (`61f2e4dc36a0...` y
+  `d1faf248727a...`), simula primero con `ROLLBACK` (filas de prueba para cada restriccion, los 9 roles, el indice unico sin
+  mayusculas y los privilegios de `tpi_app`: insertar, leer y actualizar, pero no borrar en `tpi.usuarios` ni en `tpi.asesores`),
+  pide la frase `APLICAR 013`, hace `COMMIT` y verifica en una conexion nueva («todo en orden»).
+- Antes de aplicar: tabla inexistente y `tpi_app` solo con `SELECT` en `tpi.asesores`. Despues: `tpi_app` con `SELECT/INSERT/UPDATE` en
+  `tpi.usuarios` y en `tpi.asesores` (sin `DELETE`), `PUBLIC` sin privilegios y `tpi.leads` con los mismos privilegios que antes.
+  Con eso queda resuelto el hallazgo F-2 del Reviewer (los privilegios efectivos de `tpi_app` solo se podian comprobar en DEV).
+- Carga de usuarios: `scripts/load_usuarios.py --port 5433 --ejecutar` (frase `CARGAR USUARIOS DEV`) cargo los 7 usuarios del secreto
+  `tpi/dev/auth-users` con su huella tal cual: 2 `advisor`, 2 `coordinator`, 1 `ceo`, 1 `cto` y 1 `tester`; 4 con asesor de cartera.
+  No se imprimieron huellas ni claves.
+- La aplicacion todavia NO lee la tabla: sigue autenticando con `AUTH_USERS_JSON` hasta `CRM-USUARIOS-2-MODULO`. Mientras tanto el
+  secreto manda: `scripts/dev_usuarios.py` solo cambia el secreto, no la tabla; antes de desplegar el modulo hay que comparar ambos.
+- Antes de entregar los scripts al humano, el orquestador los probo en una copia local desechable de PostgreSQL 17: simular, frase
+  equivocada, aplicar, repetir, revertir, volver a aplicar y la carga (huella conservada, sin duplicar). La copia se borro.
+- Documentacion de la base al dia: `docs/database/01`, `02`, `03`, `04`, `05` y `08` pasan de «013 pendiente de Human Gate» a
+  «aplicada y cargada el 2026-12-15». En `04_MIGRATIONS.md` se corrige ademas la ruta del script de la 012, que tenia caracteres de
+  control (`\t` y `\a`) en lugar de `C:\tc\aplicar_012_dev.py`.
+- Pendientes menores: (a) hallazgo F-1 del review: falta una prueba de que `load_usuarios.py` sin `--ejecutar` no escribe; (b) al
+  terminar, `load_usuarios.py` imprime avisos «couldn't stop thread» porque no cierra el pool de conexiones (no afecta lo escrito).
+- Rollback: `scripts/sql/013_drop_usuarios.sql` con el mismo script (`--reversa --aplicar`, frase `REVERTIR 013`); se niega si la tabla
+  tiene filas, asi que ahora habria que vaciarla antes (decision del humano).
+- Siguiente paso: modulo de usuarios para Socios (CRM-USUARIOS-2-MODULO) y CRM-CALIDAD-5-REFACTOR-DATOS.
+
 ### 2026-12-15 - Harness: tarea CRM-SEGURIDAD-1 cerrada (DONE)
 
 - Titulo: CRM: límite de intentos de acceso, cabeceras de seguridad y htmx propio

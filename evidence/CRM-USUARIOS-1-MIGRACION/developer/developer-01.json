@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-USUARIOS-1-MIGRACION",
+  "created_at": "2026-12-15T17:37:30Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612151652-developer-supd7b6f9",
+  "head_sha": "1e43f8a405fbbae6a853b9385645613ba531f679",
+  "branch": "harness/CRM-USUARIOS-1-MIGRACION-usuarios",
+  "pr_number": 200,
+  "change_class": "D",
+  "tests": {
+    "command": "Local (worktree, Windows, sin PostgreSQL): python -m pytest tests/unit/test_usuarios_migration_scripts.py tests/unit/test_load_usuarios.py --no-cov -q -> 14 passed. ruff check app/ tests/ scripts/ deployment/ PASS; black --check app/ tests/ scripts/ deployment/ PASS; mypy app/ --ignore-missing-imports PASS; bandit -r scripts/load_usuarios.py --severity-level medium PASS (2 Low subprocess, fuera del umbral). Suite unitaria completa local: 1500 passed / 12 failed (los 12 son preexistentes del entorno local: executive_dashboard_service/render y tipografia local; identicos en main). Los tests de integracion (test_usuarios_migration.py, 9 tests) requieren PostgreSQL y corren en CI. CI PR #200 (ubuntu, Python 3.12, servicio postgres:15) sobre 1e43f8a: Tests PASS (pytest tests/ --cov=app --cov-fail-under=85, cobertura 91.34%), Lint & Format PASS, Security Audit PASS, Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS.",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "scripts/sql/013_create_usuarios.sql transaccional (BEGIN/COMMIT) con preflight que aborta con mensaje claro si falta el esquema tpi, si falta tpi.asesores, si falta el rol tpi_app o si tpi.usuarios ya existe (el 013 estaba libre: inspeccionado scripts/sql y la historia git; no se tocan 001-012). Crea tpi.usuarios con id_usuario UUID PK DEFAULT gen_random_uuid(), usuario VARCHAR(150) NOT NULL unico sin distinguir mayusculas (indice usuarios_usuario_lower_uq sobre lower(usuario)), nombre VARCHAR(200) NOT NULL, password_hash TEXT NOT NULL (huella Argon2id), rol VARCHAR(50) NOT NULL con CHECK de los 9 roles de la app (tester/admin/advisor/coordinator/executive/operations/readonly/ceo/cto), id_asesor UUID NULL FK a tpi.asesores(id_asesor) sin CASCADE, activo BOOLEAN NOT NULL DEFAULT true, debe_cambiar_clave BOOLEAN NOT NULL DEFAULT false, creado_por VARCHAR(150) NOT NULL, created_at/updated_at TIMESTAMPTZ NOT NULL DEFAULT now(). COMMENT ON TABLE que declara datos sensibles. Verificado por test_usuarios_migration_scripts.py y test_usuarios_migration.py::test_forward_migration_aplica_y_verifica."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "El forward concede: REVOKE ALL ON tpi.usuarios FROM PUBLIC; GRANT SELECT, INSERT, UPDATE ON tpi.usuarios TO tpi_app (sin DELETE); y GRANT INSERT, UPDATE ON tpi.asesores TO tpi_app (para crear y desactivar asesores; se suma al SELECT de 006, sin DELETE). No cambian los privilegios de tpi.leads, tpi.asignaciones, tpi.auditoria ni ninguna otra tabla. El conjunto exacto de grants (sin DELETE en ninguna linea) queda fijado por la prueba de texto test_usuarios_migration_scripts.py::test_forward_concede_privilegios_minimos_sin_delete; la integracion verifica PUBLIC sin privilegios sobre tpi.usuarios y que tpi_app puede SELECT/INSERT/UPDATE."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "scripts/load_usuarios.py (herramienta del humano, nunca del Harness): lee el secreto tpi/dev/auth-users, valida con el MISMO parser que la aplicacion (app.auth.simple_dev._parse_users) y carga en tpi.usuarios conservando la huella Argon2id tal cual (nunca la clave en texto, nunca imprime huellas). Por defecto solo SIMULA (plan sin escribir); con --ejecutar pide una frase exacta. Idempotente: omite los usuarios ya cargados (por usuario sin distinguir mayusculas) y el indice unico de respaldo impide duplicar. Verificado por test_load_usuarios.py (extraccion, conservacion de huella, rechazo de roles desconocidos, SQL del insert con current_user y huella por parametro) y test_usuarios_migration.py::test_la_carga_es_idempotente_por_usuario."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "scripts/sql/013_drop_usuarios.sql transaccional e idempotente: aborta con mensaje claro si la tabla tiene filas; revoca los privilegios de tpi_app y PUBLIC sobre tpi.usuarios, revoca INSERT/UPDATE sobre tpi.asesores, elimina el indice y la tabla; no toca ninguna otra tabla. scripts/init_test_database.py crea tpi.usuarios en su forma final (columnas, restricciones e indices). Documentacion de la base actualizada (docs/database/01, 02, 03, 04, 05, 08 y README) y CHANGELOG.md. Las pruebas existentes pasan en CI (job Tests verde, cobertura 91.34%)."
+    }
+  ],
+  "files_changed": [
+    "scripts/sql/013_create_usuarios.sql (nuevo, forward)",
+    "scripts/sql/013_drop_usuarios.sql (nuevo, reversa)",
+    "scripts/load_usuarios.py (nuevo, carga del humano)",
+    "scripts/init_test_database.py (tpi.usuarios forma final)",
+    "tests/unit/test_usuarios_migration_scripts.py (nuevo, contrato estatico de 013)",
+    "tests/unit/test_load_usuarios.py (nuevo, logica de la carga)",
+    "tests/integration/test_usuarios_migration.py (nuevo, forward/reversa, restricciones, idempotencia)",
+    "docs/database/01_ARCHITECTURE.md",
+    "docs/database/02_PHYSICAL_SCHEMA.md",
+    "docs/database/03_BUSINESS_RULES.md",
+    "docs/database/04_MIGRATIONS.md",
+    "docs/database/05_SECURITY_ACCESS.md",
+    "docs/database/08_DEV_DATA_INVENTORY.md",
+    "docs/database/README.md",
+    "CHANGELOG.md"
+  ],
+  "assumptions": [
+    "Clase D: migracion y carga aplicadas por el humano en AWS DEV (deploy_required: false); tras el merge la transicion obligatoria es merged_non_fast_path hacia BLOCKED_HUMAN.",
+    "No se modifica app/**, deployment/**, IAM ni dependencias (la aplicacion sigue autenticando igual; el modulo que use tpi.usuarios llega en la tarea siguiente).",
+    "No se modifican las migraciones 001 a 012 ni sus reversas; el numero 013 estaba libre (inspeccionado scripts/sql y la historia git).",
+    "tpi_app recibe SELECT, INSERT y UPDATE solo sobre tpi.usuarios (sin DELETE) e INSERT, UPDATE sobre tpi.asesores (sin DELETE); no cambian los privilegios de otras tablas.",
+    "La configuracion de usuarios y sus huellas son secretas: no se guardan ni se imprimen en el repositorio ni en la evidencia; las pruebas usan datos ficticios (huella-ficticia).",
+    "La verificacion exacta del conjunto de privilegios de tpi_app en integracion no es fiable en CI (tpi_app es superusuario/owner alli); queda fijada por la prueba de texto y la verificara el postflight humano en DEV.",
+    "Los advisor_id de la configuracion referencian tpi.asesores(id_asesor): los asesores deben existir antes de la carga (scripts/dev_usuarios.py asesores/socios)."
+  ],
+  "migrations_included": true
+}

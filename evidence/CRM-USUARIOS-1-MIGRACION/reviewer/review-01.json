@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-USUARIOS-1-MIGRACION",
+  "created_at": "2026-12-15T17:40:36Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612151738-reviewer-sup8eda1f",
+  "reviewed_sha": "1e43f8a405fbbae6a853b9385645613ba531f679",
+  "reviewed_tree": "59c29dc642c7164a0d283cbdc663a47d5ec4ee4e",
+  "pr_number": 200,
+  "ci": {
+    "run_id": "49602375728",
+    "conclusion": "success",
+    "head_sha": "1e43f8a405fbbae6a853b9385645613ba531f679",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "minor",
+      "file": "scripts/load_usuarios.py",
+      "summary": "El modo por defecto de solo simular (confirmar(False) y cmd_cargar sin --ejecutar) no tiene prueba propia: tests/unit/test_load_usuarios.py cubre extraccion, insert y consulta de existencia, pero no que sin --ejecutar no se escriba nada. El codigo lo cumple (load_usuarios.py:140-147 y 170-171).",
+      "required_action": "En una tarea futura, agregar una prueba de cmd_cargar con cursor simulado que verifique que sin --ejecutar no se llama a insertar_usuario ni a commit."
+    },
+    {
+      "id": "F-2",
+      "severity": "info",
+      "file": "scripts/sql/013_create_usuarios.sql",
+      "summary": "La exactitud de los privilegios efectivos de tpi_app (sin DELETE, sin cambios en otras tablas) queda fijada solo por prueba de texto, porque en CI tpi_app es owner; el humano debe verificarla en el postflight en DEV.",
+      "required_action": "Verificar en DEV tras aplicar 013 con has_table_privilege para SELECT/INSERT/UPDATE/DELETE sobre tpi.usuarios y tpi.asesores."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: scripts/sql/013_create_usuarios.sql:53-127 (BEGIN/COMMIT, preflight de esquema, tpi.asesores, rol tpi_app y tabla existente en :55-82; CREATE TABLE :84-109 con usuario, nombre, password_hash, rol, id_asesor opcional con FK sin CASCADE, activo, debe_cambiar_clave, creado_por, created_at/updated_at; indice unico lower(usuario) :112-113); pruebas tests/unit/test_usuarios_migration_scripts.py:53-84 y tests/integration/test_usuarios_migration.py:167 (forward) y :263 (duplicado sin distinguir mayusculas) PASS en CI.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: scripts/sql/013_create_usuarios.sql:120-125 (REVOKE ALL a PUBLIC, GRANT SELECT, INSERT, UPDATE sobre tpi.usuarios y GRANT INSERT, UPDATE sobre tpi.asesores a tpi_app; ningun DELETE, ningun otro GRANT); test_usuarios_migration_scripts.py:91-105 fija la lista exacta de GRANT. Efectivo en DEV: postflight humano (F-2).",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: scripts/load_usuarios.py:53-72 (filas validadas con el parser real de la app, huella conservada tal cual), :140-147 y :170-171 (simula salvo --ejecutar, con frase exacta), :120-137 y :159-172 (omite existentes por lower(usuario), sin duplicar), nunca imprime huellas ni claves; pruebas test_load_usuarios.py:46-120 y test_usuarios_migration.py:286 PASS. Falta prueba directa del modo simulacion (F-1, minor).",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: reversa scripts/sql/013_drop_usuarios.sql:15-42 (transaccional, idempotente, aborta con filas, revoca y elimina indice y tabla); scripts/init_test_database.py crea tpi.usuarios en su forma final con el mismo CHECK de 9 roles que app/auth/models.py:9-19; docs/database 01-05, 08, README y CHANGELOG actualizados; pruebas test_usuarios_migration.py:204 y :224 PASS; CI Tests con cobertura 91.34% sobre el SHA exacto.",
+      "result": "PASS"
+    },
+    {
+      "name": "Restriccion: solo scripts, pruebas y documentacion; diff sin cambios en app/, deployment/ ni migraciones 001-012; las pruebas usan huellas ficticias y no hay secretos en el diff.",
+      "result": "PASS"
+    },
+    {
+      "name": "Restriccion de roles: el CHECK usuarios_rol_chk incluye los 9 roles de UserRole en app/auth/models.py:9-19 (tester, admin, advisor, coordinator, executive, operations, readonly, ceo, cto); prueba test_usuarios_migration_scripts.py:75 PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "CI PR 200 en el SHA exacto 1e43f8a: 6 jobs success; PR abierto; arbol revisado 59c29dc6.",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "La migracion y la carga las aplica el humano en AWS DEV (clase D): el postflight debe confirmar privilegios efectivos y que los asesores referenciados existan antes de la carga.",
+    "La reversa aborta si hay filas; borrar usuarios cargados exige decision humana.",
+    "Los privilegios efectivos de tpi_app no se pueden probar en CI (owner); solo prueba de texto."
+  ]
+}
