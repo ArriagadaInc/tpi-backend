@@ -165,7 +165,7 @@ def test_create_user_mapea_perfil_a_rol_y_asesor(
     assert kwargs["asesor_rol"] == asesor_rol
     assert kwargs["atiende_reuniones"] is atiende_reuniones
     assert kwargs["link_asesor"] is True
-    assert kwargs["password_hash"] == "hash:clave-larga-123"
+    assert kwargs["password_hash"] == "hash:clave-larga-123"  # pragma: allowlist secret
 
 
 def test_create_user_rechaza_perfil_invalido() -> None:
@@ -255,7 +255,7 @@ def test_reset_password_valida_longitud_y_hashea() -> None:
 
     call = repo.calls[-1]
     assert call[0] == "set_password"
-    assert call[1]["password_hash"] == "hash:nueva-clave-123"
+    assert call[1]["password_hash"] == "hash:nueva-clave-123"  # pragma: allowlist secret
     assert call[1]["own"] is False
 
 
@@ -271,7 +271,7 @@ def test_change_own_password_hashea_y_marca_own() -> None:
 
     call = repo.calls[-1]
     assert call[0] == "set_password"
-    assert call[1]["password_hash"] == "hash:mi-clave-nueva"
+    assert call[1]["password_hash"] == "hash:mi-clave-nueva"  # pragma: allowlist secret
     assert call[1]["own"] is True
 
 

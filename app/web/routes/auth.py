@@ -17,6 +17,7 @@ _INVALID_MESSAGE = "Credenciales invalidas."
 # Marca de sesion que obliga a cambiar la clave antes de seguir usando el CRM
 # (CRM-USUARIOS-2-MODULO, AC-5). La fija el login cuando la clave es inicial o fue
 # restablecida por un Socio, y la quita /cambiar-clave al concretar el cambio.
+# pragma: allowlist nextline secret
 WEB_MUST_CHANGE_PASSWORD_KEY = "_tpi_web_must_change_password"  # noqa: S105
 
 

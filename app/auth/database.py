@@ -22,6 +22,7 @@ from app.repositories.usuario_repository import UsuarioRepository
 
 # Clave de relleno para igualar el costo de verificacion de los usuarios inexistentes.
 # No es una credencial real y nunca se usa para autenticar.
+# pragma: allowlist nextline secret
 _DUMMY_PASSWORD = "tpi-dummy-password-for-timing-equalization"  # noqa: S105
 
 

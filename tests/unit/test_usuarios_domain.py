@@ -37,7 +37,7 @@ def _row(**overrides: object) -> dict[str, object]:
         "id_usuario": ID_USUARIO,
         "usuario": "socio.uno",
         "nombre": "Socio Uno",
-        "password_hash": "hash-real",
+        "password_hash": "hash-real",  # pragma: allowlist secret
         "rol": "ceo",
         "id_asesor": None,
         "activo": True,

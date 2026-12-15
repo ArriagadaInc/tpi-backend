@@ -36,7 +36,7 @@ def _row(**overrides: Any) -> dict[str, Any]:
         "id_usuario": ID_USUARIO,
         "usuario": "runner",
         "nombre": "Runner Uno",
-        "password_hash": "hash",
+        "password_hash": "hash",  # pragma: allowlist secret
         "rol": "advisor",
         "id_asesor": ID_ASESOR,
         "activo": True,
@@ -121,7 +121,7 @@ def test_create_user_inserta_y_audita() -> None:
             usuario="runner",
             nombre="Runner Uno",
             rol="advisor",
-            password_hash="hash",
+            password_hash="hash",  # pragma: allowlist secret
             asesor_rol="asesor",
             atiende_reuniones=False,
             link_asesor=True,
@@ -144,7 +144,7 @@ def test_create_user_usuario_duplicado_lanza_conflicto() -> None:
                 usuario="runner",
                 nombre="Runner Uno",
                 rol="advisor",
-                password_hash="hash",
+                password_hash="hash",  # pragma: allowlist secret
                 asesor_rol="asesor",
                 atiende_reuniones=False,
                 link_asesor=True,
@@ -166,7 +166,7 @@ def test_create_user_unique_violation_se_traduce_a_conflicto() -> None:
                 usuario="runner",
                 nombre="Runner Uno",
                 rol="advisor",
-                password_hash="hash",
+                password_hash="hash",  # pragma: allowlist secret
                 asesor_rol="asesor",
                 atiende_reuniones=False,
                 link_asesor=True,
@@ -208,7 +208,10 @@ def test_set_password_sin_fila_lanza_not_found() -> None:
 
         with pytest.raises(UsuarioNotFoundError):
             UsuarioRepository.set_password(
-                ID_USUARIO, password_hash="hash", actor=_actor(), own=True
+                ID_USUARIO,
+                password_hash="hash",  # pragma: allowlist secret
+                actor=_actor(),
+                own=True,
             )
 
 
@@ -284,7 +287,10 @@ def test_set_password_actualiza_y_marca_debe_cambiar() -> None:
         cur.fetchone.return_value = _row()
 
         result = UsuarioRepository.set_password(
-            ID_USUARIO, password_hash="hash", actor=_actor(), own=False
+            ID_USUARIO,
+            password_hash="hash",  # pragma: allowlist secret
+            actor=_actor(),
+            own=False,
         )
 
     assert result["usuario"] == "runner"

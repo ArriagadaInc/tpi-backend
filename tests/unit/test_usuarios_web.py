@@ -25,7 +25,7 @@ class _FakeAuthProvider:
         self.must_change = must_change
 
     def authenticate(self, username: str, password: str) -> AuthenticationResult:
-        if username == "ok" and password == "clave":
+        if username == "ok" and password == "clave":  # pragma: allowlist secret
             return AuthenticationResult(
                 status="authenticated",
                 user=AuthenticatedUser(
@@ -106,7 +106,9 @@ def _client(
 
 def _login(client: TestClient) -> None:
     resp = client.post(
-        "/login", data={"username": "ok", "password": "clave"}, follow_redirects=False
+        "/login",
+        data={"username": "ok", "password": "clave"},  # pragma: allowlist secret
+        follow_redirects=False,
     )
     assert resp.status_code == 303
 
@@ -293,7 +295,9 @@ def test_cambiar_clave_form_y_submit() -> None:
 def test_login_con_clave_inicial_redirige_a_cambiar_clave() -> None:
     client, _ = _client(role="ceo", must_change=True)
     resp = client.post(
-        "/login", data={"username": "ok", "password": "clave"}, follow_redirects=False
+        "/login",
+        data={"username": "ok", "password": "clave"},  # pragma: allowlist secret
+        follow_redirects=False,
     )
     assert resp.status_code == 303
     assert resp.headers["location"] == "/cambiar-clave"
