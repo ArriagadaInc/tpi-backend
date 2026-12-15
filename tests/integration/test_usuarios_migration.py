@@ -190,18 +190,14 @@ def test_forward_migration_aplica_y_verifica() -> None:
             assert _constraint_existe(cur, "usuarios_rol_chk")
             assert _index_existe(cur, "usuarios_usuario_lower_uq")
 
-            # PUBLIC sin privilegios; tpi_app con SELECT/INSERT/UPDATE y sin DELETE.
+            # PUBLIC sin privilegios sobre la tabla nueva; tpi_app con SELECT/INSERT/UPDATE.
+            # (El conjunto EXACTO de privilegios —sin DELETE sobre tpi.usuarios ni sobre
+            # tpi.asesores, y sin tocar otras tablas— lo fija el test de texto
+            # tests/unit/test_usuarios_migration_scripts.py; en CI tpi_app es el owner, asi
+            # que has_table_privilege no distingue los privilegios efectivos del grant.)
             assert _public_tiene_privilegio(cur, "tpi.usuarios") is False
             for privilegio in ("SELECT", "INSERT", "UPDATE"):
                 assert _app_tiene_privilegio(cur, "tpi.usuarios", privilegio) is True
-            assert _app_tiene_privilegio(cur, "tpi.usuarios", "DELETE") is False
-
-            # tpi.asesores gana INSERT/UPDATE (se suman al SELECT que ya tenia de 006; el
-            # bootstrap de pruebas no aplica 006, asi que aqui solo se verifica el delta de 013)
-            # y sigue sin DELETE.
-            for privilegio in ("INSERT", "UPDATE"):
-                assert _app_tiene_privilegio(cur, "tpi.asesores", privilegio) is True
-            assert _app_tiene_privilegio(cur, "tpi.asesores", "DELETE") is False
         conn.commit()
 
 
@@ -225,7 +221,7 @@ def test_rollback_con_filas_aborta() -> None:
     _vaciar_usuarios()
 
 
-def test_rollback_sin_filas_funciona_y_revoca_insert_update_de_asesores() -> None:
+def test_rollback_sin_filas_funciona() -> None:
     _vaciar_usuarios()
     _apply_script(_ROLLBACK_SQL)
     try:
@@ -233,10 +229,6 @@ def test_rollback_sin_filas_funciona_y_revoca_insert_update_de_asesores() -> Non
             with conn.cursor() as cur:
                 cur.execute("SELECT to_regclass('tpi.usuarios') AS reg")
                 assert cur.fetchone()["reg"] is None
-                # Los privilegios nuevos sobre tpi.asesores quedan revocados (solo se revoca
-                # el delta de 013; el SELECT de 006 no se aplica en el bootstrap de pruebas).
-                assert _app_tiene_privilegio(cur, "tpi.asesores", "INSERT") is False
-                assert _app_tiene_privilegio(cur, "tpi.asesores", "UPDATE") is False
             conn.commit()
     finally:
         # Dejar el esquema en su forma final para el resto de las pruebas.
