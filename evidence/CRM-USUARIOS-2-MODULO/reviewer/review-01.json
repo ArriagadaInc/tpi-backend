@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-USUARIOS-2-MODULO",
+  "created_at": "2026-12-15T20:15:01Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612152012-reviewer-supe64a3c",
+  "reviewed_sha": "d611d91a3d26bd30c7888a04288f28de882c211f",
+  "reviewed_tree": "f63d1154e3837f60028cedc1e3a3c702e2d94cfe",
+  "pr_number": 202,
+  "ci": {
+    "run_id": "49634413439",
+    "conclusion": "success",
+    "head_sha": "d611d91a3d26bd30c7888a04288f28de882c211f",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "major",
+      "file": "app/services/usuario_service.py",
+      "summary": "change_profile (usuario_service.py, metodo change_profile) no aplica la regla de AC-4: un Socio puede cambiar al ultimo Socio activo (incluido a si mismo) a Coordinador o Runner y el CRM queda sin Socio activo, sin nadie que pueda usar /usuarios. Solo deactivate valida count_active_socios y la auto-baja. No hay prueba que lo cubra (tests de change_profile: rechazo de rol tecnico y mapeo de perfil).",
+      "required_action": "En change_profile, rechazar el cambio de un Socio activo a un perfil no Socio cuando count_active_socios() <= 1 (y evaluar bloquear el cambio del propio perfil), con prueba de servicio y de ruta que falle sin la regla."
+    },
+    {
+      "id": "F-2",
+      "severity": "major",
+      "file": "app/repositories/usuario_repository.py",
+      "summary": "change_profile del repositorio pone estado_disponibilidad='activo' en el asesor sin mirar si el usuario esta dado de baja, y el servicio tampoco lo impide. Dar de baja a un Runner (asesor 'inactivo') y luego cambiarle el perfil devuelve su asesor a 'activo' mientras el usuario sigue inactivo: vuelve a recibir leads y reuniones, contra AC-3 (a un usuario dado de baja ya no se le asignan leads ni reuniones).",
+      "required_action": "Rechazar change_profile (y reset de cartera) para usuarios inactivos, o conservar estado_disponibilidad segun row['activo']; agregar prueba del caso baja y luego cambio de perfil."
+    },
+    {
+      "id": "F-3",
+      "severity": "major",
+      "file": "docs/BITACORA.md",
+      "summary": "La restriccion de la tarea exige agregar la entrada en docs/BITACORA.md; el diff del PR no toca docs/ (solo CHANGELOG.md). BITACORA.md sigue diciendo que la aplicacion autentica con la configuracion antigua hasta CRM-USUARIOS-2-MODULO, lo que ya no sera cierto.",
+      "required_action": "Agregar la entrada de CRM-USUARIOS-2-MODULO en docs/BITACORA.md y actualizar las lineas que afirman que la aplicacion todavia no lee tpi.usuarios."
+    },
+    {
+      "id": "F-4",
+      "severity": "minor",
+      "file": "app/services/usuario_service.py",
+      "summary": "Casos borde sin guardia: dar de baja a quien ya esta inactivo, reactivar a quien ya esta activo y cambiar al perfil actual ejecutan el UPDATE y escriben un evento de auditoria sin cambio real. La comprobacion count_active_socios y el UPDATE de set_activo ocurren en transacciones distintas (carrera entre dos Socios dandose de baja a la vez).",
+      "required_action": "Hacer idempotentes esas acciones (sin auditoria si no hay cambio) y, si es viable, validar el ultimo Socio dentro de la transaccion de set_activo con bloqueo."
+    },
+    {
+      "id": "F-5",
+      "severity": "info",
+      "file": "app/auth/__init__.py",
+      "summary": "build_auth_provider ahora devuelve solo DatabaseAuthProvider: los roles tecnicos siguen entrando unicamente si estan cargados en tpi.usuarios (migracion 013 los admite). El despliegue depende de la carga previa de usuarios en DEV; el middleware de sesion falla abierto si no hay configuracion de base (DatabaseConfigurationError) y cerrado ante otro error.",
+      "required_action": "Confirmar en el postflight de DEV que todos los usuarios actuales, tecnicos incluidos, estan en tpi.usuarios antes de desplegar."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/web/routes/usuarios.py (is_superuser + 403 PlainTextResponse en cada ruta; _validate_csrf_token en cada POST), base.html:36-39 (enlace solo con is_superuser), tests/unit/test_usuarios_web.py (403 advisor, enlace oculto, CSRF requerido); CI Tests PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: usuario_service.py create_user (perfil Socio/Coordinador/Runner, clave >=10) y usuario_repository.py create_user (asesor de cartera + usuario + auditoria en una transaccion); pruebas test_usuarios_service.py y test_usuarios_repository.py PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: set_activo (UPDATE sin DELETE, asesor inactivo) y _SessionGuardMiddleware (app/web/main.py) invalida la sesion en la siguiente peticion; PERO change_profile reactiva el asesor de un usuario dado de baja (F-2): la exigencia 'ya no se le asignan leads ni reuniones' no se sostiene y no hay prueba.",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-4: portfolio_counts + usuario_baja.html muestran leads y reuniones antes de la baja; auto-baja y ultimo Socio bloqueados en deactivate (usuario_service.py), con pruebas; PERO change_profile permite dejar el CRM sin Socio activo (F-1) y no hay prueba.",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-5: change_profile, reset_password y change_own_password; _validate_password minimo 10; WEB_MUST_CHANGE_PASSWORD_KEY fijada en routes/auth.py y forzada por _SessionGuardMiddleware hacia /cambiar-clave; pruebas en test_usuarios_service.py y test_usuarios_web.py PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: app/auth/database.py (Argon2id, verificacion de costo igualado para usuario ausente, usuario inactivo devuelve invalid, base caida devuelve unavailable); _insert_audit con actor y fecha en alta, baja, reactivacion, cambio de perfil y de clave (usuario_repository.py); la clave no se registra ni se devuelve.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: 67 pruebas nuevas en 4 archivos; CI Tests (cobertura minima 85) PASS en el SHA exacto; faltan pruebas que fallen sin las reglas de F-1 y F-2.",
+      "result": "FAIL"
+    },
+    {
+      "name": "Restriccion: agregar la entrada en docs/BITACORA.md; el diff no modifica docs/ (F-3).",
+      "result": "FAIL"
+    },
+    {
+      "name": "Restriccion: sin librerias nuevas ni cambios en deployment/ ni migraciones; sin datos reales ni secretos en pruebas.",
+      "result": "PASS"
+    },
+    {
+      "name": "CI PR 202 en el SHA exacto d611d91: 6 jobs success; PR abierto y limpio (mergeStateStatus CLEAN); arbol revisado f63d1154.",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Cambia la forma de entrar al CRM: depende de la carga previa de usuarios en DEV.",
+    "Hasta corregir F-1 un Socio puede dejar el CRM sin Socio activo desde la pantalla.",
+    "Hasta corregir F-2 un usuario dado de baja puede volver a recibir cartera."
+  ]
+}

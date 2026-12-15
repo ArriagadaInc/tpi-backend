@@ -22,6 +22,34 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-15 - Harness: tarea CRM-USUARIOS-2-MODULO cerrada (DONE)
+
+- Titulo: CRM: módulo de usuarios para los Socios (alta, baja, perfil y clave)
+- Evidencia: `evidence/CRM-USUARIOS-2-MODULO/` y `tasks/completed/CRM-USUARIOS-2-MODULO.yaml`.
+- release_sha: `91359c6bb657a1d275442ab1954af5e0bab9c1ef`
+- pr_number: `202`
+- application_version: `h3-crm-usuarios-2-91359c6-domainlocked-r1`
+- bundle_sha256: `06649bc579b473d0e6e8b89193a6d4a7fdc409d122a94316b468596d0124851e`
+- lkg: `h3-crm-seguridad-1-f5bab10-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `91359c6bb657a1d275442ab1954af5e0bab9c1ef`
+- verification: `PASS`
+- En DEV desde el 2026-12-15: el CRM autentica contra `tpi.usuarios`. Los Socios administran los usuarios en la pantalla «Usuarios»;
+  `scripts/dev_usuarios.py` solo modifica el secreto y ya no cambia quien puede entrar.
+- Continuidad de identidad (F-6), consulta de solo lectura ejecutada por el humano en DEV antes del gate: 6 estudios con un creador
+  ajeno a `tpi.usuarios`, subjects `diego-operaciones` (5) y `dev-alvaro-operaciones` (1). Por los nombres corresponden a los dos
+  Socios, que ven, editan y eliminan todos los estudios, asi que no se pierde acceso. Ningun estudio de Coordinador o Runner.
+- Aceptacion: el humano acepto AC-1 a AC-5. Las pruebas en DEV las hizo el orquestador a pedido suyo, con el usuario de prueba
+  `prueba.runner`, que queda dado de baja (no se puede borrar). No probado: la regla del ultimo Socio en vivo, el cambio voluntario
+  de clave ni el ingreso de las otras cuentas reales.
+- Hallazgos para la tarea de ajustes `CRM-USUARIOS-3-AJUSTES`: (a) restablecer la clave no cierra la sesion ya abierta y esa sesion
+  puede fijar una clave nueva sin conocer la del Socio; mientras no se corrija, ante una cuenta comprometida hay que dejarla de baja;
+  (b) los desplegables «Cambiar perfil» y «Restablecer clave» quedan cortados dentro de la tabla; (c) no hay enlace a
+  `/cambiar-clave` ni se pide la clave actual; (d) en `/usuarios` falta «Dashboard Ejecutivo» en el menu; (e) en la confirmacion de
+  baja la etiqueta y el valor salen pegados; (f) «Nuevo usuario» trae el perfil Socio preseleccionado; (g) al cambiar de perfil, la
+  regla del ultimo Socio se comprueba fuera de la transaccion.
+- Rollback: la version anterior (LKG) autentica con el secreto, asi que los usuarios creados en la tabla no existirian en ella.
+
 ### 2026-12-15 - Harness: tarea CRM-USUARIOS-2-MODULO (modulo de usuarios para los Socios)
 
 - Titulo: CRM: modulo de usuarios para los Socios (alta, baja, perfil y clave). Clase A (version-only), sin migraciones ni cambios en `deployment/`.

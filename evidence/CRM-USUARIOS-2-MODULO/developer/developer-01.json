@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-USUARIOS-2-MODULO",
+  "created_at": "2026-12-15T20:12:16Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612151927-developer-sup8ed24c",
+  "head_sha": "d611d91a3d26bd30c7888a04288f28de882c211f",
+  "branch": "harness/CRM-USUARIOS-2-MODULO-usuarios-modulo",
+  "pr_number": 202,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, Windows, sin PostgreSQL): python -m pytest tests/unit/test_usuarios_domain.py tests/unit/test_usuarios_repository.py tests/unit/test_usuarios_service.py tests/unit/test_usuarios_web.py --no-cov -q -> 67 passed. ruff check app/ tests/unit/test_usuarios_*.py PASS; black --check app/ tests/unit/test_usuarios_*.py PASS; mypy app/ --ignore-missing-imports PASS; bandit -r app/auth/database.py app/web/routes/auth.py tests/unit/test_usuarios_*.py PASS. CI PR #202 (ubuntu, Python 3.12, servicio postgres:15) sobre d611d91: Tests PASS (pytest tests/ --cov=app --cov-fail-under=85), Lint & Format PASS, Security Audit PASS, Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS.",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "La plantilla base oculta el enlace «Usuarios» con el global is_superuser (ceo/cto) y la autorizacion real esta en el servidor: app/web/routes/usuarios.py exige is_superuser en cada ruta y responde 403 para los demas perfiles; toda accion mutante exige token CSRF. Cubierto por test_usuarios_web.py (403 para advisor, ocultacion del enlace, CSRF requerido). La confirmacion visual en DEV queda para la aceptacion humana."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "UsuarioService.create_user + UsuarioRepository.create_user transaccional: crea el asesor para Coordinador/Runner (link_asesor=True, cartera lista), crea el usuario y deja auditoria. Tests en test_usuarios_service.py (alta, perfil valido, rechazo de perfil invalido/clave corta/campos vacios) y test_usuarios_repository.py (alta, duplicado, unique violation traducida)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "deactivate/reactivate usan set_activo (UPDATE de activo, sin DELETE: la baja no borra). El _SessionGuardMiddleware consulta is_deactivated en cada peticion autenticada y, ante baja confirmada (o si la base no responde, fail closed), limpia la sesion y redirige a /login. Test test_usuarios_web.py::test_sesion_de_usuario_dado_de_baja_se_invalida y test_usuarios_repository.py (activo, inactivo, fila inexistente)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "portfolio_counts muestra leads y reuniones a cargo antes de la baja (usuario_baja.html). deactivate rechaza darse de baja a si mismo y dejar el CRM sin Socio activo (count_active_socios). Tests en test_usuarios_service.py y test_usuarios_web.py (baja con cartera visible y reactivacion)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "change_profile, reset_password y change_own_password; _validate_password exige minimo 10 caracteres. La marca WEB_MUST_CHANGE_PASSWORD_KEY se fija al entrar con clave inicial/restablecida y el middleware redirige a /cambiar-clave hasta cambiarla. Tests en test_usuarios_service.py (longitud minima, hash, own) y test_usuarios_web.py (cambio de clave, obligacion de cambiarla al entrar)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "DatabaseAuthProvider verifica usuario+clave contra tpi.usuarios con Argon2id (nunca guarda ni imprime la clave en texto; solo la huella). Altas, bajas, cambios de perfil y de clave quedan en tpi.auditoria con autor (asignado_por = actor.subject) y fecha. Tests en test_usuarios_domain.py (Argon2id, sin fuga de claves) y test_usuarios_repository.py (auditoria con autor)."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "67 pruebas nuevas en 4 archivos que fallan sin cada regla (permisos, CSRF, baja/reactivacion, sesion, claves). La suite existente pasa en CI (job Tests verde) y el baseline de calidad no crece (cobertura >= 85% en CI)."
+    }
+  ],
+  "files_changed": [
+    "CHANGELOG.md",
+    "app/auth/__init__.py",
+    "app/auth/database.py (nuevo, proveedor contra tpi.usuarios)",
+    "app/auth/models.py",
+    "app/auth/simple_dev.py",
+    "app/models/usuario.py (nuevo, dominio y reglas)",
+    "app/repositories/usuario_repository.py (nuevo, persistencia y auditoria)",
+    "app/services/usuario_service.py (nuevo, reglas de negocio)",
+    "app/web/main.py",
+    "app/web/routes/auth.py",
+    "app/web/routes/usuarios.py (nuevo, rutas del modulo)",
+    "app/web/templates/base.html",
+    "app/web/templates/cambiar_clave.html (nuevo)",
+    "app/web/templates/usuario_baja.html (nuevo)",
+    "app/web/templates/usuarios.html (nuevo)",
+    "tests/unit/test_usuarios_domain.py (nuevo)",
+    "tests/unit/test_usuarios_repository.py (nuevo)",
+    "tests/unit/test_usuarios_service.py (nuevo)",
+    "tests/unit/test_usuarios_web.py (nuevo)"
+  ],
+  "assumptions": [
+    "Clase A: deploy requerido y aceptacion humana pendiente (requires_human_acceptance).",
+    "Requiere la migracion 013 aplicada y los usuarios cargados en DEV (tarea previa CRM-USUARIOS-1-MIGRACION); este PR no incluye migraciones nuevas ni cambia deployment/.",
+    "Sin librerias nuevas (Argon2id ya era dependencia).",
+    "La sesion se invalida solo ante baja confirmada (fila existente e inactiva) o si la base no responde (fail closed); la ausencia de fila no se confunde con baja porque la baja no borra nada y tpi_app no tiene DELETE sobre tpi.usuarios.",
+    "Sin datos personales reales en pruebas ni evidencia; los fixtures usan valores ficticios (hash/clave)."
+  ],
+  "migrations_included": false
+}

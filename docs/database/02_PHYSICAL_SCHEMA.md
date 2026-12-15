@@ -566,7 +566,7 @@ Notas:
   restricciones, indice y privilegios); `tpi_app` con `SELECT, INSERT, UPDATE` sobre `tpi.usuarios` y sobre
   `tpi.asesores`, sin `DELETE`.
 - **Cargada el 2026-12-15** con los 7 usuarios de la configuracion (2 `advisor`, 2 `coordinator`, 1 `ceo`, 1 `cto` y
-  1 `tester`), con su huella tal cual. Desde `CRM-USUARIOS-2-MODULO` la aplicacion autentica contra esta tabla
+  1 `tester`), con su huella tal cual. Desde `CRM-USUARIOS-2-MODULO` (desplegado en DEV el 2026-12-15) la aplicacion autentica contra esta tabla
   (`DatabaseAuthProvider`); el `subject` pasa de la configuracion a `str(id_usuario)` (ver `docs/BITACORA.md`).
 
 ## Mapa de relaciones y orden de dependencias

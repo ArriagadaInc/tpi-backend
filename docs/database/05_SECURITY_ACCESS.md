@@ -89,6 +89,10 @@ Verificacion de solo lectura antes del gate: `scripts/sql/inspect_estudios_subje
 `tpi.estudios_pension` cuyo `creado_por_subject` no es un UUID de `tpi.usuarios`). Si devuelve filas, hace falta una tarea previa
 que conserve el subject historico antes de desplegar.
 
+Resultado en AWS DEV el 2026-12-15, antes del despliegue (ejecutada por el humano): 6 estudios con un creador ajeno a
+`tpi.usuarios`, subjects `diego-operaciones` (5) y `dev-alvaro-operaciones` (1), que por los nombres son los dos Socios. Los
+Socios ven, editan y eliminan todos los estudios, asi que no se pierde acceso y se desplego sin tarea previa.
+
 ## Drift de seguridad
 
 Antes de `006` existia una divergencia real entre los tres planos. El estado fisico observado despues de la migracion es:

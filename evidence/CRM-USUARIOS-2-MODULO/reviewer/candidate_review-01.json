@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-USUARIOS-2-MODULO",
+  "created_at": "2026-12-15T21:55:53Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612152152-reviewer-sup267caa",
+  "release_sha": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+  "reviewed_tree": "a2bf069760c0383148d49617a469c2055842b62a",
+  "release_tree": "a2bf069760c0383148d49617a469c2055842b62a",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse 91359c6^{tree} == a2bf0697; coincide con merge-01 y review-03"
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "origin/main contiene el release SHA (HEAD de origin/main); padre unico 4311f82 (squash)"
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 49654189960: completed/success, headSha == release_sha"
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ECR describe-images: app eef8738b y caddy a2f4db5e ACTIVE, etiqueta == release SHA"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "scan COMPLETE en ambos digests; findingSeverityCounts vacio"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "reconstruccion independiente con build_domain_locked_bundle: sha256 06649bc5... identico al candidate; template y constructor sin diferencias contra el release SHA (git diff --quiet rc 0)"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "zip con solo docker-compose.yml; sin build:; sin dominio legado; imagenes solo por @sha256"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object: ChecksumSHA256 BmSbxXm0... FULL_OBJECT, 4917 bytes == base64 del sha256 local"
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "AV h3-crm-usuarios-2-91359c6-domainlocked-r1 UNPROCESSED con SourceBundle == bucket/key del candidate"
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "commit -> digests -> bundle sha -> key S3 (contiene el sha) -> AV -> VersionLabel, todo consistente"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments: VersionLabel == LKG h3-crm-seguridad-1-f5bab10, Ready/Green/Ok, sin operacion en curso"
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV del LKG existe con SourceBundle key 3ea9f6b8..."
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "app 6c60fad0 y caddy 55cb78e8 ACTIVE en ECR"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "inspeccion estructural: el bundle es solo compose con referencias por digest; la evidencia del candidate solo trae digests, hashes y labels. Sin scan auxiliar humano; limite: no es un escaneo exhaustivo"
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "smoke_plan con 10 pasos, incluida /usuarios sin sesion y aceptacion humana AC-1 a AC-5 con los tres perfiles"
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "un unico update-environment con --version-label; sin option settings"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "cutover y rollback permitidos al Deployer en DEPLOYING segun policies; no se ejecuto dry-run"
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "plan con un solo comando de cutover y espera por polling"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "max_attempts 1, version-only al LKG nombrado y observado"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "sin migraciones, IAM, DNS ni secretos desde el Harness; la migracion previa es precondicion humana declarada"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "plan usa describe de estado y conteos de logs; sin lineas crudas"
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "S3 key content-addressed y AV UNPROCESSED nuevos sin efecto sobre el environment; residuo benigno por fase"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "conditions exige las 7 condiciones de rollback_authorization y excluye defecto puramente funcional"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "evidence/CRM-USUARIOS-2-MODULO/deployment/candidate-01.json",
+      "summary": "Precondicion humana sin evidencia en el repositorio: la migracion 013 y la carga de todos los usuarios actuales (tecnicos incluidos) en DEV. Sin ellas nadie entraria al CRM. El candidate y progress/current.md ya lo declaran.",
+      "required_action": "El humano debe confirmarlo antes de approve.py gate; si falta algun usuario, recargarlo antes de desplegar."
+    },
+    {
+      "id": "C2",
+      "severity": "info",
+      "file": "app/auth/database.py",
+      "summary": "Hallazgo F-6 de review-03 vigente: el subject pasa a ser el UUID de tpi.usuarios; para no Socios los estudios, adjuntos y auditoria previos pueden dejar de asociarse. Hay script de verificacion de solo lectura.",
+      "required_action": "El humano acepta el impacto y corre la verificacion de solo lectura antes del gate."
+    },
+    {
+      "id": "C3",
+      "severity": "info",
+      "file": "deployment/",
+      "summary": "El arbol de trabajo local no esta en el release SHA; la comparacion se hizo contra el release SHA con git diff, que dio vacio para template y constructor.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Cambia como se entra al CRM: un error dejaria a todos fuera; probar en DEV con los tres perfiles tras el despliegue.",
+    "El LKG depende de que sus digests sigan en ECR; presentes hoy."
+  ]
+}

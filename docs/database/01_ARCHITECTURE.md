@@ -99,9 +99,9 @@ flowchart TD
   `readonly`, `ceo`, `cto`)
 - does not replace the current authentication configuration in this task: the application
   keeps authenticating as before, and the module that uses this table arrives next
-- applied in AWS DEV on 2026-12-15 and loaded with the 7 current users (hashes preserved); the application does not
-  read it yet, so until the module ships `AUTH_USERS_JSON` remains the source of truth and the table falls behind if
-  users are changed with `scripts/dev_usuarios.py`
+- applied in AWS DEV on 2026-12-15 and loaded with the 7 current users (hashes preserved); the users module was
+  deployed the same day, so the application authenticates against this table and `scripts/dev_usuarios.py` (which
+  only edits the secret) no longer changes who can sign in
 - `tpi_app` receives `SELECT, INSERT, UPDATE` (no `DELETE`: users are deactivated with
   `activo = false`); the same migration grants `INSERT, UPDATE` on `tpi.asesores` so the
   Socios can create and deactivate advisors
