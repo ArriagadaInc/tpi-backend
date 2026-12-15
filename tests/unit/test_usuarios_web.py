@@ -47,12 +47,15 @@ class _FakeUsuarioService:
         self.session_rol: str | None = None
         self.session_activo = True
         self.session_debe_cambiar = False
+        self.session_missing = False
         self.calls: list[tuple[str, Any]] = []
 
     def list_users(self, actor: AuthenticatedUser) -> list[dict[str, Any]]:
         return list(self.users)
 
     def session_state(self, username: str) -> dict[str, Any] | None:
+        if self.session_missing:
+            return None
         return {
             "activo": self.session_activo,
             "rol": self.session_rol or "ceo",
@@ -327,6 +330,17 @@ def test_sesion_de_usuario_dado_de_baja_se_invalida() -> None:
     leads = client.get("/leads", follow_redirects=False)
     assert leads.status_code == 307
     assert leads.headers["location"] == "/login"
+
+
+def test_sesion_de_usuario_ausente_en_la_base_no_se_invalida() -> None:
+    # Un usuario que no esta en tpi.usuarios no es un usuario dado de baja (la baja
+    # no borra): la sesion sigue sirviendo, igual que hacia is_deactivated.
+    client, fake = _client(role="advisor")
+    _login(client)
+
+    fake.session_missing = True
+    page = client.get("/cambiar-clave", follow_redirects=False)
+    assert page.status_code == 200
 
 
 def test_sesion_de_usuario_con_rol_cambiado_se_invalida() -> None:

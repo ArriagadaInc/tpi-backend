@@ -126,26 +126,29 @@ class _SessionGuardMiddleware(BaseHTTPMiddleware):
             except DatabaseConfigurationError:
                 # Sin base de datos configurada (tests/local sin DB): no hay sesion
                 # que invalidar y el login tampoco habria podido ocurrir contra la DB.
-                state = {
-                    "activo": True,
-                    "rol": session_user.get("role"),
-                    "debe_cambiar_clave": False,
-                    "nombre": session_user.get("display_name"),
-                    "id_asesor": None,
-                }
+                state = None
             except Exception:
-                state = None  # sin base de datos, nadie entra (fail closed)
-
-            if state is None or not state.get("activo"):
+                # Sin base de datos, nadie entra (fail closed).
                 request.session.clear()
                 return RedirectResponse(url="/login", status_code=307)
 
-            if state.get("rol") != session_user.get("role"):
-                request.session.clear()
-                return RedirectResponse(url="/login", status_code=307)
+            if state is not None:
+                if not state.get("activo"):
+                    # Baja confirmada (la fila existe e inactiva): invalida la sesion.
+                    request.session.clear()
+                    return RedirectResponse(url="/login", status_code=307)
 
-            if state.get("debe_cambiar_clave"):
-                request.session[WEB_MUST_CHANGE_PASSWORD_KEY] = True
+                if state.get("rol") != session_user.get("role"):
+                    # El rol cambio en la base (p. ej. un Socio degradado): la sesion
+                    # no debe conservar permisos del login; se invalida para reautenticar.
+                    request.session.clear()
+                    return RedirectResponse(url="/login", status_code=307)
+
+                if state.get("debe_cambiar_clave"):
+                    request.session[WEB_MUST_CHANGE_PASSWORD_KEY] = True
+
+            # Un usuario ausente en tpi.usuarios no es una baja (la baja no borra):
+            # la sesion sigue sirviendo, igual que con is_deactivated.
 
         if request.session.get(WEB_MUST_CHANGE_PASSWORD_KEY) and path not in (
             "/cambiar-clave",
