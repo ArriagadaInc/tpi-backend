@@ -1,0 +1,187 @@
+"""Servicio del modulo de usuarios del CRM (CRM-USUARIOS-2-MODULO).
+
+Orquesta las reglas de negocio de altas, bajas, reactivaciones, cambio de perfil y
+claves, y delega la persistencia transaccional (y la auditoria) en
+``UsuarioRepository``. Solo los Socios (ceo/cto) administran usuarios; cualquier
+usuario autenticado puede cambiar su propia clave.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+from uuid import UUID
+
+from argon2 import PasswordHasher
+
+from app.auth.models import AuthenticatedUser, is_superuser
+from app.models.usuario import (
+    MIN_PASSWORD_LENGTH,
+    PROFILE_ASESOR,
+    PROFILE_TO_ROLE,
+    SOCIO_ROLES,
+    UsuarioNotFoundError,
+    UsuarioPermissionError,
+    UsuarioValidationError,
+    is_business_role,
+    normalize_profile,
+)
+from app.repositories.usuario_repository import UsuarioRepository
+
+
+class UsuarioService:
+    """Reglas de negocio del modulo de usuarios."""
+
+    def __init__(
+        self,
+        repository: type[UsuarioRepository] | None = None,
+        hasher: PasswordHasher | None = None,
+    ) -> None:
+        self._repository = repository or UsuarioRepository
+        self._hasher = hasher or PasswordHasher()
+
+    # ------------------------------------------------------------------ lectura
+    def list_users(self, actor: AuthenticatedUser) -> list[dict[str, Any]]:
+        self._ensure_socio(actor)
+        return self._repository.list_all()
+
+    def portfolio_counts(self, actor: AuthenticatedUser, id_usuario: UUID | str) -> dict[str, Any]:
+        self._ensure_socio(actor)
+        row = self._repository.find_by_id(id_usuario)
+        if row is None:
+            raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
+        counts = self._repository.portfolio_counts(row.get("id_asesor"))
+        return {
+            "id_usuario": str(row["id_usuario"]),
+            "usuario": row["usuario"],
+            "nombre": row["nombre"],
+            "rol": row["rol"],
+            "activo": bool(row["activo"]),
+            **counts,
+        }
+
+    def is_active(self, username: str) -> bool:
+        """Consulta rapida para invalidar la sesion de un usuario dado de baja."""
+        return self._repository.is_active(username)
+
+    # ------------------------------------------------------------------- escritura
+    def create_user(
+        self,
+        actor: AuthenticatedUser,
+        *,
+        nombre: str,
+        usuario: str,
+        perfil: str | None,
+        clave: str,
+    ) -> dict[str, Any]:
+        self._ensure_socio(actor)
+        nombre = _require_text(nombre, "nombre", 200)
+        usuario = _require_text(usuario, "usuario", 150)
+        perfil = normalize_profile(perfil)
+        if perfil is None:
+            raise UsuarioValidationError("El perfil debe ser Socio, Coordinador o Runner.")
+        clave = _validate_password(clave)
+
+        rol = PROFILE_TO_ROLE[perfil]
+        asesor = PROFILE_ASESOR[perfil]
+        return self._repository.create_user(
+            usuario=usuario,
+            nombre=nombre,
+            rol=rol,
+            password_hash=self._hasher.hash(clave),
+            asesor_rol=str(asesor["rol"]),
+            atiende_reuniones=bool(asesor["atiende_reuniones"]),
+            link_asesor=True,
+            actor=actor,
+        )
+
+    def deactivate(self, actor: AuthenticatedUser, id_usuario: UUID | str) -> dict[str, Any]:
+        self._ensure_socio(actor)
+        row = self._repository.find_by_id(id_usuario)
+        if row is None:
+            raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
+        if _same_user(actor, row["usuario"]):
+            raise UsuarioValidationError("No puedes darte de baja a ti mismo.")
+        if row["rol"] in SOCIO_ROLES and bool(row["activo"]):
+            if self._repository.count_active_socios() <= 1:
+                raise UsuarioValidationError("No puedes dejar el CRM sin un Socio activo.")
+        return self._repository.set_activo(id_usuario, activo=False, actor=actor)
+
+    def reactivate(self, actor: AuthenticatedUser, id_usuario: UUID | str) -> dict[str, Any]:
+        self._ensure_socio(actor)
+        if self._repository.find_by_id(id_usuario) is None:
+            raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
+        return self._repository.set_activo(id_usuario, activo=True, actor=actor)
+
+    def change_profile(
+        self, actor: AuthenticatedUser, id_usuario: UUID | str, perfil: str | None
+    ) -> dict[str, Any]:
+        self._ensure_socio(actor)
+        perfil = normalize_profile(perfil)
+        if perfil is None:
+            raise UsuarioValidationError("El perfil debe ser Socio, Coordinador o Runner.")
+
+        row = self._repository.find_by_id(id_usuario)
+        if row is None:
+            raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
+        if not is_business_role(row["rol"]):
+            raise UsuarioValidationError(
+                "Este perfil no se administra desde la pantalla de usuarios."
+            )
+
+        rol = PROFILE_TO_ROLE[perfil]
+        asesor = PROFILE_ASESOR[perfil]
+        return self._repository.change_profile(
+            id_usuario,
+            rol=rol,
+            asesor_rol=str(asesor["rol"]),
+            atiende_reuniones=bool(asesor["atiende_reuniones"]),
+            link_asesor=True,
+            actor=actor,
+        )
+
+    def reset_password(
+        self, actor: AuthenticatedUser, id_usuario: UUID | str, clave: str
+    ) -> dict[str, Any]:
+        self._ensure_socio(actor)
+        clave = _validate_password(clave)
+        if self._repository.find_by_id(id_usuario) is None:
+            raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
+        return self._repository.set_password(
+            id_usuario, password_hash=self._hasher.hash(clave), actor=actor, own=False
+        )
+
+    def change_own_password(self, actor: AuthenticatedUser, clave: str) -> dict[str, Any]:
+        clave = _validate_password(clave)
+        row = self._repository.find_by_username(actor.username)
+        if row is None:
+            raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
+        return self._repository.set_password(
+            row["id_usuario"], password_hash=self._hasher.hash(clave), actor=actor, own=True
+        )
+
+    # ------------------------------------------------------------------- helpers
+    @staticmethod
+    def _ensure_socio(actor: AuthenticatedUser) -> None:
+        if not is_superuser(actor.role):
+            raise UsuarioPermissionError("Solo un Socio puede administrar usuarios.")
+
+
+def _require_text(value: str, label: str, max_length: int) -> str:
+    text = (value or "").strip()
+    if not text:
+        raise UsuarioValidationError(f"El campo {label} es obligatorio.")
+    if len(text) > max_length:
+        raise UsuarioValidationError(f"El campo {label} excede {max_length} caracteres.")
+    return text
+
+
+def _validate_password(clave: str) -> str:
+    if not clave or len(clave) < MIN_PASSWORD_LENGTH:
+        raise UsuarioValidationError(
+            f"La clave debe tener al menos {MIN_PASSWORD_LENGTH} caracteres."
+        )
+    return clave
+
+
+def _same_user(actor: AuthenticatedUser, usuario: str) -> bool:
+    return (actor.username or "").strip().casefold() == (usuario or "").strip().casefold()

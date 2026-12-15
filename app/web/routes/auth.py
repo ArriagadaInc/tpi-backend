@@ -14,6 +14,11 @@ _RATE_LIMIT_MESSAGE = "Demasiados intentos fallidos. Intenta nuevamente en unos 
 _UNAVAILABLE_MESSAGE = "Autenticacion no disponible. Revisa la configuracion del ambiente."
 _INVALID_MESSAGE = "Credenciales invalidas."
 
+# Marca de sesion que obliga a cambiar la clave antes de seguir usando el CRM
+# (CRM-USUARIOS-2-MODULO, AC-5). La fija el login cuando la clave es inicial o fue
+# restablecida por un Socio, y la quita /cambiar-clave al concretar el cambio.
+WEB_MUST_CHANGE_PASSWORD_KEY = "_tpi_web_must_change_password"  # noqa: S105
+
 
 def _resolve_auth_provider(request: Request):
     provider = getattr(request.app.state, "auth_provider", None)
@@ -87,6 +92,10 @@ async def login_submit(request: Request):
                 str(result.user.advisor_id) if result.user.advisor_id is not None else None
             ),
         }
+        if result.must_change_password:
+            # Clave inicial o restablecida: obligar al cambio antes de seguir (AC-5).
+            request.session[WEB_MUST_CHANGE_PASSWORD_KEY] = True
+            return RedirectResponse(url="/cambiar-clave", status_code=303)
         return RedirectResponse(url="/leads", status_code=303)
 
     if result.status == "unavailable":
