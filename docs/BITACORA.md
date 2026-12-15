@@ -55,6 +55,13 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Siguiente paso: migracion de usuarios (CRM-USUARIOS-1-MIGRACION), luego el modulo de usuarios para Socios
   (CRM-USUARIOS-2-MODULO) y CRM-CALIDAD-5-REFACTOR-DATOS.
 
+### 2026-12-15 - Docker Build en rojo: el pin de krb5-libs dejó de resolverse
+
+- Qué pasó: el `Docker Build` del PR de cierre de CRM-SEGURIDAD-1 (PR 198, solo registros del arnés) falló en `Build application image`: `apk add krb5-libs=1.22.3-r0` no se resolvió. Alpine 3.24 publicó `krb5-libs 1.22.4-r0` el 2026-12-15 a la 01:01 UTC y solo conserva la versión vigente. No lo causa el PR 198 ni el release de CRM-SEGURIDAD-1 (su publicación a ECR había pasado ese mismo build).
+- Comprobación: en pkgs.alpinelinux.org (rama v3.24, `main`, x86_64) los otros diez paquetes fijados (`libuuid 2.42.3-r1`, `zlib 1.4-r0`, `libcrypto3` y `libssl3 3.5.10-r0`, `musl` y `musl-utils 1.2.6-r3`, `busybox`, `busybox-binsh` y `ssl_client 1.37.0-r32`, `sqlite-libs 3.54.1-r0`) siguen vigentes.
+- Corrección: `Dockerfile` fija `krb5-libs=1.22.4-r0`; se actualizan `tests/security/test_app_image_supply_chain.py` y el diff esperado del control `Verify runtime Alpine package contracts` del CI, y se anota en `CHANGELOG.md`. Como en el PR 156, el pin puede volver a dejar de resolverse cuando Alpine publique otra versión.
+- Siguiente paso: tras mergear este PR, rehacer el PR de cierre de CRM-SEGURIDAD-1 sobre el `main` nuevo (la bitácora cambia en el mismo punto) y mergearlo. El próximo release que publique desde `main` ya construye la imagen.
+
 ### 2026-12-13 - CRM-SEGURIDAD-1: limite de intentos, cabeceras de seguridad y htmx propio (en desarrollo)
 
 - Titulo: CRM: limite de intentos de acceso, cabeceras de seguridad y htmx propio.
