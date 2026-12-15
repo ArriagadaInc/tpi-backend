@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-SEGURIDAD-1",
+  "created_at": "2026-12-14T00:15:59Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612140014-reviewer-sup82c720",
+  "reviewed_sha": "6c1df323ee98e67ae57e28166ebacd47ec2416ef",
+  "reviewed_tree": "3a9af6022ffe45ee9b6a2b8be838b430d1d61840",
+  "pr_number": 197,
+  "ci": {
+    "run_id": "49182740906",
+    "conclusion": "success",
+    "head_sha": "6c1df323ee98e67ae57e28166ebacd47ec2416ef",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "info",
+      "file": "app/security/login_guard.py",
+      "summary": "Corregido: el usuario se resume con sha256, is_blocked no crea entradas y las claves vencidas se descartan (login_guard.py:37-80); pruebas test_crm_seguridad_1.py:127-160 PASS.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-3",
+      "severity": "minor",
+      "file": "app/security/login_guard.py",
+      "summary": "El descarte de claves vencidas ocurre solo al volver a consultar la misma clave (_pruned_queue). Las claves de una IP o usuario que no regresa quedan retenidas hasta reiniciar el proceso (hasta 20 por IP, unos cientos de bytes cada una). Crecimiento lento y acotado por IP distintas, ya sin el vector de usernames de 1 MB.",
+      "required_action": "Barrido periodico de claves vencidas (por ejemplo cada N llamadas a record_failure) en una tarea futura; no bloquea esta."
+    },
+    {
+      "id": "F-2",
+      "severity": "info",
+      "file": "app/web/routes/auth.py",
+      "summary": "Si el proxy no es el de confianza por defecto, el limite por IP se compartiria entre usuarios; en DEV Caddy tiene IP fija 172.30.0.10.",
+      "required_action": "Confirmar en el smoke humano que un ingreso correcto funciona tras fallos de otra persona."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/security/login_guard.py:66-89 (5 por usuario+IP, 20 por IP, ventana 600 s, reset_user, sin limite por IP si es desconocida) y app/web/routes/auth.py (429 antes de authenticate, mensaje generico, record_failure solo con credenciales invalidas, reset al ingresar); pruebas test_crm_seguridad_1.py:73-190 y 127-160 PASS. Visual y desbloqueo real en DEV son del smoke humano.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/web/main.py y app/api/app.py con openapi_url=None; pruebas test_crm_seguridad_1.py:194 y :202 PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: middleware de cabeceras en app/web/main.py (CSP, X-Frame-Options DENY, nosniff, Referrer-Policy, HSTS solo en aws-dev/production, sin pisar la CSP de adjuntos); pruebas test_crm_seguridad_1.py:217-255 PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: sin scripts ni manejadores en linea; onerror movido a app/web/static/js/app.js; style-src con unsafe-inline para Agenda/Dashboard/htmx; pruebas test_crm_seguridad_1.py:294 y :301 PASS. Consola y claro/oscuro en DEV son del smoke humano.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: app/web/static/js/htmx.min.js y app/web/templates/base.html; huella sha384 en docs/BITACORA.md verificada por test_htmx_file_matches_the_documented_sha384; pruebas test_crm_seguridad_1.py:256-292 PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: 25 pruebas de tests/unit/test_crm_seguridad_1.py PASS en el worktree del SHA exacto; CI PR 197 en 6c1df32 con 6 jobs success (Tests con cobertura minima 85% y Lint & Format).",
+      "result": "PASS"
+    },
+    {
+      "name": "Rework F-1: el diff 80a89b0..6c1df32 solo toca login_guard.py y su prueba; sin cambios fuera de alcance.",
+      "result": "PASS"
+    },
+    {
+      "name": "Alcance: sin migraciones, librerias nuevas, deployment/, Dockerfile, .github/ ni compose; sin cambios en permisos, estados ni auditoria; sin claves ni datos personales en logs.",
+      "result": "PASS"
+    },
+    {
+      "name": "PR 197 MERGEABLE y abierto con head 6c1df32; arbol revisado 3a9af602.",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "El contador de intentos es en memoria y vale para una sola instancia (documentado en docs/BITACORA.md).",
+    "Retencion residual de claves de IP que no regresan (F-3, minor).",
+    "La CSP y la ausencia de errores en consola en todas las pantallas se confirman solo en DEV con el smoke humano (requires_human_acceptance)."
+  ]
+}

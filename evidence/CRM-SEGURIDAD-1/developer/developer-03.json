@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-SEGURIDAD-1",
+  "created_at": "2026-12-14T00:13:13Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612140002-developer-sup52a115",
+  "head_sha": "6c1df323ee98e67ae57e28166ebacd47ec2416ef",
+  "branch": "harness/CRM-SEGURIDAD-1-seguridad",
+  "pr_number": 197,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_crm_seguridad_1.py --no-cov -q -> 25 PASS (22 del desarrollo original + 3 del rework F-1). Regresion de las rutas afectadas: python -m pytest tests/unit/test_web_app.py tests/unit/test_public_api.py tests/unit/test_crm_ui3_static_cache.py tests/unit/test_simple_dev_auth.py tests/unit/test_attachments_web.py tests/unit/test_h3_3_7_theme.py --no-cov -q -> 180 PASS y 1 FAIL ajeno (test_web_app::test_typography_* por MIME del .woff2 en Windows). CI PR #197 sobre 6c1df32 (rework F-1): 6 jobs success (Lint & Format, Tests, Security Audit, Secret Scan, Docker Build, Release Tooling Validation); el job Tests corre con PostgreSQL y cobertura minima 85%.",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "app/security/login_guard.py cuenta fallos en memoria con ventana deslizante (por defecto 5 por (usuario, IP) o 20 por IP en 600 s, configurables por WEB_LOGIN_RATE_LIMIT_*); app/web/routes/auth.py consulta is_blocked ANTES de provider.authenticate y responde 429 con 'Demasiados intentos fallidos...' sin revelar si el usuario existe; record_failure solo en credenciales invalidas y reset_user al ingresar correcto. Robustez (rework F-1): la clave interna resume el usuario con sha256 (casefold), is_blocked no crea entradas al solo consultar (dict + .get en vez de defaultdict) y las claves vencidas o con cola vacia se descartan en cada consulta (_pruned_queue retira la clave cuando la cola queda vacia), de modo que un username de hasta 1 MB o muchas IP no retienen memoria. Pruebas: test_guard_blocks_after_max_user_ip_failures, test_guard_blocks_after_max_ip_failures_across_users, test_guard_reset_user_clears_its_counter, test_guard_releases_after_window, test_guard_unknown_ip_skips_global_ip_limit, test_guard_user_key_is_case_insensitive, test_guard_discards_expired_keys_after_window, test_guard_is_blocked_does_not_create_entries, test_guard_user_key_hashes_long_username_without_retaining_it, test_login_returns_429_after_failures_without_revealing_user, test_login_blocked_attempt_does_not_evaluate_password, test_login_correct_attempt_resets_the_counter y test_login_rate_limit_ignores_forwarded_for_from_untrusted_peer. El mensaje visual y el desbloqueo real en DEV son del smoke humano (requires_human_acceptance)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "app/web/main.py y app/api/app.py crean FastAPI con openapi_url=None ademas de docs_url/redoc_url=None, por lo que /openapi.json, /docs y /redoc responden 404 con o sin sesion. Pruebas: test_backoffice_openapi_docs_and_redoc_return_404 y test_public_api_openapi_docs_and_redoc_return_404."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Middleware en app/web/main.py anade a cada respuesta del backoffice Content-Security-Policy (script-src 'self'; style-src 'self' 'unsafe-inline'; sin scripts en linea ni de otros sitios), X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: same-origin y, solo en aws-dev/production, Strict-Transport-Security: max-age=31536000. La CSP propia de los adjuntos se conserva porque el middleware no pisa una cabecera ya presente (setdefault). Pruebas: test_backoffice_responses_carry_security_headers, test_backoffice_hsts_only_in_deployed_environment, test_apply_security_headers_preserves_existing_csp y test_web_csp_allows_inline_style_but_not_inline_or_external_scripts."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "La CSP permite style-src 'self' 'unsafe-inline' (necesario para los atributos style de Agenda/Dashboard y el estilo que htmx inyecta) y script-src 'self' (htmx y los JS propios desde /static); las plantillas no usan scripts en linea ni handlers inline (el unico onerror de lead_detail_panel.html se movio a un listener delegado en static/js/app.js, verificado en test_templates_have_no_inline_event_handlers y test_attachment_image_error_fallback_moved_to_app_js), por lo que acceso, leads, Tablero y «Ver mas», ficha, adjuntos, agenda, Estudio de pension y su PDF y dashboard siguen funcionando sin errores de CSP. La verificacion visual claro/oscuro y de la consola en DEV es del smoke humano (requires_human_acceptance)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "app/web/static/js/htmx.min.js contiene htmx 1.9.12 tomado de unpkg.com/htmx.org@1.9.12/dist/htmx.min.js sin modificar; base.html lo carga con versioned_static('js/htmx.min.js') y ya no referencia unpkg.com. Su huella sha384 (ba36f59596328099b3812c28c518206c21dc8dcd2b0765e842bc5e4d4432463ace9e50a862d6bcee22815aadc4b1d336) queda anotada en docs/BITACORA.md. Pruebas: test_htmx_is_served_from_static, test_htmx_file_matches_the_documented_sha384 (extrae la huella documentada y la compara con el archivo), test_no_template_loads_scripts_from_another_site y test_htmx_asset_has_a_content_version."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_seguridad_1.py (25 pruebas: 22 del desarrollo original + 3 del rework F-1) fallan sin cada cambio: ejercitan el guardia de intentos, el 429 del login, el 404 del esquema de rutas, las cabeceras/HSTS y la CSP, htmx local/sha384 y la robustez de memoria del guardia (claves vencidas, sin entradas al consultar y username largo resumido). Las pruebas existentes pasan sin cambios y el baseline de calidad no crece (no se agregan funciones fuera del alcance ni se bajan gates; la cobertura minima sigue en 85% y el CI queda verde)."
+    }
+  ],
+  "files_changed": [
+    "app/security/login_guard.py (nuevo: contador de fallos de login en memoria; rework F-1: clave resumida con sha256, sin entradas al consultar y descarte de claves vencidas)",
+    "app/config/settings.py (nuevos campos web_trusted_proxy_cidrs, web_login_rate_limit_requests, web_login_rate_limit_ip_requests, web_login_rate_limit_window_seconds con validacion de enteros positivos)",
+    "app/web/main.py (openapi_url=None; middleware de cabeceras de seguridad; app.state.login_attempt_guard)",
+    "app/web/routes/auth.py (limite de intentos en login_submit: 429 generico antes de evaluar la clave, reset en exito)",
+    "app/api/app.py (openapi_url=None en la API publica)",
+    "app/web/templates/base.html (htmx desde /static propio, sin unpkg.com)",
+    "app/web/templates/lead_detail_panel.html (se quita el onerror inline del adjunto en imagen)",
+    "app/web/static/js/app.js (listener delegado del fallback de imagen, sin handler inline)",
+    "app/web/static/js/htmx.min.js (nuevo: htmx 1.9.12 oficial sin modificar)",
+    "tests/unit/test_crm_seguridad_1.py (nuevo: 25 pruebas; 3 del rework F-1)",
+    "docs/BITACORA.md (entrada de desarrollo de la tarea con sha384 y notas de instancia unica)"
+  ],
+  "assumptions": [
+    "Base origin/main c870d47 (worktree creado desde origin/main al activar la tarea); el rework F-1 agrega un commit nuevo (6c1df32) encima del SHA revisado 80a89b0, sin reescribir historia publicada.",
+    "Sin migraciones, sin librerias Python nuevas, sin tocar deployment/, Dockerfile, .github/ ni el compose; el backoffice no recibe WEB_LOGIN_RATE_LIMIT_* ni WEB_TRUSTED_PROXY_CIDRS del compose, por lo que los valores por defecto viven en el codigo (5/20/600 y 172.30.0.10/32).",
+    "El contador de fallos es en memoria y vale para una sola instancia (documentado en docs/BITACORA.md); en un despliegue con mas de una instancia el limite no es global.",
+    "La IP real se resuelve con app/api/abuse.py:resolve_client_ip y WEB_TRUSTED_PROXY_CIDRS; si no se puede conocer (None/'unknown') no se aplica el limite global por IP para no dejar fuera a todos.",
+    "La clave del guardia resume el usuario con sha256(casefold) para acotar la memoria: la IP se conserva en claro (acotada, resuelta por resolve_client_ip) para distinguir (usuario, IP).",
+    "El middleware de cabeceras no pisa una cabecera ya presente (setdefault), asi se conserva la CSP propia de los adjuntos (default-src 'none' para PDF y default-src 'none'; sandbox para imagenes).",
+    "La CSP permite style-src 'unsafe-inline' porque Agenda y Dashboard usan atributos style con custom properties y htmx inyecta su propio <style> de indicador; script-src se mantiene 'self' (sin inline ni externos).",
+    "HSTS solo en aws-dev/production (normalized_app_env), para no romper el desarrollo local sobre HTTP.",
+    "Local (Windows) fallan 12 pruebas ajenas a la tarea: 11 de executive_dashboard requieren PostgreSQL local y 1 test_web_app::test_typography_* por MIME del .woff2 en Windows; en CI (Linux + PostgreSQL) pasan, como confirman los 6 jobs verdes del PR #197.",
+    "Sin datos personales reales en pruebas, evidencia ni capturas (fixtures ficticios).",
+    "La verificacion visual (mensaje 429 real, claro/oscuro y consola sin errores de CSP en DEV) es del smoke humano en VERIFYING, como exige la tarea (requires_human_acceptance). El hallazgo F-2 (info) tambien se confirma en ese smoke: un ingreso correcto sigue funcionando tras fallos de otra persona.",
+    "docs/BITACORA.md: entrada de desarrollo escrita por el Developer; la de cierre la genera el cierre automatico del Harness."
+  ],
+  "migrations_included": false
+}

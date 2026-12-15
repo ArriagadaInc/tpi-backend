@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-SEGURIDAD-1",
+  "created_at": "2026-12-14T00:02:15Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612132359-reviewer-supf40ffc",
+  "reviewed_sha": "80a89b03b5485d7bf1b534a1b7d8acb1263302af",
+  "reviewed_tree": "54b7f939e8193308330cfd53afa4b1b3c5e2968d",
+  "pr_number": 197,
+  "ci": {
+    "run_id": "49181019197",
+    "conclusion": "success",
+    "head_sha": "80a89b03b5485d7bf1b534a1b7d8acb1263302af",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "major",
+      "file": "app/security/login_guard.py",
+      "summary": "El guardia retiene memoria sin tope y sin sesion: _user_key incluye el usuario sin largo maximo (login_submit acepta campos de hasta 1 MB), is_blocked crea entradas en el defaultdict al solo consultar, y _prune vacia las colas pero nunca borra las claves. Cada ventana por IP deja hasta 20 claves retenidas para siempre.",
+      "required_action": "Descartar claves vencidas o con cola vacia, no crear entradas en is_blocked, acotar o resumir (hash) el usuario en la clave, y agregar una prueba que falle sin eso (claves retenidas tras vencer la ventana y con usuario muy largo)."
+    },
+    {
+      "id": "F-2",
+      "severity": "info",
+      "file": "app/web/routes/auth.py",
+      "summary": "Si el proxy no es el de confianza por defecto, la IP resuelta es la del par directo y el limite por IP se compartiria entre todos los usuarios. En DEV Caddy tiene la IP fija 172.30.0.10 (compose), asi que coincide; el smoke humano en DEV lo confirma.",
+      "required_action": "Verificar en el smoke humano que un ingreso correcto sigue funcionando tras fallos de otra persona."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/security/login_guard.py:36-65 (5 por usuario+IP, 20 por IP, ventana 600 s, reset_user) y app/web/routes/auth.py:75-80,90-100 (429 antes de authenticate, mensaje generico, record_failure solo en credenciales invalidas, reset en exito); pruebas test_crm_seguridad_1.py:73-190 PASS. Visual en DEV es del smoke humano.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/web/main.py:88 y app/api/app.py:29-31 con openapi_url=None; pruebas test_crm_seguridad_1.py:194 y :202 PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: app/web/main.py:38-70 y middleware en main.py:144-148 (CSP, X-Frame-Options DENY, nosniff, Referrer-Policy, HSTS solo en aws-dev/production, sin pisar la CSP de adjuntos); pruebas test_crm_seguridad_1.py:217-255 PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: sin scripts ni manejadores en linea en plantillas (busqueda en app/web: solo scripts con src propio); onerror movido a app/web/static/js/app.js:49-68; style-src permite unsafe-inline para Agenda/Dashboard/htmx; pruebas test_crm_seguridad_1.py:294 y :301 PASS. Consola y claro/oscuro en DEV son del smoke humano.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: app/web/static/js/htmx.min.js y app/web/templates/base.html:10; sha384 calculado en el worktree coincide con la huella de docs/BITACORA.md; pruebas test_crm_seguridad_1.py:256-292 PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: 22 pruebas nuevas PASS en el worktree del SHA exacto; CI PR 197 en 80a89b0 con 6 jobs success (incluye Tests con cobertura minima y Lint & Format).",
+      "result": "PASS"
+    },
+    {
+      "name": "Alcance: sin migraciones, librerias nuevas, deployment/, Dockerfile, .github/ ni compose; sin cambios en permisos, estados ni auditoria; sin claves ni datos personales en logs.",
+      "result": "PASS"
+    },
+    {
+      "name": "PR 197 MERGEABLE contra main; arbol revisado 54b7f939.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1 (robustez): el limite nuevo permite agotar la memoria del proceso sin autenticarse (ver F-1); la proteccion introduce un riesgo de disponibilidad.",
+      "result": "FAIL"
+    }
+  ],
+  "risks": [
+    "Hasta corregir F-1, un cliente anonimo puede agotar la memoria del backoffice con usuarios muy largos o muchas IP.",
+    "El contador de intentos es en memoria y vale para una sola instancia (documentado en docs/BITACORA.md).",
+    "La CSP y la ausencia de errores en consola en todas las pantallas (incluido el PDF del Estudio de pension) solo se confirman en DEV con el smoke humano (requires_human_acceptance)."
+  ]
+}
