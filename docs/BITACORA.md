@@ -40,7 +40,9 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   referenciaban al `subject` anterior (estudios sin lead, adjuntos y auditoria) dejan de asociarse a su identidad tras el despliegue.
   La migracion 013 no incluyo columna `subject` y la carga (`load_usuarios.py`) no lo conservo; preservar el subject historico exigiria
   una migracion nueva (clase D, fuera de esta tarea). No se cambia lo que cada perfil ve o hace; el impacto es de datos DEV sinteticos y
-  se declara para decision del humano antes de desplegar.
+  se declara para decision del humano antes de desplegar. Verificacion de solo lectura antes del gate (humano):
+  `scripts/sql/inspect_estudios_subject_continuity_readonly.sql` — cuenta las filas de `tpi.estudios_pension` cuyo
+  `creado_por_subject` no es un UUID de `tpi.usuarios`; si hay filas, hace falta una tarea previa (columna de subject historico).
 - Despliegue (para el Deployer/humano): confirmar en el postflight de DEV que TODOS los usuarios actuales (tecnicos incluidos) estan en
   `tpi.usuarios` antes de desplegar (los roles tecnicos ya los admite la migracion 013); comparar el secreto `tpi/dev/auth-users` con la
   tabla y recargar con `load_usuarios.py` lo que falte.
