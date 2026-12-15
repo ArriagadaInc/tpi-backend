@@ -42,6 +42,21 @@ _SELECT_USUARIO = """
 _DOMAIN_ERRORS = (UsuarioNotFoundError, UsuarioConflictError, UsuarioValidationError)
 
 
+def _session_version(value: Any) -> str:
+    """Version de sesion derivada de ``updated_at`` (sin secretos, comparable).
+
+    ``updated_at`` cambia en cada escritura de la fila (clave, perfil, baja), de modo
+    que una sesion abierta antes de un cambio de clave o de perfil deja de coincidir y
+    el guard de sesion la invalida (CRM-USUARIOS-3, AC-1). Se serializa como ISO para
+    poder guardarla en la cookie de sesion y compararla con la de cada peticion.
+    """
+    if value is None:
+        return ""
+    if hasattr(value, "isoformat"):
+        return str(value.isoformat())
+    return str(value)
+
+
 @contextmanager
 def _usuario_tx(operation: str) -> Generator[Any, None, None]:
     """Transaccion del modulo que conserva los errores de dominio.
@@ -124,7 +139,7 @@ class UsuarioRepository:
         devuelve ``None`` y el guard decide aparte como tratarlo.
         """
         query = """
-            SELECT activo, rol, debe_cambiar_clave, nombre, id_asesor
+            SELECT activo, rol, debe_cambiar_clave, nombre, id_asesor, updated_at
             FROM tpi.usuarios
             WHERE lower(usuario) = lower(%s)
             LIMIT 1
@@ -133,7 +148,11 @@ class UsuarioRepository:
             with conn.cursor() as cur:
                 cur.execute(query, (username.strip(),))
                 row = cur.fetchone()
-                return dict(row) if row else None
+                if row is None:
+                    return None
+                result = dict(row)
+                result["updated_at"] = _session_version(result.get("updated_at"))
+                return result
 
     @staticmethod
     def count_active_socios() -> int:
@@ -298,6 +317,10 @@ class UsuarioRepository:
             if row is None:
                 raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
             rol_anterior = row["rol"]
+            if rol_anterior in SOCIO_ROLES and rol not in SOCIO_ROLES:
+                # La regla del "ultimo Socio activo" se valida DENTRO de la transaccion
+                # (con bloqueo) tambien al cambiar el perfil (AC-6), igual que en la baja.
+                _ensure_active_socio_remaining(cur)
 
             id_asesor = row["id_asesor"]
             if asesor_rol is not None:
@@ -377,9 +400,11 @@ class UsuarioRepository:
                 UPDATE tpi.usuarios
                 SET password_hash = %s, debe_cambiar_clave = %s, updated_at = now()
                 WHERE id_usuario = %s
+                RETURNING updated_at
                 """,
                 (password_hash, not own, str(id_usuario)),
             )
+            updated = cur.fetchone()
             _insert_audit(
                 cur,
                 accion=accion,
@@ -388,7 +413,11 @@ class UsuarioRepository:
                 usuario=row["usuario"],
                 detalle_extra={"debe_cambiar_clave": not own},
             )
-        return {"id_usuario": str(row["id_usuario"]), "usuario": row["usuario"]}
+        return {
+            "id_usuario": str(row["id_usuario"]),
+            "usuario": row["usuario"],
+            "updated_at": _session_version(updated["updated_at"] if updated else None),
+        }
 
 
 def _ensure_username_available(cur: Any, usuario: str) -> None:

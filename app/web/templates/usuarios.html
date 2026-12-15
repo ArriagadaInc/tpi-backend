@@ -1,62 +1,70 @@
 {% extends "base.html" %}
+{% from "usuario_macros.html" import estado_chips %}
 {% block content %}
-  <div class="detail-page">
-    {% if flash_message %}
-      <div class="notice {% if flash_message.kind == 'error' %}alert-error{% else %}notice-soft{% endif %}">
-        {{ flash_message.message }}
-      </div>
-    {% endif %}
+  <section class="hero">
+    <div>
+      <p class="kicker">Administración</p>
+      <h1>Usuarios</h1>
+    </div>
+    <div class="hero-badges">
+      <span class="pill pill-muted">{{ users|selectattr('activo')|list|length }} activos</span>
+    </div>
+  </section>
 
-    <header class="sim-head">
-      <div class="sim-head-copy">
-        <p class="section-kicker">Administración</p>
-        <h2>Usuarios</h2>
-        <p class="sim-disclaimer">Da de alta y administra a los usuarios Socio, Coordinador y Runner.</p>
-      </div>
-    </header>
+  {% if flash_message %}
+    <div class="notice {% if flash_message.kind == 'error' %}alert-error{% else %}notice-soft{% endif %}" role="status">
+      {{ flash_message.message }}
+    </div>
+  {% endif %}
 
-    <section class="card">
-      <h3>Nuevo usuario</h3>
-      <form class="auth-form" method="post" action="/usuarios">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <label>
-          Nombre visible
-          <input name="nombre" type="text" maxlength="200" required autocomplete="off">
-        </label>
-        <label>
-          Usuario
-          <input name="usuario" type="text" maxlength="150" required autocomplete="off">
-        </label>
-        <label>
-          Perfil
-          <select name="perfil" required>
-            {% for key, label in profiles %}
-              <option value="{{ key }}">{{ label }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          Clave inicial
-          <input name="clave" type="password" minlength="10" required autocomplete="new-password">
-        </label>
+  <details class="card user-new" {% if flash_message and flash_message.kind == 'error' %}open{% endif %}>
+    <summary>Nuevo usuario</summary>
+    <form class="filters-grid user-form" method="post" action="/usuarios">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>
+        Nombre visible
+        <input name="nombre" type="text" maxlength="200" required autocomplete="off">
+      </label>
+      <label>
+        Usuario
+        <input name="usuario" type="text" maxlength="150" required autocomplete="off">
+      </label>
+      <label>
+        Perfil
+        <select name="perfil" required>
+          <option value="" selected disabled>Elige un perfil</option>
+          {% for key, label in profiles %}
+            <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Clave inicial
+        <input name="clave" type="password" minlength="10" required autocomplete="new-password">
+      </label>
+      <div class="user-actions">
         <button class="primary" type="submit">Crear usuario</button>
-      </form>
-    </section>
+        <span class="user-hint">La clave tiene 10 caracteres como mínimo y se cambia al entrar por primera vez.</span>
+      </div>
+    </form>
+  </details>
 
-    {% if load_error %}
-      <div class="alert alert-error">{{ load_error }}</div>
-    {% elif not users %}
-      <section class="card empty-detail">
-        <h3>Aún no hay usuarios.</h3>
-      </section>
-    {% else %}
-      <section class="card">
+  {% if load_error %}
+    <div class="alert alert-error">{{ load_error }}</div>
+  {% else %}
+    <section class="card board">
+      {% if not users %}
+        <div class="empty-state">
+          <h3>Aún no hay usuarios</h3>
+          <p>Crea el primero con «Nuevo usuario».</p>
+        </div>
+      {% else %}
         <div class="table-wrap">
-          <table class="board-table wizard-table">
+          <table class="board-table users-table">
             <thead>
               <tr>
-                <th>Usuario</th>
                 <th>Nombre</th>
+                <th>Usuario</th>
                 <th>Perfil</th>
                 <th>Estado</th>
                 <th><span class="sr-only">Acciones</span></th>
@@ -65,61 +73,17 @@
             <tbody>
               {% for u in users %}
                 <tr>
+                  <td><a class="lead-link" href="/usuarios/{{ u.id_usuario }}">{{ u.nombre }}</a></td>
                   <td>{{ u.usuario }}</td>
-                  <td>{{ u.nombre }}</td>
-                  <td>{{ u.profile_label }}</td>
-                  <td>
-                    {% if u.activo %}
-                      <span class="pill pill-muted">Activo</span>
-                    {% else %}
-                      <span class="pill pill-muted">Inactivo</span>
-                    {% endif %}
-                    {% if u.debe_cambiar_clave %}
-                      <span class="pill pill-muted">Debe cambiar clave</span>
-                    {% endif %}
-                  </td>
-                  <td>
-                    <div class="sim-row-actions">
-                      {% if u.activo %}
-                        <a class="sim-row-action" href="/usuarios/{{ u.id_usuario }}/baja">Dar de baja</a>
-                        <details class="estudio-delete-confirm">
-                          <summary class="sim-row-action">Cambiar perfil</summary>
-                          <div class="estudio-delete-body">
-                            <form method="post" action="/usuarios/{{ u.id_usuario }}/perfil">
-                              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                              <select name="perfil" aria-label="Perfil de {{ u.usuario }}">
-                                {% for key, label in profiles %}
-                                  <option value="{{ key }}" {% if key == u.profile_key %}selected{% endif %}>{{ label }}</option>
-                                {% endfor %}
-                              </select>
-                              <button class="sim-row-action" type="submit">Guardar</button>
-                            </form>
-                          </div>
-                        </details>
-                        <details class="estudio-delete-confirm">
-                          <summary class="sim-row-action">Restablecer clave</summary>
-                          <div class="estudio-delete-body">
-                            <form method="post" action="/usuarios/{{ u.id_usuario }}/clave">
-                              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                              <input name="clave" type="password" minlength="10" required autocomplete="new-password" placeholder="Nueva clave">
-                              <button class="sim-row-action" type="submit">Guardar</button>
-                            </form>
-                          </div>
-                        </details>
-                      {% else %}
-                        <form method="post" action="/usuarios/{{ u.id_usuario }}/reactivar">
-                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                          <button class="sim-row-action" type="submit">Reactivar</button>
-                        </form>
-                      {% endif %}
-                    </div>
-                  </td>
+                  <td>{{ u.profile_label if u.profile_key else 'Cuenta técnica' }}</td>
+                  <td>{{ estado_chips(u) }}</td>
+                  <td><a class="row-link" href="/usuarios/{{ u.id_usuario }}">Gestionar</a></td>
                 </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-      </section>
-    {% endif %}
-  </div>
+      {% endif %}
+    </section>
+  {% endif %}
 {% endblock %}

@@ -22,6 +22,19 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-15 - Harness: tarea CRM-USUARIOS-3-AJUSTES (sesiones, cambio de clave y mantencion de usuarios)
+
+- Titulo: CRM: cerrar sesiones al cambiar la clave y rediseñar la mantención de usuarios. Clase A (version-only), sin migraciones ni cambios en `deployment/`.
+- Rama/PR: `harness/CRM-USUARIOS-3-AJUSTES-usuarios-ajustes`.
+- AC-1 (cierre de sesiones): `tpi.usuarios.updated_at` actua como version de sesion. El login guarda esa version en la cookie (`AuthenticationResult.session_version`), el guard de sesion (`_SessionGuardMiddleware`) la compara en cada peticion y cierra la sesion cuando la clave o el perfil cambiaron despues del login. `/cambiar-clave` refresca la version de la sesion que concreta el cambio, de modo que solo esa sesion sigue valida y las demas abiertas dejan de servir; las sesiones abiertas antes de este despliegue (sin version guardada) tambien se invalidan.
+- AC-2 (cambio de la propia clave): `/cambiar-clave` pide la clave actual y la nueva dos veces. El servicio verifica la actual contra el hash Argon2id (fallo -> `UsuarioCurrentPasswordError`) y las nuevas entre si; si algo no coincide no cambia nada. Un fallo de clave actual cuenta para el bloqueo de ingreso (mismo `LoginAttemptGuard` que el login).
+- AC-3 (barra uniforme): todas las pantallas con sesion reciben `can_view_executive_dashboard`; se agrega el acceso «Cambiar clave» (llave) en la barra; el login rotula el campo como «Usuario».
+- AC-4/AC-5 (mantencion de usuarios): se reproduce `docs/ui/referencia/usuarios1/` — lista con encabezado como Leads, alta plegada sin perfil preelegido, chips de estado por tono y una sola accion «Gestionar»; nueva ficha `GET /usuarios/{id_usuario}` (solo Socios, 403 al resto, 404 si no existe) con perfil, clave y baja/reactivacion; los cambios de perfil/clave/reactivacion vuelven a la ficha y la baja a la lista.
+- AC-6 (ultimo Socio en la misma transaccion): la regla de no dejar el CRM sin un Socio activo se valida con `FOR UPDATE` DENTRO de `UsuarioRepository.change_profile` (igual que en la baja), no en el servicio.
+- Interfaz: nuevo `app/web/templates/usuario_ficha.html`, `usuario_macros.html` y el bloque `usuarios.bloque.css` (solo tokens, al final de `app.css`); se reemplazan `usuarios.html`, `usuario_baja.html` y `cambiar_clave.html`; se agrega el acceso de clave en `base.html` y se rota el login. `scripts/ui_css_audit.py`: no suben los valores distintos (solo aumenta la cantidad de reglas 722 -> 761).
+- Pruebas: `tests/unit/test_usuarios_*` cubren la invalidacion por version, el cambio de clave con actual/doble, la ficha 403/404 y la regla del ultimo Socio dentro de la transaccion.
+- Impacto declarado: al desplegar, las sesiones abiertas antes del cambio piden ingresar de nuevo (por la version de sesion ausente en esas cookies).
+
 ### 2026-12-15 - Harness: tarea CRM-USUARIOS-2-MODULO cerrada (DONE)
 
 - Titulo: CRM: módulo de usuarios para los Socios (alta, baja, perfil y clave)

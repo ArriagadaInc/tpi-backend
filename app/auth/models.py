@@ -88,8 +88,14 @@ class AuthenticationResult:
     ``must_change_password`` is only meaningful when ``status == "authenticated"``:
     the user entered with an initial or reset password and must change it on entry
     (CRM-USUARIOS-2-MODULO, AC-5).
+
+    ``session_version`` is the version of the user's session token (derived from
+    ``tpi.usuarios.updated_at``); the web layer stores it in the session cookie and
+    the session guard compares it on every request to invalidate sessions opened
+    before a password/profile change (CRM-USUARIOS-3, AC-1).
     """
 
     status: Literal["authenticated", "invalid", "unavailable"]
     user: AuthenticatedUser | None = None
     must_change_password: bool = False
+    session_version: str | None = None

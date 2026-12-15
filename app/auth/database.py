@@ -78,6 +78,7 @@ class DatabaseAuthProvider(AuthProvider):
             status="authenticated",
             user=user,
             must_change_password=bool(row["debe_cambiar_clave"]),
+            session_version=_session_version(row.get("updated_at")),
         )
 
     def _verify_dummy(self, password: str) -> None:
@@ -100,3 +101,17 @@ def _parse_uuid(value: object) -> UUID | None:
         return UUID(str(value))
     except (ValueError, TypeError, AttributeError):
         return None
+
+
+def _session_version(value: object) -> str:
+    """Version de sesion derivada de ``updated_at`` (ISO, sin secretos).
+
+    Debe coincidir con la que ``UsuarioRepository.session_state`` expone para la
+    misma fila: el guard de sesion compara ambas en cada peticion y cierra la sesion
+    cuando la clave o el perfil cambiaron despues del login.
+    """
+    if value is None:
+        return ""
+    if hasattr(value, "isoformat"):
+        return str(value.isoformat())
+    return str(value)

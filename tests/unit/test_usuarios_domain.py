@@ -8,6 +8,7 @@ inicial/restablecida viaja en el resultado y la base caida devuelve ``unavailabl
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
@@ -129,6 +130,24 @@ def test_authenticate_valido(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.user.username == "socio.uno"
     assert result.user.role == "ceo"
     assert result.must_change_password is False
+
+
+def test_authenticate_establece_session_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    # La version de sesion viaja en el resultado (ISO de updated_at) para que el login
+    # la guarde en la cookie y el guard invalide las sesiones abiertas antes de un
+    # cambio de clave o de perfil (CRM-USUARIOS-3, AC-1).
+    now = datetime(2026, 12, 15, 20, 0, tzinfo=UTC)
+    monkeypatch.setattr(
+        UsuarioRepository,
+        "find_by_username",
+        staticmethod(lambda username: _row(updated_at=now)),
+    )
+    result = _provider(_row(updated_at=now), _FakeHasher()).authenticate(
+        "socio.uno", "clave-correcta"
+    )
+
+    assert result.status == "authenticated"
+    assert result.session_version == now.isoformat()
 
 
 def test_authenticate_clave_incorrecta_es_invalid(monkeypatch: pytest.MonkeyPatch) -> None:
