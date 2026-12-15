@@ -528,7 +528,7 @@ Notas:
 ### `tpi.usuarios` (tabla de la migracion 013)
 
 Tabla nueva que guarda los usuarios del backoffice (CRM) para administrarlos desde la
-aplicacion. Contrato versionado:
+aplicacion. Contrato versionado (aplicada en AWS DEV el 2026-12-15):
 
 - `scripts/sql/013_create_usuarios.sql`
 - `scripts/init_test_database.py`
@@ -562,6 +562,12 @@ Notas:
   crear y desactivar asesores.
 - La carga de los usuarios actuales la hace el humano con `scripts/load_usuarios.py` (conserva la
   huella de la configuracion, sin duplicar).
+- **Aplicada en AWS RDS DEV el 2026-12-15** (change_class D, Human Gate): tabla creada y verificada (columnas,
+  restricciones, indice y privilegios); `tpi_app` con `SELECT, INSERT, UPDATE` sobre `tpi.usuarios` y sobre
+  `tpi.asesores`, sin `DELETE`.
+- **Cargada el 2026-12-15** con los 7 usuarios de la configuracion (2 `advisor`, 2 `coordinator`, 1 `ceo`, 1 `cto` y
+  1 `tester`), con su huella tal cual. La aplicacion todavia no lee la tabla (sigue con `AUTH_USERS_JSON`) hasta
+  `CRM-USUARIOS-2-MODULO`.
 
 ## Mapa de relaciones y orden de dependencias
 

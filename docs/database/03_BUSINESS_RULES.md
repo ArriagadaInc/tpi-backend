@@ -178,6 +178,9 @@ Nota operativa:
   `tpi.usuarios`.
 - Para crear y desactivar asesores, `tpi_app` recibe `INSERT` y `UPDATE` sobre `tpi.asesores` (se suman
   al `SELECT` existente); sigue sin `DELETE`.
+- Estado actual: la tabla se aplico y se cargo con los usuarios de la configuracion el 2026-12-15, pero la aplicacion sigue
+  autenticando con `AUTH_USERS_JSON` hasta `CRM-USUARIOS-2-MODULO`. Hasta entonces el secreto manda y la tabla queda
+  desactualizada si se cambian usuarios con `scripts/dev_usuarios.py`.
 
 ## Trabajo futuro aun no implementado
 

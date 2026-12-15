@@ -13,107 +13,19 @@
     "deployer": null
   },
   "worktrees": [],
-  "updated_at": "2026-12-15T15:52:34Z",
+  "updated_at": "2026-12-15T17:42:46Z",
   "last_transition": {
-    "at": "2026-12-15T15:52:34Z",
+    "at": "2026-12-15T17:42:46Z",
     "transition": "close",
     "event": "close",
     "from": "DONE",
     "to": "IDLE",
     "actor": "system",
     "runtime": "claude",
-    "session_id": "claude-202612151550-deployer-sup34fabe",
+    "session_id": "claude-202612151741-deployer-sup8b6a2c",
     "evidence": null
   },
   "history": [
-    {
-      "at": "2026-12-13T19:17:09Z",
-      "transition": "close",
-      "event": "close",
-      "from": "DONE",
-      "to": "IDLE",
-      "actor": "system",
-      "runtime": "claude",
-      "session_id": "claude-202612131915-deployer-supe63d44",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-13T21:56:37Z",
-      "transition": "activate_task",
-      "event": "activate_task",
-      "from": "IDLE",
-      "to": "NEW",
-      "actor": "human",
-      "runtime": null,
-      "session_id": null,
-      "evidence": null
-    },
-    {
-      "at": "2026-12-13T23:19:56Z",
-      "transition": "start_development",
-      "event": "start_development",
-      "from": "NEW",
-      "to": "DEVELOPING",
-      "actor": "developer",
-      "runtime": "other",
-      "session_id": "other-202612132314-developer-sup4b2ff9",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-13T23:59:37Z",
-      "transition": "submit_for_review",
-      "event": "submit_for_review",
-      "from": "DEVELOPING",
-      "to": "READY_FOR_REVIEW",
-      "actor": "developer",
-      "runtime": "other",
-      "session_id": "other-202612132314-developer-sup4b2ff9",
-      "evidence": "evidence/CRM-SEGURIDAD-1/developer/developer-02.json"
-    },
-    {
-      "at": "2026-12-14T00:00:24Z",
-      "transition": "start_review",
-      "event": "start_review",
-      "from": "READY_FOR_REVIEW",
-      "to": "REVIEWING",
-      "actor": "reviewer",
-      "runtime": "claude",
-      "session_id": "claude-202612132359-reviewer-supf40ffc",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-14T00:02:26Z",
-      "transition": "review_reject",
-      "event": "review_reject",
-      "from": "REVIEWING",
-      "to": "REVIEW_REJECTED",
-      "actor": "reviewer",
-      "runtime": "claude",
-      "session_id": "claude-202612132359-reviewer-supf40ffc",
-      "evidence": "evidence/CRM-SEGURIDAD-1/reviewer/review-02.json"
-    },
-    {
-      "at": "2026-12-14T00:03:20Z",
-      "transition": "resume_development",
-      "event": "resume_development",
-      "from": "REVIEW_REJECTED",
-      "to": "DEVELOPING",
-      "actor": "developer",
-      "runtime": "other",
-      "session_id": "other-202612140002-developer-sup52a115",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-14T00:13:54Z",
-      "transition": "submit_for_review",
-      "event": "submit_for_review",
-      "from": "DEVELOPING",
-      "to": "READY_FOR_REVIEW",
-      "actor": "developer",
-      "runtime": "other",
-      "session_id": "other-202612140002-developer-sup52a115",
-      "evidence": "evidence/CRM-SEGURIDAD-1/developer/developer-03.json"
-    },
     {
       "at": "2026-12-14T00:14:37Z",
       "transition": "start_review",
@@ -244,6 +156,94 @@
       "actor": "system",
       "runtime": "claude",
       "session_id": "claude-202612151550-deployer-sup34fabe",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-15T16:41:34Z",
+      "transition": "activate_task",
+      "event": "activate_task",
+      "from": "IDLE",
+      "to": "NEW",
+      "actor": "human",
+      "runtime": null,
+      "session_id": null,
+      "evidence": null
+    },
+    {
+      "at": "2026-12-15T16:48:16Z",
+      "transition": "start_development",
+      "event": "start_development",
+      "from": "NEW",
+      "to": "DEVELOPING",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612151641-developer-sup0c3ff2",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-15T17:38:04Z",
+      "transition": "submit_for_review",
+      "event": "submit_for_review",
+      "from": "DEVELOPING",
+      "to": "READY_FOR_REVIEW",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612151652-developer-supd7b6f9",
+      "evidence": "evidence/CRM-USUARIOS-1-MIGRACION/developer/developer-01.json"
+    },
+    {
+      "at": "2026-12-15T17:38:59Z",
+      "transition": "start_review",
+      "event": "start_review",
+      "from": "READY_FOR_REVIEW",
+      "to": "REVIEWING",
+      "actor": "reviewer",
+      "runtime": "claude",
+      "session_id": "claude-202612151738-reviewer-sup8eda1f",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-15T17:40:56Z",
+      "transition": "review_approve",
+      "event": "review_approve",
+      "from": "REVIEWING",
+      "to": "REVIEW_APPROVED",
+      "actor": "reviewer",
+      "runtime": "claude",
+      "session_id": "claude-202612151738-reviewer-sup8eda1f",
+      "evidence": "evidence/CRM-USUARIOS-1-MIGRACION/reviewer/review-01.json"
+    },
+    {
+      "at": "2026-12-15T17:41:41Z",
+      "transition": "start_merge",
+      "event": "start_merge",
+      "from": "REVIEW_APPROVED",
+      "to": "MERGING",
+      "actor": "deployer",
+      "runtime": "claude",
+      "session_id": "claude-202612151741-deployer-sup8b6a2c",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-15T17:42:42Z",
+      "transition": "merged_no_deploy",
+      "event": "merged",
+      "from": "MERGING",
+      "to": "DONE",
+      "actor": "deployer",
+      "runtime": "claude",
+      "session_id": "claude-202612151741-deployer-sup8b6a2c",
+      "evidence": "evidence/CRM-USUARIOS-1-MIGRACION/deployment/merge-01.json"
+    },
+    {
+      "at": "2026-12-15T17:42:46Z",
+      "transition": "close",
+      "event": "close",
+      "from": "DONE",
+      "to": "IDLE",
+      "actor": "system",
+      "runtime": "claude",
+      "session_id": "claude-202612151741-deployer-sup8b6a2c",
       "evidence": null
     }
   ]
