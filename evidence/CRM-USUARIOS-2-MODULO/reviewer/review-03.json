@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-USUARIOS-2-MODULO",
+  "created_at": "2026-12-15T21:36:37Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612152134-reviewer-sup0e7379",
+  "reviewed_sha": "67f482041fcf4ad15ace5c94a0098e67cfbd357d",
+  "reviewed_tree": "a2bf069760c0383148d49617a469c2055842b62a",
+  "pr_number": 202,
+  "ci": {
+    "run_id": "49645047403",
+    "conclusion": "success",
+    "head_sha": "67f482041fcf4ad15ace5c94a0098e67cfbd357d",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-6",
+      "severity": "info",
+      "file": "app/auth/database.py",
+      "summary": "El subject pasa a ser el UUID de tpi.usuarios; para los no Socios los estudios, adjuntos y auditoria previos referenciados por el subject anterior dejan de asociarse a su identidad. El Developer lo declaro en docs/BITACORA.md, docs/database/05_SECURITY_ACCESS.md y en la docstring, y aporto scripts/sql/inspect_estudios_subject_continuity_readonly.sql. Preservar el subject exige una migracion nueva (clase D), fuera de esta tarea.",
+      "required_action": "El humano debe aceptar el impacto y correr la verificacion de solo lectura antes del gate de despliegue; si hay filas afectadas, abrir tarea previa."
+    },
+    {
+      "id": "F-5",
+      "severity": "info",
+      "file": "app/auth/__init__.py",
+      "summary": "El despliegue depende de que todos los usuarios actuales, tecnicos incluidos, esten en tpi.usuarios.",
+      "required_action": "Confirmar en el postflight de DEV y recargar con load_usuarios.py lo que falte antes de desplegar."
+    },
+    {
+      "id": "F-8",
+      "severity": "info",
+      "file": "app/web/main.py",
+      "summary": "El guard de sesion no invalida si el usuario no existe en tpi.usuarios (la baja no borra) y deja pasar si falta configuracion de base; es coherente con el diseno y con las pruebas, pero depende de la carga previa.",
+      "required_action": "Ninguna; observacion para la aceptacion humana en DEV."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/web/routes/usuarios.py (is_superuser + 403 y validacion CSRF en cada POST), base.html enlace solo para Socio; tests/unit/test_usuarios_web.py (403 advisor, enlace oculto, CSRF requerido); suite local 83 passed y CI Tests PASS.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: usuario_service.py create_user y usuario_repository.py create_user (usuario + asesor de cartera + auditoria en una transaccion); test_usuarios_service.py::test_create_user_mapea_perfil_a_rol_y_asesor y test_usuarios_repository.py.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: usuario_repository.py set_activo (UPDATE sin DELETE, asesor inactivo, idempotente sin auditoria: test_set_activo_baja_ya_inactivo_no_audita); change_profile conserva asesor inactivo para baja (test_change_profile_usuario_inactivo_conserva_asesor_inactivo) y el servicio rechaza cambiar el perfil de un inactivo (test_change_profile_rechaza_usuario_dado_de_baja); app/web/main.py _SessionGuardMiddleware invalida la sesion en la siguiente peticion (test_sesion_de_usuario_dado_de_baja_se_invalida). F-2 corregido.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: portfolio_counts + usuario_baja.html muestran leads y reuniones (test_baja_confirm_muestra_cartera); auto-baja bloqueada (test_deactivate_no_se_puede_a_si_mismo); ultimo Socio validado dentro de la transaccion con FOR UPDATE en usuario_repository.py::_ensure_active_socio_remaining (test_set_activo_ultima_baja_socio_se_bloquea) y en change_profile (test_change_profile_no_deja_sin_socio_activo, test_change_profile_no_puede_cambiar_propio_perfil). F-1 corregido.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: usuario_service.py change_profile, reset_password, change_own_password con minimo 10; _SessionGuardMiddleware lee debe_cambiar_clave vigente y fuerza /cambiar-clave (tests de web y test_set_password_actualiza_y_marca_debe_cambiar).",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: app/auth/database.py Argon2id, verifica el hash tambien para inactivos (test_authenticate_usuario_inactivo_verifica_el_hash), base caida devuelve unavailable; auditoria con autor y fecha en cada accion (_insert_audit) sin registrar la clave.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: 83 pruebas del modulo pasan localmente en el worktree del SHA exacto; CI Tests con cobertura minima 85 PASS en 67f4820; hay pruebas que fallan sin las reglas de F-1, F-2, F-4 y F-7.",
+      "result": "PASS"
+    },
+    {
+      "name": "Restriccion BITACORA: docs/BITACORA.md agrega la entrada de CRM-USUARIOS-2-MODULO y corrige la linea de la aplicacion que aun no leia tpi.usuarios (F-3 corregido).",
+      "result": "PASS"
+    },
+    {
+      "name": "Restriccion no cambiar lo que cada perfil ve o hace: impacto de identidad (subject) declarado y delegado a aceptacion humana (F-6, info); sin librerias nuevas, sin migraciones ni cambios en deployment/; sin datos reales ni secretos.",
+      "result": "PASS"
+    },
+    {
+      "name": "CI PR 202 en el SHA exacto 67f4820: 6 jobs success; PR abierto, mergeStateStatus CLEAN; arbol revisado a2bf0697.",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "El subject cambia a UUID: los no Socios pueden perder la asociacion con estudios previos; requiere verificacion read-only y aceptacion humana antes del despliegue.",
+    "Cambia la forma de entrar al CRM: depende de la carga previa de todos los usuarios en tpi.usuarios en DEV; probar en DEV con los tres perfiles."
+  ]
+}

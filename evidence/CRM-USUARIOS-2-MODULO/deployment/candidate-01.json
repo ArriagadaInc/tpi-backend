@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "kind": "candidate",
+  "task_id": "CRM-USUARIOS-2-MODULO",
+  "created_at": "2026-12-15T21:52:15Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612152137-deployer-sup8cf786",
+  "release_sha": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "environment": "tpi-backoffice-dev-green",
+  "publish_run": {
+    "run_id": 49654189960,
+    "conclusion": "success",
+    "status": "completed",
+    "head_sha": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+    "source_sha": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+    "workflow": "Publish immutable DEV images to ECR",
+    "url": "https://github.com/ArriagadaInc/tpi-backend/actions/runs/49654189960",
+    "event": "workflow_dispatch",
+    "jobs": "7/7 completed/success",
+    "artifact": {
+      "name": "tpi-dev-ecr-91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+      "manifest_runtime_git_sha": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+      "generated_at": "2026-12-15T21:49:14Z"
+    },
+    "note": "Un unico dispatch para el release SHA. El desplegable es el bundle domain-locked construido localmente con los digests del manifest; el zip del artifact (topologia sin dominios fijados) no se usa."
+  },
+  "images": {
+    "app": {
+      "repository": "tpi-dev-app",
+      "digest": "sha256:eef8738bfa5b911805e7d3b1110493af5985550e6c23fdc61a2e62eb1a4313da",
+      "tag": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+      "scan": {
+        "status": "COMPLETE",
+        "completed_at": "2026-12-15T21:48:54Z",
+        "critical": 0,
+        "high": 0
+      }
+    },
+    "caddy": {
+      "repository": "tpi-dev-caddy",
+      "digest": "sha256:a2f4db5ef4a8c592e4abb513ebd6b73c102f701a5e8c394f5aa849bcd38eb74e",
+      "tag": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+      "scan": {
+        "status": "COMPLETE",
+        "completed_at": "2026-12-15T21:48:56Z",
+        "critical": 0,
+        "high": 0
+      }
+    }
+  },
+  "bundle": {
+    "sha256": "06649bc579b473d0e6e8b89193a6d4a7fdc409d122a94316b468596d0124851e",
+    "checksum_sha256_b64": "BmSbxXm0c9Dm6LiRk6bUp/3ECdEiqUMWtGhZbQEkhR4=",
+    "artifact_type": "domain-locked",
+    "reproducible": true,
+    "size_bytes": 4917,
+    "entries": [
+      "docker-compose.yml"
+    ],
+    "path": ".harness-release/h3-crm-usuarios-2-91359c6-domainlocked-r1.zip",
+    "builder_manifest": ".harness-release/h3-crm-usuarios-2-91359c6-domainlocked-r1.manifest.json",
+    "runtime_git_sha": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+    "reverification": "Segunda construccion independiente con los mismos digests: sha256 identico. git diff HEAD..origin/main sobre deployment/ vacio: template y constructor identicos a los del release SHA. Arbol del release a2bf0697 == arbol revisado."
+  },
+  "s3": {
+    "bucket": "elasticbeanstalk-us-east-2-821656895812",
+    "key": "tpi-backoffice/dev-releases/h3-crm-usuarios-2-91359c6-domainlocked-r1/06649bc579b473d0e6e8b89193a6d4a7fdc409d122a94316b468596d0124851e.zip",
+    "checksum_sha256": "BmSbxXm0c9Dm6LiRk6bUp/3ECdEiqUMWtGhZbQEkhR4=",
+    "checksum_type": "FULL_OBJECT",
+    "version_id": null,
+    "content_length": 4917,
+    "etag": "5c93191d91bfe88d0651a82fb32f7764",
+    "server_side_encryption": "AES256",
+    "if_none_match": "*",
+    "key_absent_before_put": true,
+    "absence_check": "describe-application-versions previo devolvio lista vacia para el label; put-object con --if-none-match * (key nueva, content-addressed) aceptado.",
+    "post_put_head_object": "ChecksumSHA256 BmSbxXm0c9Dm6LiRk6bUp/3ECdEiqUMWtGhZbQEkhR4= (== base64 del sha256 del bundle local), ContentLength 4917, FULL_OBJECT."
+  },
+  "application_version": {
+    "label": "h3-crm-usuarios-2-91359c6-domainlocked-r1",
+    "status": "UNPROCESSED",
+    "created_at": "2026-12-15T21:51:21Z",
+    "flags": "--no-process --no-auto-create-application",
+    "label_absent_before_create": true,
+    "source_bundle": {
+      "bucket": "elasticbeanstalk-us-east-2-821656895812",
+      "key": "tpi-backoffice/dev-releases/h3-crm-usuarios-2-91359c6-domainlocked-r1/06649bc579b473d0e6e8b89193a6d4a7fdc409d122a94316b468596d0124851e.zip"
+    },
+    "source_bundle_matches_s3": true
+  },
+  "environment_observed": {
+    "version_label": "h3-crm-seguridad-1-f5bab10-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-15T15:19:32Z",
+    "platform": "64bit Amazon Linux 2023 v4.13.6 running Docker",
+    "caller_account": "821656895812",
+    "note": "Observado al inicio del preflight. CodePipeline tpi-backoffice-dev-promotion: transicion inbound de Promote deshabilitada."
+  },
+  "lkg": {
+    "version_label": "h3-crm-seguridad-1-f5bab10-domainlocked-r1",
+    "status": "UNPROCESSED",
+    "release_sha": "f5bab10a752369cafd393db4c37751099bc38744",
+    "images": [
+      {
+        "repository": "tpi-dev-app",
+        "digest": "sha256:6c60fad06bcbd4ae30437dc52093f728e2fb20b6c086109331cadc7a8245f5d6",
+        "present": true
+      },
+      {
+        "repository": "tpi-dev-caddy",
+        "digest": "sha256:55cb78e8270ba0624b7b303b6e95a34220c63ff1e81be355bbcbbf62412d94ee",
+        "present": true
+      }
+    ],
+    "option_settings_required": false,
+    "source_bundle": {
+      "bucket": "elasticbeanstalk-us-east-2-821656895812",
+      "key": "tpi-backoffice/dev-releases/h3-crm-seguridad-1-f5bab10-domainlocked-r1/3ea9f6b87f195ec50f89d02a26c2d74a258abadceb672da74d69e6dd428d879a.zip",
+      "checksum_sha256": "Pqn2uH8ZXsUPidAqJsLXSiWKutzrZy2nTWnm3UKNh5o=",
+      "bundle_sha256": "3ea9f6b87f195ec50f89d02a26c2d74a258abadceb672da74d69e6dd428d879a",
+      "content_length": 4917
+    },
+    "digests_source": "evidence/CRM-SEGURIDAD-1/deployment/candidate-01.json; re-verificados en esta sesion: ECR describe-images (ACTIVE, ambos digests) y AV SourceBundle (describe-application-versions, key coincide).",
+    "selected_by": "observacion de describe-environments en el preflight (no por timestamp ni por documento)"
+  },
+  "smoke_plan": [
+    {
+      "name": "public_https",
+      "method": "GET",
+      "url": "https://dev.tupensioninteligente.cl/",
+      "expect_status": 200
+    },
+    {
+      "name": "backoffice_login",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/login",
+      "expect_status": 200
+    },
+    {
+      "name": "api_catalogs",
+      "method": "GET",
+      "url": "https://dev.tupensioninteligente.cl/api/v1/catalogs",
+      "expect_status": 200
+    },
+    {
+      "name": "leads_requires_auth",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/leads",
+      "expect": "redirect a /login o 401/403"
+    },
+    {
+      "name": "usuarios_requires_auth",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/usuarios",
+      "expect": "sin sesion: redirect a /login o 401/403 (AC-1)"
+    },
+    {
+      "name": "static_css",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/static/css/app.css",
+      "expect_status": 200
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "check": "ninguna respuesta redirige a genialabs.cl"
+    },
+    {
+      "name": "runtime_identity_chain",
+      "check": "VersionLabel = h3-crm-usuarios-2-91359c6-domainlocked-r1 -> AV SourceBundle = key S3 del candidate -> ChecksumSHA256 BmSbxXm0c9Dm6LiRk6bUp/3ECdEiqUMWtGhZbQEkhR4= -> digests app eef8738b... / caddy a2f4db5e..."
+    },
+    {
+      "name": "log_counts",
+      "check": "aws-observability: solo conteos de indicadores de PII/variables sensibles y de errores en logs; ausencia de Traceback en api y backoffice. Riesgo conocido: posible falsa alarma del indicador fuerte de secretos por lineas de acceso de Caddy (HARNESS-LOGS-FALSOS-POSITIVOS-CADDY)."
+    },
+    {
+      "name": "human_AC-1_AC-5",
+      "check": "Aceptacion humana en AWS DEV con los tres perfiles (Socio, Coordinador, Runner): AC-1 solo el Socio ve y usa Usuarios; AC-2 alta de un usuario por perfil; AC-3 baja y reactivacion (la sesion abierta deja de servir); AC-4 conteo de leads y reuniones antes de la baja, sin autobaja ni dejar el CRM sin Socio activo; AC-5 cambio de perfil, restablecer clave, cambio obligatorio al entrar, minimo 10 caracteres. Verificar tambien que cada usuario actual sigue entrando. Clase A, riesgo medio: cambia como se entra al CRM. Residuos posibles: usuarios de prueba creados en tpi.usuarios y sus filas de auditoria."
+    }
+  ],
+  "deployment_plan": {
+    "commands": [
+      "python scripts/harness/aws_guard.py elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label h3-crm-usuarios-2-91359c6-domainlocked-r1"
+    ],
+    "type": "version-only",
+    "option_settings_used": false,
+    "environment_properties_required": [],
+    "database_changes": "Ninguna desde el Harness (change_class A; sin migraciones en AWS). PRECONDICION HUMANA SIN EVIDENCIA EN EL REPOSITORIO: la tarea exige la migracion 013 (tpi.usuarios) aplicada y los usuarios actuales cargados en DEV (la aplica el humano, ver tasks/completed/CRM-USUARIOS-1-MIGRACION.yaml). Esta sesion no pudo verificarlo (el Deployer no accede a la base). Sin esa carga, nadie podria entrar al CRM: el humano debe confirmarla antes de aprobar el gate.",
+    "preconditions": [
+      "Human Gate aprobado para release_sha 91359c6bb657a1d275442ab1954af5e0bab9c1ef y AV h3-crm-usuarios-2-91359c6-domainlocked-r1.",
+      "El humano confirma que la migracion 013 y la carga de usuarios estan aplicadas en DEV.",
+      "Preflight inmediato antes del cutover: cuenta, region, environment Ready/Green/Ok con VersionLabel = LKG (h3-crm-seguridad-1-f5bab10-domainlocked-r1), sin update en curso, AV existe, digests del candidate y del LKG presentes en ECR."
+    ],
+    "wait": "describe-environments cada 30 s, maximo 30 min; describe-events --max-records 20; exito = VersionLabel exacta h3-crm-usuarios-2-91359c6-domainlocked-r1 + Ready/Green/Ok."
+  },
+  "rollback_plan": {
+    "version_label": "h3-crm-seguridad-1-f5bab10-domainlocked-r1",
+    "commands": [
+      "python scripts/harness/aws_guard.py elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label h3-crm-seguridad-1-f5bab10-domainlocked-r1"
+    ],
+    "max_attempts": 1,
+    "lkg_bundle_intact": true,
+    "database": "Sin cambios de base de datos desde el Harness; no hay reversa que hacer. La tabla tpi.usuarios queda en DEV (aditiva).",
+    "conditions": "Un unico rollback version-only al LKG, solo si se cumplen las 7 condiciones de harness/policies.yaml rollback_authorization. Un defecto puramente funcional no autoriza rollback."
+  }
+}

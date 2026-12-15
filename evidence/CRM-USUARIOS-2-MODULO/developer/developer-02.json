@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-USUARIOS-2-MODULO",
+  "created_at": "2026-12-15T20:53:18Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612152016-developer-supc5a46f",
+  "head_sha": "95ded1b8eb14b3fb0685dd393a7560c2fde51caa",
+  "branch": "harness/CRM-USUARIOS-2-MODULO-usuarios-modulo",
+  "pr_number": 202,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, Windows, sin PostgreSQL): python -m pytest tests/unit/test_usuarios_domain.py tests/unit/test_usuarios_repository.py tests/unit/test_usuarios_service.py tests/unit/test_usuarios_web.py --no-cov -q -> 83 passed. ruff check (archivos afectados) PASS; black --check (archivos afectados) PASS; mypy app/services/usuario_service.py app/repositories/usuario_repository.py app/auth/database.py app/web/main.py --ignore-missing-imports PASS. CI PR #202 (ubuntu, servicio postgres:15) sobre 95ded1b8eb14: Tests PASS, Lint & Format PASS, Security Audit PASS, Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS (6/6 jobs verdes).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Sin cambios en este rework. La pantalla /usuarios solo la ve/us usa un Socio (is_superuser en cada ruta + 403 para el resto; enlace oculto en base.html). Tests test_usuarios_web.py (403 advisor, enlace oculto, CSRF requerido)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Sin cambios en este rework. create_user (servicio + repositorio transaccional) crea usuario y asesor de cartera y deja auditoria. Tests en test_usuarios_service.py y test_usuarios_repository.py."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Rework F-2: change_profile ya no reactiva el asesor de un usuario dado de baja (el repositorio conserva estado_disponibilidad segun activo y el servicio rechaza cambiar el perfil de un inactivo). El guard de sesion invalida ante baja confirmada (activo=false), no ante usuario ausente, y corre la consulta fuera del bucle de eventos (F-7). Tests en test_usuarios_repository.py (asesor inactivo), test_usuarios_service.py y test_usuarios_web.py."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Rework F-1/F-4: change_profile rechaza cambiar un Socio activo a un perfil no Socio cuando count_active_socios <= 1 y bloquea cambiar el propio perfil; la regla del ultimo Socio en la baja se valida DENTRO de la transaccion de set_activo con FOR UPDATE (sin carrera). Tests de servicio y de ruta en test_usuarios_service.py y test_usuarios_web.py."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Rework F-7: el guard de sesion lee debe_cambiar_clave vigente y fuerza /cambiar-clave tambien cuando la clave fue restablecida con la sesion abierta. Tests test_usuarios_web.py (cambio de clave, obligacion de cambiarla)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "Rework F-7: DatabaseAuthProvider verifica el hash TAMBIEN para usuarios inactivos (sin distinguirlos de un inexistente por tiempo). Auditoria con autor y fecha en alta/baja/reactivacion/cambio de perfil/clave (sin registrar la clave). Tests test_usuarios_domain.py."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "83 pruebas del modulo en 4 archivos (mas las de ruta con servicio real) que fallan sin cada regla corregida (F-1/F-2/F-4/F-7). CI del PR #202 verde en el SHA 95ded1b8eb14 (Tests + cobertura >= 85 en CI)."
+    }
+  ],
+  "files_changed": [
+    "app/auth/database.py",
+    "app/repositories/usuario_repository.py",
+    "app/services/usuario_service.py",
+    "app/web/main.py",
+    "docs/BITACORA.md",
+    "docs/database/02_PHYSICAL_SCHEMA.md",
+    "docs/database/04_MIGRATIONS.md",
+    "docs/database/05_SECURITY_ACCESS.md",
+    "docs/database/08_DEV_DATA_INVENTORY.md",
+    "tests/unit/test_usuarios_domain.py",
+    "tests/unit/test_usuarios_repository.py",
+    "tests/unit/test_usuarios_service.py",
+    "tests/unit/test_usuarios_web.py"
+  ],
+  "assumptions": [
+    "Clase A (version-only): sin migraciones nuevas ni cambios en deployment/. Requiere la migracion 013 aplicada y los usuarios cargados en DEV (tarea previa).",
+    "F-6 (continuidad de identidad): el subject pasa de AUTH_USERS_JSON a str(id_usuario); el impacto sobre estudios/adjuntos/auditoria previos de los no Socios queda DECLARADO en docs/BITACORA.md y docs/database/04_MIGRATIONS.md y requiere aceptacion humana en el despliegue (no se puede preservar el subject historico sin una migracion nueva, clase D, fuera de esta tarea).",
+    "F-5 (info): antes de desplegar, confirmar en el postflight de DEV que TODOS los usuarios actuales (tecnicos incluidos) estan en tpi.usuarios y recargar con load_usuarios.py lo que falte.",
+    "El guard de sesion invalida ante baja confirmada (fila existente e inactiva), cambio de rol o error de base de datos (fail closed); un usuario ausente en tpi.usuarios no se confunde con baja porque la baja no borra (tpi_app sin DELETE).",
+    "Sin datos personales reales, claves ni secretos en pruebas ni evidencia; los fixtures usan valores ficticios."
+  ],
+  "migrations_included": false
+}

@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-USUARIOS-2-MODULO",
+  "created_at": "2026-12-15T22:28:44Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612152227-deployer-supc8190e",
+  "verification_scope": "Verificacion final: verification-01 (tecnica, sin cambios) mas aceptacion humana acceptance-01 de AC-1 a AC-5. Re-observacion del environment y de dos checks de smoke tras la aceptacion.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+  "deployed_commit": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+  "application_version": "h3-crm-usuarios-2-91359c6-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-usuarios-2-91359c6-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-15T22:08:51Z",
+    "observed_at": "2026-12-15T22:30:00Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Eventos de deployment-01 / verification-01; solo INFO. El environment no registro cambios desde el cutover (DateUpdated igual)."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Verificada en deployment-01 y verification-01; en esta sesion el VersionLabel observado sigue siendo el aprobado."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects, sin credenciales",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200 (re-observado tras la aceptacion)"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200 (verification-01)"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200 (re-observado tras la aceptacion)"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login (verification-01)"
+    },
+    {
+      "name": "usuarios_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login (verification-01)"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200 (verification-01)"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirigio a un dominio legacy (verification-01)"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-15T22:08:18Z",
+    "method": "Conteos de verification-01 (filter-log-events con --query length(events); sin lectura de lineas); no repetidos en esta sesion.",
+    "traceback_count": 0
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "both",
+      "evidence": "acceptance-01 (humano) acepta AC-1; smoke: /usuarios sin sesion redirige a /login."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "both",
+      "evidence": "acceptance-01 (humano) acepta AC-2."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "both",
+      "evidence": "acceptance-01 (humano) acepta AC-3."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "both",
+      "evidence": "acceptance-01 (humano) acepta AC-4."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "both",
+      "evidence": "acceptance-01 (humano) acepta AC-5."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 y candidate_review-01 aprobados con CI verde; conteos de logs sin indicadores de secretos."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde."
+    }
+  ],
+  "warnings": [
+    "Smoke no autenticado: el acceso por perfil y el flujo de clave se aceptaron por via humana (acceptance-01).",
+    "Residuos de la aceptacion: usuarios de prueba (p. ej. uno dado de baja) en tpi.usuarios y sus filas de auditoria.",
+    "Hallazgos de UI/seguridad menores de la prueba en DEV (sesion abierta tras restablecer clave, desplegables cortados, enlaces de menu, regla del ultimo Socio fuera de transaccion en change_profile) quedan para una tarea de ajustes; no bloquean la aceptacion."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [
+      "update-environment (cutover, ver deployment-01)"
+    ],
+    "update_environment_in_this_session": false,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

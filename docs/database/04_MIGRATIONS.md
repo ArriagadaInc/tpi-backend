@@ -424,10 +424,9 @@ Estado de aplicacion:
 - **Carga de usuarios el 2026-12-15:** el humano ejecuto `scripts/load_usuarios.py --port 5433 --ejecutar` (frase
   `CARGAR USUARIOS DEV`): 7 usuarios cargados desde el secreto `tpi/dev/auth-users` con su huella tal cual (2 `advisor`,
   2 `coordinator`, 1 `ceo`, 1 `cto` y 1 `tester`; 4 con asesor de cartera). El script no imprimio huellas ni claves.
-- **Autenticacion contra la tabla:** desde `CRM-USUARIOS-2-MODULO` la aplicacion lee `tpi.usuarios` para entrar
-  (`DatabaseAuthProvider`). Antes de desplegar el modulo, comparar el secreto `tpi/dev/auth-users` con la tabla y
-  recargar con `scripts/load_usuarios.py` lo que falte; cambiar usuarios con `scripts/dev_usuarios.py` solo modifica
-  el secreto, no la tabla.
+- **Autenticacion contra la tabla:** desde `CRM-USUARIOS-2-MODULO`, desplegado en DEV el 2026-12-15, la aplicacion lee
+  `tpi.usuarios` para entrar (`DatabaseAuthProvider`). Los usuarios se administran en la pantalla «Usuarios»;
+  `scripts/dev_usuarios.py` solo modifica el secreto y ya no cambia quien puede entrar.
 - El forward/rollback y la carga se probaron en PostgreSQL local/integracion
   (`tests/integration/test_usuarios_migration.py`), incluidas las restricciones de rol, el indice
   unico sin mayusculas, la FK inexistente, el preflight contra doble aplicacion, la reversa con/sin

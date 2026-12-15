@@ -47,7 +47,7 @@ Medido con `scripts/dev_reset_leads.py --inspeccionar` y con su simulacion (solo
 | `tpi.citas` | 0 | `id_lead` -> `leads`, `id_asesor` (obligatorio tras 010) -> `asesores` | NO ACTION |
 | `tpi.fichas_diagnosticas` | 0 | `id_lead` -> `leads`, `id_asesor` (opcional) | NO ACTION |
 | `tpi.estudios_pension` | 0 (tabla nueva, creada vacia por la migracion 012 aplicada en DEV el 2026-12-09) | `id_lead` -> `leads` (opcional) | **CASCADE** |
-| `tpi.usuarios` | 7 (tabla nueva creada por la migracion 013 aplicada en DEV el 2026-12-15 y cargada el mismo dia con `scripts/load_usuarios.py`: 2 `advisor`, 2 `coordinator`, 1 `ceo`, 1 `cto` y 1 `tester`; 4 con asesor de cartera) | `id_asesor` -> `asesores` (opcional) | NO ACTION |
+| `tpi.usuarios` | 7 (tabla nueva creada por la migracion 013 aplicada en DEV el 2026-12-15 y cargada el mismo dia con `scripts/load_usuarios.py`: 2 `advisor`, 2 `coordinator`, 1 `ceo`, 1 `cto` y 1 `tester`; 4 con asesor de cartera). El mismo dia se sumo `prueba.runner`, usuario de las pruebas de aceptacion, que queda dado de baja (8 filas) | `id_asesor` -> `asesores` (opcional) | NO ACTION |
 | `tpi.asesores` | 4 activos con rol `asesor` (los Socios CEO/CTO entran con rol `socio` tras 010) | referenciada por `asignaciones`, `citas`, `fichas_diagnosticas` y `usuarios`; `atiende_reuniones` (010) marca a los responsables de reuniones | - |
 | Bucket de adjuntos `leads/` | 7 objetos | clave `leads/{id_lead}/{id_adjunto}` | no es una FK (ver abajo) |
 
@@ -219,9 +219,10 @@ El primer reinicio de DEV queda **pendiente de ejecucion por el humano** al cier
 
 ## Usuarios de prueba por perfil en DEV
 
-Los usuarios de la aplicacion en DEV viven en el secreto `tpi/dev/auth-users` de AWS Secrets Manager (Elastic Beanstalk lo inyecta como `AUTH_USERS_JSON`
-con `aws:elasticbeanstalk:application:environmentsecrets`); no se versionan. La app lo lee una sola vez al arrancar: un cambio solo se ve tras
-`RestartAppServer` o un `UpdateEnvironment`, que ejecuta el humano fuera del Harness.
+**Desde el 2026-12-15 los usuarios que pueden entrar son los de la tabla `tpi.usuarios`** (ver mas abajo). Hasta esa fecha vivian
+en el secreto `tpi/dev/auth-users` de AWS Secrets Manager, que sigue existiendo (Elastic Beanstalk lo inyecta como `AUTH_USERS_JSON`
+con `aws:elasticbeanstalk:application:environmentsecrets`); no se versionan. Ya no se usa para entrar, pero la app todavia exige que la variable este
+configurada para arrancar, asi que no se debe quitar. Editar el secreto no cambia quien puede entrar.
 
 Desde el 2026-12-15 esos usuarios tambien estan copiados en la tabla `tpi.usuarios` (migracion 013, cargada con
 `scripts/load_usuarios.py`: 7 usuarios con su huella). Desde `CRM-USUARIOS-2-MODULO` la aplicacion autentica contra esa tabla

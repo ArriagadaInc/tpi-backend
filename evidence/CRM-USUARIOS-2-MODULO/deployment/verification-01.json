@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-USUARIOS-2-MODULO",
+  "created_at": "2026-12-15T22:12:42Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612152206-deployer-supb31182",
+  "verification_scope": "Verificacion tecnica tras el cutover: observacion del environment, cadena de identidad (de deployment-01), smoke HTTP no autenticado (incluye el requisito de sesion de /usuarios) y conteos de logs desde el cutover. Aceptacion humana de AC-1 a AC-5 con los tres perfiles pendiente.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+  "deployed_commit": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+  "application_version": "h3-crm-usuarios-2-91359c6-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-usuarios-2-91359c6-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-15T22:08:51Z",
+    "observed_at": "2026-12-15T22:09:46Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Eventos de deployment-01; solo INFO."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Verificada en deployment-01 (VersionLabel = aprobada; SourceBundle = key aprobada; ChecksumSHA256 BmSbxXm0... = candidate-01; digests ECR presentes e iguales a approval-01)."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects, sin credenciales",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "usuarios_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirigio a un dominio legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-15T22:08:18Z",
+    "method": "filter-log-events con --query length(events); sin lectura de lineas.",
+    "traceback_count": 0
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Smoke: /usuarios sin sesion redirige a /login. Visibilidad por perfil y 403 pendientes de aceptacion humana en DEV."
+    },
+    {
+      "id": "AC-2",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Alta por perfil y cartera lista pendientes de aceptacion humana en DEV."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Baja, reactivacion y corte de sesion abierta pendientes de aceptacion humana en DEV."
+    },
+    {
+      "id": "AC-4",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Conteo previo a la baja, autobaja y ultimo Socio pendientes de aceptacion humana en DEV."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Cambio de perfil, restablecer clave, cambio obligatorio y minimo 10 caracteres pendientes de aceptacion humana en DEV."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 y candidate_review-01 aprobados con CI verde; conteos de logs sin indicadores de secretos."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde."
+    }
+  ],
+  "warnings": [
+    "Aceptacion humana de AC-1 a AC-5 pendiente (approve.py accept), con los tres perfiles y comprobando que cada usuario actual sigue entrando.",
+    "Smoke no autenticado: no verifica el acceso por perfil ni el flujo de clave.",
+    "Residuos posibles de la aceptacion: usuarios de prueba en tpi.usuarios y sus filas de auditoria."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [
+      "update-environment (cutover, ver deployment-01)"
+    ],
+    "update_environment_in_this_session": true,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-USUARIOS-2-MODULO",
+  "created_at": "2026-12-15T21:38:24Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612152137-deployer-sup8cf786",
+  "pr_number": 202,
+  "reviewed_sha": "67f482041fcf4ad15ace5c94a0098e67cfbd357d",
+  "reviewed_tree": "a2bf069760c0383148d49617a469c2055842b62a",
+  "release_sha": "91359c6bb657a1d275442ab1954af5e0bab9c1ef",
+  "release_tree": "a2bf069760c0383148d49617a469c2055842b62a",
+  "main_parent_sha": "4311f82e35c8707aa755d9e41595a955190ba3ae",
+  "method": "squash",
+  "match_head_commit_used": true
+}
