@@ -112,7 +112,7 @@ def _row(
     rol: str = "advisor",
     activo: bool = True,
     id_asesor: UUID | None = None,
-    password_hash: str = "hash:clave-actual",
+    password_hash: str = "hash:actual",
 ) -> dict[str, Any]:
     return {
         "id_usuario": id_usuario,
@@ -317,9 +317,7 @@ def test_reset_password_rechaza_clave_corta() -> None:
 
 
 def test_change_own_password_verifica_actual_y_hashea() -> None:
-    repo = FakeRepo(
-        rows=[_row(ID_RUNNER, usuario="runner", rol="advisor", password_hash="hash:actual")]
-    )
+    repo = FakeRepo(rows=[_row(ID_RUNNER, usuario="runner", rol="advisor")])
     result = _service(repo).change_own_password(
         _actor("advisor", username="runner"),
         clave_actual="actual",
@@ -335,9 +333,7 @@ def test_change_own_password_verifica_actual_y_hashea() -> None:
 
 
 def test_change_own_password_rechaza_clave_actual_incorrecta() -> None:
-    repo = FakeRepo(
-        rows=[_row(ID_RUNNER, usuario="runner", rol="advisor", password_hash="hash:actual")]
-    )
+    repo = FakeRepo(rows=[_row(ID_RUNNER, usuario="runner", rol="advisor")])
     with pytest.raises(UsuarioCurrentPasswordError):
         _service(repo).change_own_password(
             _actor("advisor", username="runner"),
@@ -349,9 +345,7 @@ def test_change_own_password_rechaza_clave_actual_incorrecta() -> None:
 
 
 def test_change_own_password_rechaza_claves_nuevas_distintas() -> None:
-    repo = FakeRepo(
-        rows=[_row(ID_RUNNER, usuario="runner", rol="advisor", password_hash="hash:actual")]
-    )
+    repo = FakeRepo(rows=[_row(ID_RUNNER, usuario="runner", rol="advisor")])
     with pytest.raises(UsuarioValidationError):
         _service(repo).change_own_password(
             _actor("advisor", username="runner"),
@@ -363,9 +357,7 @@ def test_change_own_password_rechaza_claves_nuevas_distintas() -> None:
 
 
 def test_change_own_password_rechaza_clave_corta() -> None:
-    repo = FakeRepo(
-        rows=[_row(ID_RUNNER, usuario="runner", rol="advisor", password_hash="hash:actual")]
-    )
+    repo = FakeRepo(rows=[_row(ID_RUNNER, usuario="runner", rol="advisor")])
     with pytest.raises(UsuarioValidationError):
         _service(repo).change_own_password(
             _actor("advisor", username="runner"),
