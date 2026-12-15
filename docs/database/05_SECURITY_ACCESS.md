@@ -77,7 +77,8 @@ Argon2id de la clave (`password_hash`), un dato sensible: nunca se guarda ni se 
 y la carga (`scripts/load_usuarios.py`) conserva la huella de la configuracion sin exponerla. La misma
 migracion suma `INSERT, UPDATE` a `tpi_app` sobre `tpi.asesores` para que los Socios puedan crear y
 desactivar asesores; `tpi_app` sigue sin `DELETE` sobre `tpi.asesores`. La migracion se aplico en AWS DEV el 2026-12-15 y la
-tabla se cargo con los 7 usuarios actuales (huella conservada); la aplicacion todavia no la lee.
+tabla se cargo con los 7 usuarios actuales (huella conservada); desde `CRM-USUARIOS-2-MODULO` la aplicacion autentica contra
+ella (`DatabaseAuthProvider`).
 
 ## Drift de seguridad
 

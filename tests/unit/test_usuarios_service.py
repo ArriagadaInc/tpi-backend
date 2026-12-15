@@ -56,9 +56,17 @@ class FakeRepo:
                 return row
         return None
 
-    def is_deactivated(self, username: str) -> bool:
+    def session_state(self, username: str) -> dict[str, Any] | None:
         row = self.find_by_username(username)
-        return row is not None and not bool(row.get("activo"))
+        if row is None:
+            return None
+        return {
+            "activo": bool(row.get("activo")),
+            "rol": row.get("rol"),
+            "debe_cambiar_clave": bool(row.get("debe_cambiar_clave")),
+            "nombre": row.get("nombre"),
+            "id_asesor": row.get("id_asesor"),
+        }
 
     def count_active_socios(self) -> int:
         return self.active_socios
@@ -201,11 +209,14 @@ def test_deactivate_no_se_puede_a_si_mismo() -> None:
         _service(repo).deactivate(_actor("ceo", username="yo"), ID_SOCIO)
 
 
-def test_deactivate_no_deja_sin_socio_activo() -> None:
+def test_deactivate_ultima_baja_se_valida_en_el_repositorio() -> None:
+    # La regla del "ultimo Socio activo" se valida en la transaccion de set_activo
+    # (con bloqueo), no en el servicio: el servicio delega y el repositorio decide.
     repo = FakeRepo(rows=[_row(ID_SOCIO, usuario="otro", rol="ceo")])
     repo.active_socios = 1
-    with pytest.raises(UsuarioValidationError):
-        _service(repo).deactivate(_actor("ceo"), ID_SOCIO)
+    _service(repo).deactivate(_actor("ceo"), ID_SOCIO)
+
+    assert repo.calls[-1] == ("set_activo", {"id_usuario": str(ID_SOCIO), "activo": False})
 
 
 def test_deactivate_llama_set_activo_false() -> None:
@@ -249,6 +260,33 @@ def test_change_profile_mapea_perfil() -> None:
     assert call[1]["link_asesor"] is True
 
 
+def test_change_profile_no_deja_sin_socio_activo() -> None:
+    repo = FakeRepo(rows=[_row(ID_SOCIO, usuario="otro", rol="ceo")])
+    repo.active_socios = 1
+    with pytest.raises(UsuarioValidationError):
+        _service(repo).change_profile(_actor("ceo"), ID_SOCIO, "runner")
+
+
+def test_change_profile_no_puede_cambiar_propio_perfil() -> None:
+    repo = FakeRepo(rows=[_row(ID_SOCIO, usuario="yo", rol="ceo")])
+    with pytest.raises(UsuarioValidationError):
+        _service(repo).change_profile(_actor("ceo", username="yo"), ID_SOCIO, "runner")
+
+
+def test_change_profile_rechaza_usuario_dado_de_baja() -> None:
+    repo = FakeRepo(rows=[_row(ID_RUNNER, usuario="runner", rol="advisor", activo=False)])
+    with pytest.raises(UsuarioValidationError):
+        _service(repo).change_profile(_actor("ceo"), ID_RUNNER, "coordinador")
+
+
+def test_change_profile_mismo_perfil_no_llama_repositorio() -> None:
+    repo = FakeRepo(rows=[_row(ID_RUNNER, usuario="runner", rol="advisor")])
+    result = _service(repo).change_profile(_actor("ceo"), ID_RUNNER, "runner")
+
+    assert result["rol"] == "advisor"
+    assert repo.calls == []
+
+
 def test_reset_password_valida_longitud_y_hashea() -> None:
     repo = FakeRepo(rows=[_row(ID_RUNNER, usuario="runner", rol="advisor")])
     _service(repo).reset_password(_actor("ceo"), ID_RUNNER, "nueva-clave-123")
@@ -275,13 +313,13 @@ def test_change_own_password_hashea_y_marca_own() -> None:
     assert call[1]["own"] is True
 
 
-def test_is_deactivated_delega() -> None:
+def test_session_state_devuelve_estado_vigente() -> None:
     repo = FakeRepo(
         rows=[
             _row(ID_RUNNER, usuario="runner", rol="advisor"),
             _row(ID_SOCIO, usuario="inactivo", rol="advisor", activo=False),
         ]
     )
-    assert _service(repo).is_deactivated("runner") is False
-    assert _service(repo).is_deactivated("inactivo") is True
-    assert _service(repo).is_deactivated("nadie") is False
+    assert _service(repo).session_state("runner")["activo"] is True
+    assert _service(repo).session_state("inactivo")["activo"] is False
+    assert _service(repo).session_state("nadie") is None

@@ -15,7 +15,7 @@ import pytest
 from psycopg.errors import UniqueViolation
 
 from app.auth.models import AuthenticatedUser
-from app.models.usuario import UsuarioConflictError, UsuarioNotFoundError
+from app.models.usuario import UsuarioConflictError, UsuarioNotFoundError, UsuarioValidationError
 from app.repositories.usuario_repository import UsuarioRepository
 
 ID_USUARIO = UUID("11111111-1111-1111-1111-111111111111")
@@ -75,20 +75,47 @@ def test_find_by_username_sin_fila_devuelve_none() -> None:
         assert UsuarioRepository.find_by_username("nadie") is None
 
 
-def test_is_deactivated_usuario_activo_devuelve_false() -> None:
+def test_session_state_usuario_activo_devuelve_estado() -> None:
     with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
         cur = _cursor(gdb.return_value.__enter__.return_value)
-        cur.fetchone.return_value = {"activo": True}
+        cur.fetchone.return_value = {
+            "activo": True,
+            "rol": "advisor",
+            "debe_cambiar_clave": False,
+            "nombre": "Runner Uno",
+            "id_asesor": ID_ASESOR,
+        }
 
-        assert UsuarioRepository.is_deactivated("runner") is False
+        result = UsuarioRepository.session_state("runner")
+
+    assert result is not None
+    assert result["activo"] is True
+    assert result["rol"] == "advisor"
 
 
-def test_is_deactivated_usuario_inactivo_devuelve_true() -> None:
+def test_session_state_usuario_inactivo_devuelve_activo_false() -> None:
     with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
         cur = _cursor(gdb.return_value.__enter__.return_value)
-        cur.fetchone.return_value = {"activo": False}
+        cur.fetchone.return_value = {
+            "activo": False,
+            "rol": "advisor",
+            "debe_cambiar_clave": False,
+            "nombre": "Runner Uno",
+            "id_asesor": ID_ASESOR,
+        }
 
-        assert UsuarioRepository.is_deactivated("runner") is True
+        result = UsuarioRepository.session_state("runner")
+
+    assert result is not None
+    assert result["activo"] is False
+
+
+def test_session_state_usuario_inexistente_devuelve_none() -> None:
+    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
+        cur = _cursor(gdb.return_value.__enter__.return_value)
+        cur.fetchone.return_value = None
+
+        assert UsuarioRepository.session_state("nadie") is None
 
 
 def test_count_active_socios_devuelve_entero() -> None:
@@ -208,6 +235,42 @@ def test_set_activo_actualiza_y_desactiva_asesor() -> None:
     assert cur.execute.call_count == 4
 
 
+def test_set_activo_baja_ya_inactivo_no_audita() -> None:
+    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
+        conn = gdb.return_value.__enter__.return_value
+        cur = _cursor(conn)
+        cur.fetchone.return_value = _row(activo=False)
+
+        result = UsuarioRepository.set_activo(ID_USUARIO, activo=False, actor=_actor())
+
+    assert result["activo"] is False
+    # Solo el FOR UPDATE: sin UPDATE ni auditoria (idempotencia).
+    assert cur.execute.call_count == 1
+
+
+def test_set_activo_reactivar_ya_activo_no_audita() -> None:
+    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
+        conn = gdb.return_value.__enter__.return_value
+        cur = _cursor(conn)
+        cur.fetchone.return_value = _row(activo=True)
+
+        result = UsuarioRepository.set_activo(ID_USUARIO, activo=True, actor=_actor())
+
+    assert result["activo"] is True
+    assert cur.execute.call_count == 1
+
+
+def test_set_activo_ultima_baja_socio_se_bloquea() -> None:
+    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
+        conn = gdb.return_value.__enter__.return_value
+        cur = _cursor(conn)
+        cur.fetchone.return_value = _row(rol="ceo")
+        cur.fetchall.return_value = [{"id_usuario": ID_USUARIO}]  # solo un Socio activo
+
+        with pytest.raises(UsuarioValidationError):
+            UsuarioRepository.set_activo(ID_USUARIO, activo=False, actor=_actor())
+
+
 def test_set_password_sin_fila_lanza_not_found() -> None:
     with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
         conn = gdb.return_value.__enter__.return_value
@@ -260,14 +323,6 @@ def test_list_all_devuelve_lista() -> None:
         result = UsuarioRepository.list_all()
 
     assert result == [_row()]
-
-
-def test_is_deactivated_fila_inexistente_devuelve_false() -> None:
-    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
-        cur = _cursor(gdb.return_value.__enter__.return_value)
-        cur.fetchone.return_value = None
-
-        assert UsuarioRepository.is_deactivated("nadie") is False
 
 
 def test_count_active_socios_sin_filas_devuelve_cero() -> None:
@@ -346,3 +401,25 @@ def test_change_profile_crea_asesor_si_no_tenia() -> None:
 
     # FOR UPDATE + INSERT asesor + UPDATE usuario + auditoria.
     assert cur.execute.call_count == 4
+
+
+def test_change_profile_usuario_inactivo_conserva_asesor_inactivo() -> None:
+    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
+        conn = gdb.return_value.__enter__.return_value
+        cur = _cursor(conn)
+        cur.fetchone.return_value = _row(activo=False)
+
+        UsuarioRepository.change_profile(
+            ID_USUARIO,
+            rol="coordinator",
+            asesor_rol="asesor",
+            atiende_reuniones=True,
+            link_asesor=True,
+            actor=_actor(),
+        )
+
+    # El UPDATE del asesor debe conservar estado_disponibilidad='inactivo' (no 'activo')
+    # para que un usuario dado de baja no vuelva a recibir cartera.
+    asesor_update = cur.execute.call_args_list[1]
+    assert "estado_disponibilidad = %s" in asesor_update.args[0]
+    assert asesor_update.args[1][2] == "inactivo"

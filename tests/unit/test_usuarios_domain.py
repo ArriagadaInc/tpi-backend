@@ -54,8 +54,10 @@ class _FakeHasher:
     def __init__(self, valid_password: str = "clave-correcta") -> None:
         self.valid_password = valid_password
         self.hash_calls: list[str] = []
+        self.verify_calls: list[tuple[str, str]] = []
 
     def verify(self, password_hash: str, password: str) -> bool:
+        self.verify_calls.append((password_hash, password))
         return password == self.valid_password
 
     def hash(self, password: str) -> str:
@@ -158,6 +160,39 @@ def test_authenticate_usuario_inactivo_es_invalid(monkeypatch: pytest.MonkeyPatc
     )
 
     assert result.status == "invalid"
+
+
+def test_authenticate_usuario_inactivo_verifica_el_hash(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Un usuario inactivo verifica su hash igual que uno activo: no debe haber un
+    # atajo que lo distinga de un usuario inexistente por el tiempo de respuesta.
+    hasher = _FakeHasher()
+    monkeypatch.setattr(
+        UsuarioRepository,
+        "find_by_username",
+        staticmethod(lambda username: _row(activo=False)),
+    )
+    result = _provider(_row(activo=False), hasher).authenticate("socio.uno", "clave-correcta")
+
+    assert result.status == "invalid"
+    assert hasher.verify_calls == [("hash-real", "clave-correcta")]  # pragma: allowlist secret
+
+
+def test_authenticate_sujeto_estable_y_deterministico(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # El subject es str(id_usuario) y NO cambia entre accesos del mismo usuario:
+    # fija el contrato de continuidad de identidad (estudios, adjuntos y auditoria
+    # referencian a este subject y no deben volver a romperse con otro cambio).
+    monkeypatch.setattr(
+        UsuarioRepository, "find_by_username", staticmethod(lambda username: _row())
+    )
+    provider = _provider(_row(), _FakeHasher())
+
+    first = provider.authenticate("socio.uno", "clave-correcta")
+    second = provider.authenticate("socio.uno", "clave-correcta")
+
+    assert first.user is not None and second.user is not None
+    assert first.user.subject == second.user.subject == str(ID_USUARIO)
 
 
 def test_authenticate_marca_debe_cambiar_clave(monkeypatch: pytest.MonkeyPatch) -> None:

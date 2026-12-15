@@ -26,6 +26,7 @@ from app.models.usuario import (
     ACCION_CAMBIO_PERFIL,
     ACCION_REACTIVACION,
     ACCION_RESTABLECER_CLAVE,
+    SOCIO_ROLES,
     TABLA_AFECTADA,
     UsuarioConflictError,
     UsuarioNotFoundError,
@@ -114,18 +115,25 @@ class UsuarioRepository:
                 return [dict(row) for row in cur.fetchall()]
 
     @staticmethod
-    def is_deactivated(username: str) -> bool:
-        """True solo si el usuario existe y esta inactivo (baja).
+    def session_state(username: str) -> dict[str, Any] | None:
+        """Estado vigente del usuario para el guard de sesion (sin el hash).
 
-        No confunde la ausencia de fila con la baja: como la baja no borra nada,
-        un usuario inexistente no es un usuario dado de baja.
+        Devuelve ``activo``, ``rol``, ``debe_cambiar_clave``, ``nombre`` e
+        ``id_asesor``, o ``None`` si el usuario no existe. La ausencia de fila no
+        se confunde con una baja: como la baja no borra nada, un usuario inexistente
+        devuelve ``None`` y el guard decide aparte como tratarlo.
         """
-        query = "SELECT activo FROM tpi.usuarios WHERE lower(usuario) = lower(%s) LIMIT 1"
-        with get_db_connection(operation="usuario.is_deactivated") as conn:
+        query = """
+            SELECT activo, rol, debe_cambiar_clave, nombre, id_asesor
+            FROM tpi.usuarios
+            WHERE lower(usuario) = lower(%s)
+            LIMIT 1
+        """
+        with get_db_connection(operation="usuario.session_state") as conn:
             with conn.cursor() as cur:
                 cur.execute(query, (username.strip(),))
                 row = cur.fetchone()
-                return row is not None and not bool(row["activo"])
+                return dict(row) if row else None
 
     @staticmethod
     def count_active_socios() -> int:
@@ -228,6 +236,17 @@ class UsuarioRepository:
             if row is None:
                 raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
 
+            if bool(row["activo"]) == activo:
+                # Sin cambio: no se toca nada ni se registra auditoria (idempotencia).
+                return {
+                    "id_usuario": str(row["id_usuario"]),
+                    "usuario": row["usuario"],
+                    "activo": activo,
+                }
+
+            if not activo and row["rol"] in SOCIO_ROLES:
+                _ensure_active_socio_remaining(cur)
+
             cur.execute(
                 """
                 UPDATE tpi.usuarios
@@ -283,14 +302,17 @@ class UsuarioRepository:
             id_asesor = row["id_asesor"]
             if asesor_rol is not None:
                 if id_asesor is not None:
+                    # Un usuario dado de baja conserva su asesor inactivo: cambiar el
+                    # perfil no debe devolverlo a 'activo' y reabrirle la cartera.
+                    disponibilidad = "activo" if row["activo"] else "inactivo"
                     cur.execute(
                         """
                         UPDATE tpi.asesores
                         SET rol = %s, atiende_reuniones = %s,
-                            estado_disponibilidad = 'activo'
+                            estado_disponibilidad = %s
                         WHERE id_asesor = %s
                         """,
-                        (asesor_rol, atiende_reuniones, str(id_asesor)),
+                        (asesor_rol, atiende_reuniones, disponibilidad, str(id_asesor)),
                     )
                 else:
                     id_asesor = _create_asesor(cur, row["nombre"], asesor_rol, atiende_reuniones)
@@ -376,6 +398,23 @@ def _ensure_username_available(cur: Any, usuario: str) -> None:
     )
     if cur.fetchone()["existe"]:
         raise UsuarioConflictError("Ya existe un usuario con ese identificador.")
+
+
+def _ensure_active_socio_remaining(cur: Any) -> None:
+    """Lanza error si la baja dejaria el CRM sin un Socio activo.
+
+    Se ejecuta DENTRO de la transaccion de ``set_activo`` y bloquea con ``FOR UPDATE``
+    las filas de los Socios activos: dos bajas concurrentes se serializan sobre el
+    bloqueo y la segunda ve el estado ya confirmado de la primera, de modo que la
+    comprobacion del "ultimo Socio" no queda en una transaccion separada.
+    """
+    cur.execute(
+        "SELECT id_usuario FROM tpi.usuarios "
+        "WHERE rol IN ('ceo', 'cto') AND activo = TRUE FOR UPDATE"
+    )
+    socios_activos = cur.fetchall()
+    if len(socios_activos) <= 1:
+        raise UsuarioValidationError("No puedes dejar el CRM sin un Socio activo.")
 
 
 def _create_asesor(cur: Any, nombre: str, rol: str, atiende_reuniones: bool) -> Any:

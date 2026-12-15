@@ -5,6 +5,15 @@ la clave se verifica contra la huella Argon2id guardada en ``tpi.usuarios``. Nun
 retiene claves ni huellas fuera de la consulta. Si la base no responde, devuelve
 ``unavailable`` (nadie entra); un usuario inactivo o desconocido devuelve ``invalid``
 sin revelar cual de los dos casos es.
+
+Identidad (``subject``): antes ``SimpleDevAuth`` tomaba el ``subject`` de la
+configuracion de usuarios (``AUTH_USERS_JSON``); ahora es ``str(id_usuario)`` (el
+UUID de ``tpi.usuarios``). Es un identificador estable y unico por usuario, pero
+cambia respecto del ``subject`` historico de la configuracion. La continuidad de los
+datos que ya referenciaban al ``subject`` anterior (estudios sin lead, adjuntos y
+auditoria de los no Socios) queda declarada como impacto de la migracion a la
+autenticacion por base de datos y requiere la aceptacion del humano en el despliegue
+(ver ``docs/BITACORA.md`` y ``docs/database/04_MIGRATIONS.md``).
 """
 
 from __future__ import annotations
@@ -44,15 +53,18 @@ class DatabaseAuthProvider(AuthProvider):
             self._verify_dummy(password)
             return AuthenticationResult(status="invalid")
 
-        if not row["activo"]:
-            return AuthenticationResult(status="invalid")
-
         try:
             is_valid = self._hasher.verify(row["password_hash"], password)
         except (InvalidHashError, VerificationError):
             return AuthenticationResult(status="invalid")
 
         if not is_valid:
+            return AuthenticationResult(status="invalid")
+
+        # Se verifica el hash TAMBIEN para los usuarios inactivos (y antes de mirar
+        # ``activo``) para no distinguirlos de un usuario inexistente por el tiempo
+        # de respuesta (canal lateral de enumeracion).
+        if not row["activo"]:
             return AuthenticationResult(status="invalid")
 
         user = AuthenticatedUser(

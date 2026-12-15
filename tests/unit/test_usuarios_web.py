@@ -14,9 +14,11 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 
 from app.auth.models import AuthenticatedUser, AuthenticationResult, UserRole
+from app.services.usuario_service import UsuarioService
 from app.web.main import create_web_app
 
 ID_RUNNER = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+ID_SOCIO = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 
 
 class _FakeAuthProvider:
@@ -42,11 +44,22 @@ class _FakeAuthProvider:
 class _FakeUsuarioService:
     def __init__(self) -> None:
         self.users: list[dict[str, Any]] = []
-        self.is_deactivated_flag = False
+        self.session_rol: str | None = None
+        self.session_activo = True
+        self.session_debe_cambiar = False
         self.calls: list[tuple[str, Any]] = []
 
     def list_users(self, actor: AuthenticatedUser) -> list[dict[str, Any]]:
         return list(self.users)
+
+    def session_state(self, username: str) -> dict[str, Any] | None:
+        return {
+            "activo": self.session_activo,
+            "rol": self.session_rol or "ceo",
+            "debe_cambiar_clave": self.session_debe_cambiar,
+            "nombre": "Usuario OK",
+            "id_asesor": None,
+        }
 
     def create_user(self, actor: AuthenticatedUser, **kwargs: Any) -> dict[str, Any]:
         self.calls.append(("create_user", kwargs))
@@ -87,9 +100,6 @@ class _FakeUsuarioService:
             "reuniones": 2,
         }
 
-    def is_deactivated(self, username: str) -> bool:
-        return self.is_deactivated_flag
-
 
 def _client(
     role: str = "ceo",
@@ -99,6 +109,7 @@ def _client(
 ) -> tuple[TestClient, _FakeUsuarioService]:
     app = create_web_app()
     fake_service = service or _FakeUsuarioService()
+    fake_service.session_rol = role  # la "base" coincide con el rol del login por defecto
     app.state.usuario_service = fake_service
     app.state.auth_provider = _FakeAuthProvider(role=role, must_change=must_change)
     return TestClient(app), fake_service
@@ -312,7 +323,131 @@ def test_sesion_de_usuario_dado_de_baja_se_invalida() -> None:
     client, fake = _client(role="advisor")
     _login(client)
 
-    fake.is_deactivated_flag = True
+    fake.session_activo = False
     leads = client.get("/leads", follow_redirects=False)
     assert leads.status_code == 307
     assert leads.headers["location"] == "/login"
+
+
+def test_sesion_de_usuario_con_rol_cambiado_se_invalida() -> None:
+    client, fake = _client(role="ceo")
+    _login(client)
+
+    fake.session_rol = "advisor"  # un Socio degradado en la base
+    leads = client.get("/leads", follow_redirects=False)
+    assert leads.status_code == 307
+    assert leads.headers["location"] == "/login"
+
+
+def test_sesion_obliga_cambiar_clave_si_se_restablecio() -> None:
+    client, fake = _client(role="ceo")
+    _login(client)
+
+    fake.session_debe_cambiar = True
+    leads = client.get("/leads", follow_redirects=False)
+    assert leads.status_code == 307
+    assert leads.headers["location"] == "/cambiar-clave"
+
+
+# ------------------------------------------------------------------ reglas de ruta
+
+
+class _LastSocioRepo:
+    """Repositorio minimo para ejercitar la regla real de change_profile en la ruta."""
+
+    def find_by_id(self, id_usuario: UUID | str) -> dict[str, Any] | None:
+        return {
+            "id_usuario": id_usuario,
+            "usuario": "socio.unico",
+            "nombre": "Socio Unico",
+            "rol": "ceo",
+            "activo": True,
+            "id_asesor": None,
+            "debe_cambiar_clave": False,
+        }
+
+    def session_state(self, username: str) -> dict[str, Any] | None:
+        return {
+            "activo": True,
+            "rol": "ceo",
+            "debe_cambiar_clave": False,
+            "nombre": "Socio Unico",
+            "id_asesor": None,
+        }
+
+    def list_all(self) -> list[dict[str, Any]]:
+        return []
+
+    def count_active_socios(self) -> int:
+        return 1
+
+    def change_profile(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        raise AssertionError("change_profile no debe llamarse")
+
+
+class _InactiveRepo:
+    def find_by_id(self, id_usuario: UUID | str) -> dict[str, Any] | None:
+        return {
+            "id_usuario": id_usuario,
+            "usuario": "runner",
+            "nombre": "Runner Uno",
+            "rol": "advisor",
+            "activo": False,
+            "id_asesor": None,
+            "debe_cambiar_clave": False,
+        }
+
+    def session_state(self, username: str) -> dict[str, Any] | None:
+        return {
+            "activo": True,
+            "rol": "ceo",
+            "debe_cambiar_clave": False,
+            "nombre": "Socio Unico",
+            "id_asesor": None,
+        }
+
+    def list_all(self) -> list[dict[str, Any]]:
+        return []
+
+    def count_active_socios(self) -> int:
+        return 2
+
+    def change_profile(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        raise AssertionError("change_profile no debe llamarse")
+
+
+def _client_real_service(repo: Any) -> TestClient:
+    app = create_web_app()
+    app.state.usuario_service = UsuarioService(repository=repo)
+    app.state.auth_provider = _FakeAuthProvider(role="ceo")
+    return TestClient(app)
+
+
+def test_cambiar_perfil_no_deja_sin_socio_activo_en_ruta() -> None:
+    client = _client_real_service(_LastSocioRepo())
+    _login(client)
+    page = client.get("/usuarios")
+    token = _csrf(page.text)
+
+    resp = client.post(
+        f"/usuarios/{ID_SOCIO}/perfil",
+        data={"csrf_token": token, "perfil": "runner"},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "sin un Socio activo" in resp.text
+
+
+def test_cambiar_perfil_de_usuario_dado_de_baja_en_ruta() -> None:
+    client = _client_real_service(_InactiveRepo())
+    _login(client)
+    page = client.get("/usuarios")
+    token = _csrf(page.text)
+
+    resp = client.post(
+        f"/usuarios/{ID_RUNNER}/perfil",
+        data={"csrf_token": token, "perfil": "coordinador"},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "dado de baja" in resp.text

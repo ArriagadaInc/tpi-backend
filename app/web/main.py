@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import Response
@@ -93,12 +94,17 @@ class _SessionGuardMiddleware(BaseHTTPMiddleware):
 
     Se registra ANTES del ``SessionMiddleware`` para poder leer ``request.session``
     (a diferencia de los ``@app.middleware`` declarados despues, que quedan fuera).
-    Por cada peticion autenticada:
+    Por cada peticion autenticada, lee el estado vigente del usuario en la base:
 
-    - Si el usuario fue dado de baja, su sesion deja de servir y se redirige a
-      ``/login`` (la baja no borra, pero invalida la sesion abierta).
-    - Si trae la marca de clave inicial/restablecida, solo puede ir a
-      ``/cambiar-clave`` (o ``/logout``); cualquier otra ruta redirige alli.
+    - Si el usuario fue dado de baja (o ya no existe), su sesion deja de servir y se
+      redirige a ``/login`` (la baja no borra, pero invalida la sesion abierta).
+    - Si el rol cambio desde el login (p. ej. un Socio degradado a Runner), la sesion
+      se invalida para reautenticar con el rol vigente y no conservar permisos viejos.
+    - Si la base marca que debe cambiar la clave (inicial o restablecida), solo puede
+      ir a ``/cambiar-clave`` (o ``/logout``); cualquier otra ruta redirige alli.
+
+    La consulta a la base es sincrona (psycopg) y se ejecuta en un ``run_in_threadpool``
+    para no bloquear el bucle de eventos del middleware async.
 
     Los recursos estaticos y las rutas de acceso quedan exentos.
     """
@@ -116,16 +122,30 @@ class _SessionGuardMiddleware(BaseHTTPMiddleware):
         if isinstance(username, str) and username:
             service = getattr(request.app.state, "usuario_service", None) or UsuarioService()
             try:
-                deactivated = service.is_deactivated(username)
+                state = await run_in_threadpool(service.session_state, username)
             except DatabaseConfigurationError:
                 # Sin base de datos configurada (tests/local sin DB): no hay sesion
                 # que invalidar y el login tampoco habria podido ocurrir contra la DB.
-                deactivated = False
+                state = {
+                    "activo": True,
+                    "rol": session_user.get("role"),
+                    "debe_cambiar_clave": False,
+                    "nombre": session_user.get("display_name"),
+                    "id_asesor": None,
+                }
             except Exception:
-                deactivated = True  # sin base de datos, nadie entra (fail closed)
-            if deactivated:
+                state = None  # sin base de datos, nadie entra (fail closed)
+
+            if state is None or not state.get("activo"):
                 request.session.clear()
                 return RedirectResponse(url="/login", status_code=307)
+
+            if state.get("rol") != session_user.get("role"):
+                request.session.clear()
+                return RedirectResponse(url="/login", status_code=307)
+
+            if state.get("debe_cambiar_clave"):
+                request.session[WEB_MUST_CHANGE_PASSWORD_KEY] = True
 
         if request.session.get(WEB_MUST_CHANGE_PASSWORD_KEY) and path not in (
             "/cambiar-clave",

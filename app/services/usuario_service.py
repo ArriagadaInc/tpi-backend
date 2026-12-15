@@ -59,9 +59,12 @@ class UsuarioService:
             **counts,
         }
 
-    def is_deactivated(self, username: str) -> bool:
-        """Consulta rapida para invalidar la sesion de un usuario dado de baja."""
-        return self._repository.is_deactivated(username)
+    def session_state(self, username: str) -> dict[str, Any] | None:
+        """Estado vigente del usuario (activo, rol, clave) para el guard de sesion.
+
+        Devuelve ``None`` si el usuario no existe. No expone el hash de la clave.
+        """
+        return self._repository.session_state(username)
 
     # ------------------------------------------------------------------- escritura
     def create_user(
@@ -101,9 +104,8 @@ class UsuarioService:
             raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
         if _same_user(actor, row["usuario"]):
             raise UsuarioValidationError("No puedes darte de baja a ti mismo.")
-        if row["rol"] in SOCIO_ROLES and bool(row["activo"]):
-            if self._repository.count_active_socios() <= 1:
-                raise UsuarioValidationError("No puedes dejar el CRM sin un Socio activo.")
+        # La regla del "ultimo Socio activo" se valida DENTRO de la transaccion de
+        # set_activo (con bloqueo) para que dos bajas concurrentes no se cuelen.
         return self._repository.set_activo(id_usuario, activo=False, actor=actor)
 
     def reactivate(self, actor: AuthenticatedUser, id_usuario: UUID | str) -> dict[str, Any]:
@@ -127,9 +129,23 @@ class UsuarioService:
             raise UsuarioValidationError(
                 "Este perfil no se administra desde la pantalla de usuarios."
             )
+        if not bool(row["activo"]):
+            raise UsuarioValidationError("No puedes cambiar el perfil de un usuario dado de baja.")
 
         rol = PROFILE_TO_ROLE[perfil]
         asesor = PROFILE_ASESOR[perfil]
+
+        if rol == row["rol"]:
+            # Mismo perfil: no hay cambio ni auditoria (idempotencia).
+            return {"id_usuario": str(row["id_usuario"]), "usuario": row["usuario"], "rol": rol}
+
+        if _same_user(actor, row["usuario"]):
+            raise UsuarioValidationError("No puedes cambiar tu propio perfil.")
+
+        if row["rol"] in SOCIO_ROLES and rol not in SOCIO_ROLES:
+            if self._repository.count_active_socios() <= 1:
+                raise UsuarioValidationError("No puedes dejar el CRM sin un Socio activo.")
+
         return self._repository.change_profile(
             id_usuario,
             rol=rol,
