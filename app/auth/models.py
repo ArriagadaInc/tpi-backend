@@ -83,7 +83,13 @@ class AuthenticatedUser:
 
 @dataclass(frozen=True, slots=True)
 class AuthenticationResult:
-    """Explicit outcome for a login attempt without exposing verification details."""
+    """Explicit outcome for a login attempt without exposing verification details.
+
+    ``must_change_password`` is only meaningful when ``status == "authenticated"``:
+    the user entered with an initial or reset password and must change it on entry
+    (CRM-USUARIOS-2-MODULO, AC-5).
+    """
 
     status: Literal["authenticated", "invalid", "unavailable"]
     user: AuthenticatedUser | None = None
+    must_change_password: bool = False

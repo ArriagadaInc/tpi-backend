@@ -20,6 +20,13 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ### ✨ Añadido
 
+- **Módulo de usuarios para los Socios** (CRM-USUARIOS-2-MODULO)
+  - Nueva pantalla `/usuarios` (solo Socios, `ceo`/`cto`; el resto recibe un 403 real y no ve el enlace) para dar de alta y administrar usuarios Socio, Coordinador y Runner. El alta crea el usuario en `tpi.usuarios` y su asesor de cartera coherente en `tpi.asesores` (`socio` → rol `ceo` con asesor `rol='socio'`; `coordinador` → `coordinator` con `atiende_reuniones=true`; `runner` → `advisor` sin reuniones). Todo con token CSRF.
+  - Baja sin borrar (`activo = false` + asesor `inactivo`), con confirmación previa que muestra los leads y reuniones a cargo; no se puede dar de baja a sí mismo ni dejar el CRM sin un Socio activo. La sesión abierta deja de servir en la siguiente petición (guard de sesión).
+  - Cambio de perfil y restablecimiento de clave por el Socio; cambio de la propia clave en `/cambiar-clave` (mínimo 10 caracteres). La clave inicial o restablecida obliga a cambiarla antes de seguir usando el CRM.
+  - Autenticación contra `tpi.usuarios` con Argon2id (`app/auth/database.py::DatabaseAuthProvider`): se entra solo con usuario y clave, la clave nunca se muestra ni guarda en texto, los usuarios inactivos no entran y, si la base no responde, nadie entra (`unavailable`). Altas, bajas, cambios de perfil y claves quedan en `tpi.auditoria` con autor y fecha.
+  - Pruebas por cada regla en `tests/unit/test_usuarios_{domain,service,web,repository}.py`.
+
 - **Mover tarjetas entre estados en el Tablero** (CRM-UI-5-TABLERO-MOVER)
   - En el Tablero de `/leads`, una tarjeta se arrastra a otra columna o se mueve con «Mover a…» (alternativa para teclado y táctil) para cambiar el estado del lead. El movimiento reutiliza el mismo servicio de cambio de estado de la ficha (`SolicitudService.update_lead_status`): mismos permisos, validaciones, token CSRF y auditoría `cambio_estado_lead`, con una ruta nueva `/leads/tablero/{id}/mover` que responde JSON; la ruta de la ficha no cambia.
   - «Asignado» no recibe tarjetas (solo por asignación); el Runner no puede mover a «Reunión realizada», «Ficha generada» ni «Cerrado»; con perfil de solo lectura no hay arrastre ni «Mover a…». El servidor rechaza cualquier intento igualmente.

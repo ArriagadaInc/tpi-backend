@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="detail-page">
+    <header class="sim-head">
+      <div class="sim-head-copy">
+        <p class="section-kicker">Seguridad</p>
+        <h2>Cambiar clave</h2>
+        <p class="sim-disclaimer">Debes cambiar tu clave antes de continuar usando el CRM.</p>
+      </div>
+    </header>
+
+    <section class="card">
+      {% if error %}
+        <div class="alert alert-error">{{ error.message }}</div>
+      {% endif %}
+
+      <form class="auth-form" method="post" action="/cambiar-clave">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>
+          Nueva clave
+          <input name="clave" type="password" minlength="10" required autocomplete="new-password">
+        </label>
+        <button class="primary" type="submit">Cambiar clave</button>
+      </form>
+    </section>
+  </div>
+{% endblock %}

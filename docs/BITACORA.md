@@ -22,6 +22,35 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-15 - Harness: tarea CRM-USUARIOS-2-MODULO (modulo de usuarios para los Socios)
+
+- Titulo: CRM: modulo de usuarios para los Socios (alta, baja, perfil y clave). Clase A (version-only), sin migraciones ni cambios en `deployment/`.
+- Ramas/PR: `harness/CRM-USUARIOS-2-MODULO-usuarios-modulo` (PR 202); revisado sobre `d611d91` (rework 1/3).
+- Que se implementa: pantalla `/usuarios` solo para Socios (`ceo`/`cto`; 403 real para el resto, enlace oculto) para dar de alta, dar
+  de baja (sin borrar), reactivar, cambiar perfil y restablecer claves de usuarios Socio/Coordinador/Runner; cambio de la propia clave en
+  `/cambiar-clave`. El alta crea el usuario en `tpi.usuarios` y su asesor coherente en `tpi.asesores` en una transaccion, con auditoria
+  (`tpi.auditoria`, `tabla_afectada='tpi.usuarios'`, autor y fecha) en cada alta/baja/reactivacion/cambio de perfil/clave.
+- Autenticacion: `app/auth/database.py::DatabaseAuthProvider` reemplaza a `SimpleDevAuth`: se entra solo con usuario y clave, la clave se
+  verifica con Argon2id contra `tpi.usuarios`, los usuarios inactivos no entran y, si la base no responde, nadie entra (`unavailable`).
+  El guard de sesion (`_SessionGuardMiddleware`) lee el estado vigente (activo/rol/clave) en cada peticion y: invalida la sesion de un
+  usuario dado de baja, invalida la sesion si el rol cambio desde el login (un Socio degradado no conserva permisos de Socio) y fuerza
+  `/cambiar-clave` cuando la clave fue restablecida.
+- Identidad (`subject`) — IMPACTO DECLARADO (requiere aceptacion del humano): antes `SimpleDevAuth` tomaba el `subject` de
+  `AUTH_USERS_JSON`; ahora es `str(id_usuario)` (el UUID de `tpi.usuarios`, estable y unico). Para los no Socios, los datos que ya
+  referenciaban al `subject` anterior (estudios sin lead, adjuntos y auditoria) dejan de asociarse a su identidad tras el despliegue.
+  La migracion 013 no incluyo columna `subject` y la carga (`load_usuarios.py`) no lo conservo; preservar el subject historico exigiria
+  una migracion nueva (clase D, fuera de esta tarea). No se cambia lo que cada perfil ve o hace; el impacto es de datos DEV sinteticos y
+  se declara para decision del humano antes de desplegar. Verificacion de solo lectura antes del gate (humano):
+  `scripts/sql/inspect_estudios_subject_continuity_readonly.sql` — cuenta las filas de `tpi.estudios_pension` cuyo
+  `creado_por_subject` no es un UUID de `tpi.usuarios`; si hay filas, hace falta una tarea previa (columna de subject historico).
+- Despliegue (para el Deployer/humano): confirmar en el postflight de DEV que TODOS los usuarios actuales (tecnicos incluidos) estan en
+  `tpi.usuarios` antes de desplegar (los roles tecnicos ya los admite la migracion 013); comparar el secreto `tpi/dev/auth-users` con la
+  tabla y recargar con `load_usuarios.py` lo que falte.
+- Rework (hallazgos del Reviewer, PR 202): F-1 y F-2 (cambio de perfil no dejaba proteger al ultimo Socio y reactivaba el asesor de un
+  usuario dado de baja), F-3 (entrada de bitacora + lineas «la aplicacion todavia no lee la tabla»), F-4 (baja/reactivacion/cambio de
+  perfil idempotentes y regla del ultimo Socio dentro de la transaccion con `FOR UPDATE`), F-6 (continuidad de identidad declarada, ver
+  arriba), F-7 (guard de sesion lee el rol vigente, consulta fuera del bucle de eventos y hash verificado tambien para inactivos).
+
 ### 2026-12-15 - Harness: tarea CRM-USUARIOS-1-MIGRACION cerrada (DONE)
 
 - Titulo: Usuarios del CRM: tabla tpi.usuarios y carga de los usuarios actuales (migración 013)
@@ -39,8 +68,9 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Carga de usuarios: `scripts/load_usuarios.py --port 5433 --ejecutar` (frase `CARGAR USUARIOS DEV`) cargo los 7 usuarios del secreto
   `tpi/dev/auth-users` con su huella tal cual: 2 `advisor`, 2 `coordinator`, 1 `ceo`, 1 `cto` y 1 `tester`; 4 con asesor de cartera.
   No se imprimieron huellas ni claves.
-- La aplicacion todavia NO lee la tabla: sigue autenticando con `AUTH_USERS_JSON` hasta `CRM-USUARIOS-2-MODULO`. Mientras tanto el
-  secreto manda: `scripts/dev_usuarios.py` solo cambia el secreto, no la tabla; antes de desplegar el modulo hay que comparar ambos.
+- En ese momento la aplicacion todavia NO leia la tabla (seguia autenticando con `AUTH_USERS_JSON`); `CRM-USUARIOS-2-MODULO`
+  (entrada de arriba) pasa la autenticacion a `tpi.usuarios`. Mientras tanto el secreto manda: `scripts/dev_usuarios.py` solo cambia
+  el secreto, no la tabla; antes de desplegar el modulo hay que comparar ambos.
 - Antes de entregar los scripts al humano, el orquestador los probo en una copia local desechable de PostgreSQL 17: simular, frase
   equivocada, aplicar, repetir, revertir, volver a aplicar y la carga (huella conservada, sin duplicar). La copia se borro.
 - Documentacion de la base al dia: `docs/database/01`, `02`, `03`, `04`, `05` y `08` pasan de «013 pendiente de Human Gate» a

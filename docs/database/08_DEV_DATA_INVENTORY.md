@@ -224,10 +224,10 @@ con `aws:elasticbeanstalk:application:environmentsecrets`); no se versionan. La 
 `RestartAppServer` o un `UpdateEnvironment`, que ejecuta el humano fuera del Harness.
 
 Desde el 2026-12-15 esos usuarios tambien estan copiados en la tabla `tpi.usuarios` (migracion 013, cargada con
-`scripts/load_usuarios.py`: 7 usuarios con su huella). **La aplicacion todavia no lee esa tabla**: sigue autenticando con el
-secreto hasta `CRM-USUARIOS-2-MODULO`, asi que el secreto manda y `scripts/dev_usuarios.py` (`agregar`, `quitar`) solo cambia
-el secreto, no la tabla. Antes de desplegar el modulo hay que comparar ambos: `load_usuarios.py` carga los que falten (omite a
-los ya cargados) pero no desactiva a los que se quitaron del secreto.
+`scripts/load_usuarios.py`: 7 usuarios con su huella). Desde `CRM-USUARIOS-2-MODULO` la aplicacion autentica contra esa tabla
+(`DatabaseAuthProvider`), asi que `scripts/dev_usuarios.py` (`agregar`, `quitar`) solo cambia el secreto, no la tabla. Antes de
+desplegar el modulo hay que comparar ambos: `load_usuarios.py` carga los que falten (omite a los ya cargados) pero no
+desactiva a los que se quitaron del secreto.
 
 Usuarios conocidos al 2026-10-26 (sin claves): `asesor.desarrollo1` y `asesor.desarrollo2` (rol `advisor`, perfil Runner, con `advisor_id`),
 `diego.operaciones` (`ceo`) y `alvaro.operaciones` (`cto`) (perfil Socio), `h2-5d-smoke` (`tester`) y, mientras dure la prueba del perfil Coordinador,

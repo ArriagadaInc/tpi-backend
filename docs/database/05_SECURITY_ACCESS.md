@@ -77,7 +77,17 @@ Argon2id de la clave (`password_hash`), un dato sensible: nunca se guarda ni se 
 y la carga (`scripts/load_usuarios.py`) conserva la huella de la configuracion sin exponerla. La misma
 migracion suma `INSERT, UPDATE` a `tpi_app` sobre `tpi.asesores` para que los Socios puedan crear y
 desactivar asesores; `tpi_app` sigue sin `DELETE` sobre `tpi.asesores`. La migracion se aplico en AWS DEV el 2026-12-15 y la
-tabla se cargo con los 7 usuarios actuales (huella conservada); la aplicacion todavia no la lee.
+tabla se cargo con los 7 usuarios actuales (huella conservada); desde `CRM-USUARIOS-2-MODULO` la aplicacion autentica contra
+ella (`DatabaseAuthProvider`).
+
+**Continuidad de identidad (`subject`), F-6:** antes el `AuthenticatedUser.subject` venia de la configuracion de usuarios
+(`AUTH_USERS_JSON`, un string estable arbitrario); desde `CRM-USUARIOS-2-MODULO` es `str(id_usuario)` (el UUID de `tpi.usuarios`).
+El subject solo gobierna permisos en `tpi.estudios_pension` (``creado_por_subject``); en el resto (adjuntos, auditoria, agenda) se
+guarda como etiqueta historica. Impacto declarado: los estudios sin lead guardados ANTES del despliegue por un Runner/Coordinador
+dejan de ser "propios" de ese usuario (no los podra editar/eliminar ni cuentan para su tope); los Socios los siguen viendo todos.
+Verificacion de solo lectura antes del gate: `scripts/sql/inspect_estudios_subject_continuity_readonly.sql` (cuenta las filas de
+`tpi.estudios_pension` cuyo `creado_por_subject` no es un UUID de `tpi.usuarios`). Si devuelve filas, hace falta una tarea previa
+que conserve el subject historico antes de desplegar.
 
 ## Drift de seguridad
 

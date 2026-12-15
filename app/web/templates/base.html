@@ -33,6 +33,10 @@
           <nav class="topbar-nav" aria-label="Navegación principal">
             <a href="/leads" {% if active_nav == 'leads' %}aria-current="page"{% endif %}>Leads</a>
             <a href="/agenda" {% if active_nav == 'agenda' %}aria-current="page"{% endif %}>Agenda</a>
+            {# Ocultar el enlace es solo conveniencia: /usuarios responde un 403 real a los no Socios. #}
+            {% if is_superuser(selected_user.role) %}
+              <a href="/usuarios" {% if active_nav == 'usuarios' %}aria-current="page"{% endif %}>Usuarios</a>
+            {% endif %}
             {% if can_simulate_sin_lead(selected_user) %}
               <a href="/simulador" {% if active_nav == 'simulador' %}aria-current="page"{% endif %}>Estudio de pensión</a>
             {% endif %}

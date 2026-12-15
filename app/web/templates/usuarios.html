@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="detail-page">
+    {% if flash_message %}
+      <div class="notice {% if flash_message.kind == 'error' %}alert-error{% else %}notice-soft{% endif %}">
+        {{ flash_message.message }}
+      </div>
+    {% endif %}
+
+    <header class="sim-head">
+      <div class="sim-head-copy">
+        <p class="section-kicker">Administración</p>
+        <h2>Usuarios</h2>
+        <p class="sim-disclaimer">Da de alta y administra a los usuarios Socio, Coordinador y Runner.</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <h3>Nuevo usuario</h3>
+      <form class="auth-form" method="post" action="/usuarios">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>
+          Nombre visible
+          <input name="nombre" type="text" maxlength="200" required autocomplete="off">
+        </label>
+        <label>
+          Usuario
+          <input name="usuario" type="text" maxlength="150" required autocomplete="off">
+        </label>
+        <label>
+          Perfil
+          <select name="perfil" required>
+            {% for key, label in profiles %}
+              <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Clave inicial
+          <input name="clave" type="password" minlength="10" required autocomplete="new-password">
+        </label>
+        <button class="primary" type="submit">Crear usuario</button>
+      </form>
+    </section>
+
+    {% if load_error %}
+      <div class="alert alert-error">{{ load_error }}</div>
+    {% elif not users %}
+      <section class="card empty-detail">
+        <h3>Aún no hay usuarios.</h3>
+      </section>
+    {% else %}
+      <section class="card">
+        <div class="table-wrap">
+          <table class="board-table wizard-table">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Nombre</th>
+                <th>Perfil</th>
+                <th>Estado</th>
+                <th><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in users %}
+                <tr>
+                  <td>{{ u.usuario }}</td>
+                  <td>{{ u.nombre }}</td>
+                  <td>{{ u.profile_label }}</td>
+                  <td>
+                    {% if u.activo %}
+                      <span class="pill pill-muted">Activo</span>
+                    {% else %}
+                      <span class="pill pill-muted">Inactivo</span>
+                    {% endif %}
+                    {% if u.debe_cambiar_clave %}
+                      <span class="pill pill-muted">Debe cambiar clave</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <div class="sim-row-actions">
+                      {% if u.activo %}
+                        <a class="sim-row-action" href="/usuarios/{{ u.id_usuario }}/baja">Dar de baja</a>
+                        <details class="estudio-delete-confirm">
+                          <summary class="sim-row-action">Cambiar perfil</summary>
+                          <div class="estudio-delete-body">
+                            <form method="post" action="/usuarios/{{ u.id_usuario }}/perfil">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                              <select name="perfil" aria-label="Perfil de {{ u.usuario }}">
+                                {% for key, label in profiles %}
+                                  <option value="{{ key }}" {% if key == u.profile_key %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                              </select>
+                              <button class="sim-row-action" type="submit">Guardar</button>
+                            </form>
+                          </div>
+                        </details>
+                        <details class="estudio-delete-confirm">
+                          <summary class="sim-row-action">Restablecer clave</summary>
+                          <div class="estudio-delete-body">
+                            <form method="post" action="/usuarios/{{ u.id_usuario }}/clave">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                              <input name="clave" type="password" minlength="10" required autocomplete="new-password" placeholder="Nueva clave">
+                              <button class="sim-row-action" type="submit">Guardar</button>
+                            </form>
+                          </div>
+                        </details>
+                      {% else %}
+                        <form method="post" action="/usuarios/{{ u.id_usuario }}/reactivar">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <button class="sim-row-action" type="submit">Reactivar</button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

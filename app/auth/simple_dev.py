@@ -79,11 +79,6 @@ class SimpleDevAuth(AuthProvider):
                 raise AuthConfigurationError("Invalid password hash") from exc
 
 
-def build_auth_provider(settings: Settings) -> AuthProvider:
-    """Create the configured provider or fail closed at the application boundary."""
-    return SimpleDevAuth(settings)
-
-
 def _parse_users(raw_secret: str) -> dict[str, _ConfiguredUser]:
     try:
         payload = json.loads(raw_secret)
