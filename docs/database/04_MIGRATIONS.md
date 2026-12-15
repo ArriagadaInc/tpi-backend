@@ -33,6 +33,8 @@ scripts versionados, debe tratarse como drift.
 | `scripts/sql/011_drop_historial_agenda.sql` | Revertir la vista `tpi.v_historial_agenda` (REVOKE SELECT + DROP VIEW idempotente) | `tpi.v_historial_agenda` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
 | `scripts/sql/012_create_estudios_pension.sql` | Crear la tabla `tpi.estudios_pension` (estudio de pension guardado: lead opcional con FK `ON DELETE CASCADE`, autor, `nombre_cliente` solo sin lead, `datos_fijos` y `simulaciones` JSONB con CHECK de forma y tamano, version de esquema y fechas) con sus indices parciales, `COMMENT` de datos personales y `tpi_app` con `SELECT, INSERT, UPDATE, DELETE` solo sobre esta tabla | `tpi.leads`, `tpi_app`, `pgcrypto` | Versionado; **aplicado en AWS RDS DEV el 2026-12-09** por el humano desde `08ed7ec` (change_class D, Human Gate) | AWS DEV (post-merge, Human Gate) | `scripts/sql/012_drop_estudios_pension.sql` |
 | `scripts/sql/012_drop_estudios_pension.sql` | Revertir la tabla `tpi.estudios_pension` (revoca privilegios, elimina indices y tabla; aborta si tiene filas) | `tpi.estudios_pension` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
+| `scripts/sql/013_create_usuarios.sql` | Crear la tabla `tpi.usuarios` (usuarios del CRM: `usuario` unico sin distinguir mayusculas, `nombre`, huella Argon2id, `rol` con CHECK de los 9 roles de la app, enlace opcional a `tpi.asesores`, `activo`, `debe_cambiar_clave`, autor y fechas) con su indice unico `lower(usuario)`, `COMMENT` de datos sensibles y `tpi_app` con `SELECT, INSERT, UPDATE` solo sobre esta tabla; ademas `tpi_app` gana `INSERT, UPDATE` sobre `tpi.asesores` para crear y desactivar asesores (sin `DELETE`) | `tpi.asesores`, `tpi_app`, `pgcrypto` | Versionado; **NO aplicado en AWS RDS DEV al cierre de la etapa de desarrollo** (change_class D requiere Human Gate explicito) | AWS DEV (post-merge, Human Gate) | `scripts/sql/013_drop_usuarios.sql` |
+| `scripts/sql/013_drop_usuarios.sql` | Revertir la tabla `tpi.usuarios` (revoca privilegios, revoca `INSERT, UPDATE` sobre `tpi.asesores`, elimina indice y tabla; aborta si tiene filas) | `tpi.usuarios`, `tpi.asesores` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
 | `scripts/sql/dev/002_enable_test_cleanup.sql` | Conceder DELETE solo para limpieza controlada en DEV | `tpi.leads`, `tpi.consentimientos` | Ayuda DEV-only | AWS DEV solamente | `scripts/sql/dev/002_disable_test_cleanup.sql` |
 | `scripts/sql/dev/002_disable_test_cleanup.sql` | Revocar el DELETE DEV-only | Script de habilitacion previo | Ayuda DEV-only | AWS DEV solamente | Revocar DELETE |
 
@@ -357,6 +359,66 @@ Estado de aplicacion:
   (`tests/integration/test_estudios_pension_migration.py`), incluidas las restricciones de forma y
   tamano de los JSONB, `nombre_cliente` solo sin lead, la FK inexistente, el `CASCADE` al borrar el
   lead, el preflight contra doble aplicacion y la reversa con/sin filas.
+
+## Notas sobre `013`
+
+La migracion `013` crea la tabla `tpi.usuarios` para administrar los usuarios del CRM
+(`CRM-USUARIOS-1-MIGRACION`). En esta tarea es solo esquema y privilegios: la aplicacion sigue
+autenticando igual (via `AUTH_USERS_JSON`); el modulo que use la tabla llega en la tarea siguiente.
+
+Contrato versionado:
+
+- Tabla `tpi.usuarios` con `id_usuario UUID PK DEFAULT gen_random_uuid()`, `usuario VARCHAR(150) NOT
+  NULL` (unico sin distinguir mayusculas: indice `usuarios_usuario_lower_uq` sobre `lower(usuario)`),
+  `nombre VARCHAR(200) NOT NULL`, `password_hash TEXT NOT NULL` (huella Argon2id, nunca la clave en
+  texto), `rol VARCHAR(50) NOT NULL` con `CHECK` de los 9 roles que acepta la aplicacion (`tester`,
+  `admin`, `advisor`, `coordinator`, `executive`, `operations`, `readonly`, `ceo`, `cto`), `id_asesor
+  UUID` con FK a `tpi.asesores(id_asesor)` (enlace opcional de cartera, sin `CASCADE`), `activo
+  BOOLEAN NOT NULL DEFAULT true`, `debe_cambiar_clave BOOLEAN NOT NULL DEFAULT false`, `creado_por
+  VARCHAR(150) NOT NULL` y `created_at`/`updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`.
+- `COMMENT ON TABLE` que declara que contiene la huella de la clave (dato sensible).
+- Privilegios: `REVOKE ALL ... FROM PUBLIC` y `GRANT SELECT, INSERT, UPDATE` a `tpi_app` solo sobre
+  esta tabla (sin `DELETE`: los usuarios se desactivan con `activo = false`, no se borran). Ademas
+  `tpi_app` gana `INSERT, UPDATE` sobre `tpi.asesores` (para que los Socios creen y desactiven
+  asesores), que se suman al `SELECT` que ya tenia desde `006`; sigue sin `DELETE` sobre `tpi.asesores`.
+  No toca los privilegios de `tpi_app` sobre `tpi.leads`, `tpi.asignaciones`, `tpi.auditoria` ni
+  ninguna otra tabla.
+- Preflight (aborta con mensaje claro): falta el esquema `tpi`, falta `tpi.asesores`, falta el rol
+  `tpi_app` o `tpi.usuarios` ya existe.
+
+Carga de usuarios (AC-3):
+
+- `scripts/load_usuarios.py` es la herramienta del humano (no la corre el Harness). Lee el secreto
+  `tpi/dev/auth-users`, valida con el mismo parser que la app (`app.auth.simple_dev._parse_users`) y
+  carga en `tpi.usuarios` conservando la huella tal cual, sin claves en texto y sin imprimir huellas.
+  Por defecto solo simula; con `--ejecutar` pide una frase exacta. Es idempotente: omite los usuarios
+  ya cargados (por `usuario` sin distinguir mayusculas) y el indice unico de respaldo impide duplicar.
+
+Procedimiento de aplicacion y reversa en AWS DEV (para el humano):
+
+1. Con el migration candidate congelado (SHA exacto de `main`), verificar que `013` esta libre y que
+   no se han reejecutado `005`/`006`.
+2. Preflight (tpi_admin): `psql ... -f scripts/sql/013_create_usuarios.sql`. Aborta si falta el
+   esquema `tpi`, `tpi.asesores` o el rol `tpi_app`, o si `tpi.usuarios` ya existe.
+3. Postflight: confirmar columnas, restricciones e indice, la FK opcional a `tpi.asesores`, `tpi_app`
+   con `SELECT`, `INSERT` y `UPDATE` (sin `DELETE`) sobre `tpi.usuarios`, `tpi_app` con `INSERT` y
+   `UPDATE` sobre `tpi.asesores` (y `SELECT`, sin `DELETE`), `PUBLIC` sin privilegios, y el resto de
+   tablas intactas.
+4. Cargar usuarios: `python scripts/load_usuarios.py --port 5433 --ejecutar` (con el tunel a DEV y
+   como `tpi_admin`). Antes deben existir los asesores que referencian los `advisor_id`.
+5. Reversa (solo tras evaluar el rollback conforme al Harness):
+   `psql ... -f scripts/sql/013_drop_usuarios.sql` (idempotente: revoca privilegios, revoca
+   `INSERT, UPDATE` sobre `tpi.asesores`, elimina el indice y la tabla; aborta si `tpi.usuarios`
+   tiene filas).
+
+Estado de aplicacion:
+
+- **No aplicada en AWS RDS DEV** al cierre de la etapa de desarrollo. La aplicacion en AWS DEV es
+  `change_class D` (db_path) y requiere Human Gate explicito.
+- El forward/rollback y la carga se probaron en PostgreSQL local/integracion
+  (`tests/integration/test_usuarios_migration.py`), incluidas las restricciones de rol, el indice
+  unico sin mayusculas, la FK inexistente, el preflight contra doble aplicacion, la reversa con/sin
+  filas, la idempotencia de la carga y el contrato de privilegios de `tpi_app`/`PUBLIC`.
 
 ## Bootstrap vs migracion incremental
 

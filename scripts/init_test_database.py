@@ -340,6 +340,43 @@ CREATE INDEX IF NOT EXISTS estudios_pension_creado_por_sin_lead_idx
     ON tpi.estudios_pension (creado_por_subject, updated_at DESC)
     WHERE id_lead IS NULL;
 
+-- CRM-USUARIOS-1-MIGRACION: tpi.usuarios en su forma final (mirrors migration 013,
+-- without the AWS-DEV preflight and without the app-role grant, which the real
+-- migration grants to tpi_app and the integration tests exercise via the forward
+-- script). Guarda los usuarios del backoffice: usuario unico sin distinguir
+-- mayusculas, nombre, huella Argon2id, rol, enlace opcional a asesores, activo,
+-- debe_cambiar_clave, autor y fechas. La FK a tpi.asesores no tiene CASCADE (borrar
+-- un asesor no borra al usuario).
+CREATE TABLE IF NOT EXISTS tpi.usuarios (
+    id_usuario UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    usuario VARCHAR(150) NOT NULL,
+    nombre VARCHAR(200) NOT NULL,
+    password_hash TEXT NOT NULL,
+    rol VARCHAR(50) NOT NULL,
+    id_asesor UUID REFERENCES tpi.asesores(id_asesor),
+    activo BOOLEAN NOT NULL DEFAULT true,
+    debe_cambiar_clave BOOLEAN NOT NULL DEFAULT false,
+    creado_por VARCHAR(150) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT usuarios_rol_chk CHECK (
+        rol IN (
+            'tester',
+            'admin',
+            'advisor',
+            'coordinator',
+            'executive',
+            'operations',
+            'readonly',
+            'ceo',
+            'cto'
+        )
+    )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS usuarios_usuario_lower_uq
+    ON tpi.usuarios (lower(usuario));
+
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tpi_assignment_runtime') THEN

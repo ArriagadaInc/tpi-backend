@@ -163,6 +163,22 @@ Nota operativa:
 - Se guardan las condiciones de cada simulacion, nunca los resultados: los resultados se recalculan al
   abrir el estudio con la fecha del dia.
 
+## Reglas de `tpi.usuarios` (migracion 013)
+
+- `usuario` es unico sin distinguir mayusculas (indice `usuarios_usuario_lower_uq` sobre `lower(usuario)`):
+  no puede haber dos usuarios que difieran solo en mayusculas/minusculas.
+- `rol` admite exactamente los roles que hoy acepta la aplicacion (`app/auth/models.py` y
+  `app/auth/simple_dev.py`): `tester`, `admin`, `advisor`, `coordinator`, `executive`, `operations`,
+  `readonly`, `ceo`, `cto`. Un rol fuera de ese conjunto se rechaza con `CHECK` (`usuarios_rol_chk`).
+- La clave se guarda como huella Argon2id (`password_hash`); nunca en texto ni en logs. La carga de
+  usuarios conserva la huella de la configuracion de autenticacion tal cual.
+- El enlace `id_asesor` es opcional y no tiene `CASCADE`: borrar un asesor no borra al usuario. Solo
+  los roles de cartera (`advisor`/`coordinator`) traen `advisor_id` en la configuracion.
+- Los usuarios no se borran: se desactivan con `activo = false`. `tpi_app` no recibe `DELETE` sobre
+  `tpi.usuarios`.
+- Para crear y desactivar asesores, `tpi_app` recibe `INSERT` y `UPDATE` sobre `tpi.asesores` (se suman
+  al `SELECT` existente); sigue sin `DELETE`.
+
 ## Trabajo futuro aun no implementado
 
 - `reassign_lead(...)`
