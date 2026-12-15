@@ -90,6 +90,19 @@ flowchart TD
 - is the only table on which `tpi_app` receives `DELETE` by design (a study lives until
   someone deletes it)
 
+### `tpi.usuarios`
+
+- stores the backoffice users managed by the CRM (username, display name, Argon2id hash,
+  role and optional link to `tpi.asesores`)
+- `usuario` is unique case-insensitively; `rol` is constrained to the roles the application
+  accepts today (`tester`, `admin`, `advisor`, `coordinator`, `executive`, `operations`,
+  `readonly`, `ceo`, `cto`)
+- does not replace the current authentication configuration in this task: the application
+  keeps authenticating as before, and the module that uses this table arrives next
+- `tpi_app` receives `SELECT, INSERT, UPDATE` (no `DELETE`: users are deactivated with
+  `activo = false`); the same migration grants `INSERT, UPDATE` on `tpi.asesores` so the
+  Socios can create and deactivate advisors
+
 ### Operational tables from the data pipeline
 
 The sibling project `tpi-data-pipeline` (`setup_db.py`, `docs/BASE_DE_DATOS_TPI.md`) also creates five operational tables that hang from

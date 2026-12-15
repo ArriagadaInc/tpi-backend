@@ -60,12 +60,14 @@ flowchart TD
     ASESOR[ASESOR]
     AUDITORIA[AUDITORIA]
     ESTUDIO[ESTUDIO_PENSION]
+    USUARIO[USUARIO]
 
     PERSONA --> LEAD --> ASIGNACION --> ASESOR
     AUDITORIA -. trazabilidad .-> PERSONA
     AUDITORIA -. trazabilidad .-> LEAD
     AUDITORIA -. trazabilidad .-> ASIGNACION
     LEAD -. opcional .-> ESTUDIO
+    ASESOR -. opcional .-> USUARIO
 ```
 
 ```text
@@ -82,6 +84,9 @@ AUDITORIA
 
 LEAD -. opcional .-> ESTUDIO_PENSION
    ↳ estudios de pension guardados (con o sin lead)
+
+ASESOR -. opcional .-> USUARIO
+   ↳ usuarios del backoffice (con o sin asesor de cartera)
 ```
 
 ## Source Discipline

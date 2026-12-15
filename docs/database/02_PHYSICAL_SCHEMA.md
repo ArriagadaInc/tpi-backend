@@ -525,6 +525,44 @@ Notas:
 - **Aplicada en AWS RDS DEV el 2026-12-09** (change_class D, Human Gate): tabla creada vacia y
   verificada (columnas, restricciones, indices y privilegios).
 
+### `tpi.usuarios` (tabla de la migracion 013)
+
+Tabla nueva que guarda los usuarios del backoffice (CRM) para administrarlos desde la
+aplicacion. Contrato versionado:
+
+- `scripts/sql/013_create_usuarios.sql`
+- `scripts/init_test_database.py`
+
+| Columna | Tipo | Nullable | Default | PK / FK / UNIQUE / Index | Proposito |
+| ------- | ---- | -------- | ------- | ------------------------ | --------- |
+| `id_usuario` | UUID | No | `gen_random_uuid()` | PK | Identificador del usuario |
+| `usuario` | VARCHAR(150) | No | none | UNIQUE index on `lower(usuario)` | Nombre de usuario, unico sin distinguir mayusculas |
+| `nombre` | VARCHAR(200) | No | none | - | Nombre visible |
+| `password_hash` | TEXT | No | none | - | Huella Argon2id de la clave (sensible, nunca en texto) |
+| `rol` | VARCHAR(50) | No | none | CHECK de los 9 roles de la app | Rol (`tester`, `admin`, `advisor`, `coordinator`, `executive`, `operations`, `readonly`, `ceo`, `cto`) |
+| `id_asesor` | UUID | Yes | none | FK -> `tpi.asesores(id_asesor)` | Enlace opcional de cartera (solo `advisor`/`coordinator`) |
+| `activo` | BOOLEAN | No | `true` | - | Usuario activo |
+| `debe_cambiar_clave` | BOOLEAN | No | `false` | - | Marca para forzar cambio de clave |
+| `creado_por` | VARCHAR(150) | No | none | - | Quien cargo la fila (sin FK) |
+| `created_at` | TIMESTAMPTZ | No | `now()` | - | Creacion |
+| `updated_at` | TIMESTAMPTZ | No | `now()` | - | Ultima actualizacion |
+
+Indices:
+
+- `usuarios_usuario_lower_uq (lower(usuario))` UNIQUE: un usuario unico sin distinguir
+  mayusculas (mismo patron que `asesores_nombre_lower_uq`).
+
+Notas:
+
+- **Datos sensibles:** la tabla guarda la huella Argon2id de la clave (`password_hash`); el
+  `COMMENT ON TABLE` lo declara explicitamente. Nunca se guarda ni se imprime la clave en texto.
+- La FK `id_asesor` no tiene `CASCADE`: borrar un asesor no borra al usuario (el enlace es opcional).
+- `tpi_app` recibe `SELECT, INSERT, UPDATE` solo sobre esta tabla (sin `DELETE`: los usuarios se
+  desactivan con `activo = false`). Ademas `tpi_app` gana `INSERT, UPDATE` sobre `tpi.asesores` para
+  crear y desactivar asesores.
+- La carga de los usuarios actuales la hace el humano con `scripts/load_usuarios.py` (conserva la
+  huella de la configuracion, sin duplicar).
+
 ## Mapa de relaciones y orden de dependencias
 
 Todas las relaciones del esquema `tpi` alrededor de `leads` y `personas`. Las claves foraneas fueron verificadas en AWS DEV el 2026-10-24
@@ -548,6 +586,7 @@ erDiagram
     ASESORES ||--o{ ASIGNACIONES : "id_asesor"
     ASESORES |o--o{ CITAS : "id_asesor (opcional)"
     ASESORES |o--o{ FICHAS_DIAGNOSTICAS : "id_asesor (opcional)"
+    ASESORES |o--o{ USUARIOS : "id_asesor (opcional)"
     CATALOGO_AFP |o--o{ LEADS : "afp_id (opcional)"
     CATALOGO_GENERO |o--o{ LEADS : "genero_id (opcional)"
     CATALOGO_ESTADO_CIVIL |o--o{ LEADS : "estado_civil_id (opcional)"
@@ -563,6 +602,7 @@ erDiagram
 | `eventos_lead` | `id_lead` | `leads` | Si | NO ACTION |
 | `citas` | `id_lead` / `id_asesor` | `leads` / `asesores` | Si / No | NO ACTION |
 | `fichas_diagnosticas` | `id_lead` / `id_asesor` | `leads` / `asesores` | Si / No | NO ACTION |
+| `usuarios` | `id_asesor` | `asesores` | No | NO ACTION |
 | `ingesta_google_sheets` | `id_lead_generado` | `leads` | No | NO ACTION |
 | `api_idempotency` | `lead_id` | `leads` | No | **SET NULL** |
 | `estudios_pension` | `id_lead` | `leads` | No | **CASCADE** |

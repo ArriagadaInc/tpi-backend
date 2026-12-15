@@ -53,12 +53,13 @@ Hallazgo confirmado:
 | `schema tpi` | `USAGE = true` | `USAGE = true` | `USAGE = true` | alineado |
 | `tpi.personas` | `SELECT/INSERT/UPDATE = true`, `DELETE = false` | `SELECT/INSERT/UPDATE` | fuera de alcance H3.3 | drift historico tolerado por ahora |
 | `tpi.leads` | `SELECT/INSERT/UPDATE/DELETE = true` | `SELECT/INSERT/UPDATE` | `SELECT/UPDATE` | drift historico fuera del alcance de 006 |
-| `tpi.asesores` | `SELECT = true`; `INSERT/UPDATE/DELETE = false` | `SELECT` | `SELECT` | alineado post-006 |
+| `tpi.asesores` | `SELECT = true`; `INSERT/UPDATE/DELETE = false` (pre-013) | `SELECT` (006) + `INSERT/UPDATE` (013, para crear y desactivar asesores) | `SELECT` | alineado post-006; `INSERT/UPDATE` llegan con 013 (pendiente de Human Gate) |
 | `tpi.asignaciones` | `SELECT/INSERT = true`; `UPDATE/DELETE = false` | `SELECT/INSERT` | `SELECT/INSERT` | alineado post-006 |
 | `tpi.auditoria` | `INSERT = true`; `SELECT/UPDATE/DELETE = false` | `INSERT` | `INSERT` | alineado post-006; append-only |
 | `tpi.v_asignacion_auditoria` (vista 007) | no existe aun en AWS DEV (007 pendiente de Human Gate) | `SELECT` a `tpi_app`; `REVOKE ALL` a `PUBLIC` | `SELECT` a `tpi_app`; sin privilegios para `PUBLIC` | pendiente post-007 |
 | `tpi.v_historial_simulaciones` (vista 009) | no existe aun en AWS DEV (009 pendiente de Human Gate) | `SELECT` a `tpi_app`; `REVOKE ALL` a `PUBLIC` | `SELECT` a `tpi_app`; sin privilegios para `PUBLIC`; sin `SELECT` directo sobre `tpi.auditoria` | pendiente post-009 |
 | `tpi.estudios_pension` (tabla 012) | creada el 2026-12-09 en AWS DEV (012 aplicada por el humano); verificado: `tpi_app` con `SELECT/INSERT/UPDATE/DELETE` y sin privilegios para `PUBLIC` | `SELECT/INSERT/UPDATE/DELETE` a `tpi_app`; `REVOKE ALL` a `PUBLIC` | `SELECT/INSERT/UPDATE/DELETE` a `tpi_app`; sin privilegios para `PUBLIC` | alineado post-012 |
+| `tpi.usuarios` (tabla 013) | no existe aun en AWS DEV (013 pendiente de Human Gate) | `SELECT/INSERT/UPDATE` a `tpi_app`; `REVOKE ALL` a `PUBLIC` | `SELECT/INSERT/UPDATE` a `tpi_app`; sin privilegios para `PUBLIC`; sin `DELETE` | pendiente post-013 |
 
 `tpi.estudios_pension` es una tabla nueva sobre la que `tpi_app` recibe `DELETE` por diseno
 (como `tpi.api_idempotency`): un estudio de pension guardado dura hasta que alguien lo elimina (el autor o los Socios),
@@ -69,6 +70,13 @@ nueva; esta migracion no concede `DELETE` sobre `tpi.auditoria` (append-only), `
 La tabla guarda datos personales de forma indefinida (sexo y fechas de nacimiento del cliente y su
 familia, saldo y, sin lead, el nombre), por lo que el procedimiento de supresion de datos de
 `CRM-NO-CONTACTAR-1` (Ley 21.719) debe incluir `tpi.estudios_pension`.
+
+`tpi.usuarios` (migracion 013) es una tabla nueva sobre la que `tpi_app` recibe `SELECT, INSERT,
+UPDATE` (sin `DELETE`): los usuarios no se borran, se desactivan con `activo = false`. Guarda la huella
+Argon2id de la clave (`password_hash`), un dato sensible: nunca se guarda ni se imprime la clave en texto,
+y la carga (`scripts/load_usuarios.py`) conserva la huella de la configuracion sin exponerla. La misma
+migracion suma `INSERT, UPDATE` a `tpi_app` sobre `tpi.asesores` para que los Socios puedan crear y
+desactivar asesores; `tpi_app` sigue sin `DELETE` sobre `tpi.asesores`.
 
 ## Drift de seguridad
 
