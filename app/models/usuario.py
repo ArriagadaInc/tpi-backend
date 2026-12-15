@@ -99,6 +99,14 @@ class UsuarioValidationError(UsuarioError):
     """Violacion de una regla de negocio del modulo (400)."""
 
 
+class UsuarioCurrentPasswordError(UsuarioValidationError):
+    """La clave actual no coincide al cambiarla (400).
+
+    Se distingue de las demas validaciones para que la ruta la cuente como un
+    intento fallido de acceso (mismo contador que el ingreso, AC-2).
+    """
+
+
 class UsuarioConflictError(UsuarioError):
     """Conflicto de unicidad o de estado (409)."""
 

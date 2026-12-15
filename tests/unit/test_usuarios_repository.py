@@ -7,6 +7,7 @@ re-empaquetados como ``DatabaseAppError`` por ``get_db_connection``.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import MagicMock, patch
 from uuid import UUID
@@ -116,6 +117,24 @@ def test_session_state_usuario_inexistente_devuelve_none() -> None:
         cur.fetchone.return_value = None
 
         assert UsuarioRepository.session_state("nadie") is None
+
+
+def test_session_state_serializa_updated_at_a_iso() -> None:
+    now = datetime(2026, 12, 15, 20, 0, 0, tzinfo=UTC)
+    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
+        cur = _cursor(gdb.return_value.__enter__.return_value)
+        cur.fetchone.return_value = {
+            "activo": True,
+            "rol": "advisor",
+            "debe_cambiar_clave": False,
+            "nombre": "Runner Uno",
+            "id_asesor": ID_ASESOR,
+            "updated_at": now,
+        }
+
+        result = UsuarioRepository.session_state("runner")
+
+    assert result["updated_at"] == now.isoformat()
 
 
 def test_count_active_socios_devuelve_entero() -> None:
@@ -293,6 +312,26 @@ def test_change_profile_sin_fila_lanza_not_found() -> None:
         cur.fetchone.return_value = None
 
         with pytest.raises(UsuarioNotFoundError):
+            UsuarioRepository.change_profile(
+                ID_USUARIO,
+                rol="coordinator",
+                asesor_rol="asesor",
+                atiende_reuniones=True,
+                link_asesor=True,
+                actor=_actor(),
+            )
+
+
+def test_change_profile_ultimo_socio_se_bloquea() -> None:
+    # AC-6: la regla del "ultimo Socio activo" se comprueba DENTRO de la transaccion
+    # de change_profile (con FOR UPDATE), igual que en la baja.
+    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
+        conn = gdb.return_value.__enter__.return_value
+        cur = _cursor(conn)
+        cur.fetchone.return_value = _row(rol="ceo")
+        cur.fetchall.return_value = [{"id_usuario": ID_USUARIO}]
+
+        with pytest.raises(UsuarioValidationError):
             UsuarioRepository.change_profile(
                 ID_USUARIO,
                 rol="coordinator",

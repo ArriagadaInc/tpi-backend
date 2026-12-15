@@ -13,6 +13,7 @@ import pytest
 
 from app.auth.models import AuthenticatedUser, UserRole
 from app.models.usuario import (
+    UsuarioCurrentPasswordError,
     UsuarioNotFoundError,
     UsuarioPermissionError,
     UsuarioValidationError,
@@ -35,6 +36,9 @@ def _actor(role: str, username: str = "alguien") -> AuthenticatedUser:
 class _FakeHasher:
     def hash(self, password: str) -> str:
         return f"hash:{password}"
+
+    def verify(self, password_hash: str, password: str) -> bool:
+        return password_hash == f"hash:{password}"
 
 
 class FakeRepo:
@@ -66,6 +70,7 @@ class FakeRepo:
             "debe_cambiar_clave": bool(row.get("debe_cambiar_clave")),
             "nombre": row.get("nombre"),
             "id_asesor": row.get("id_asesor"),
+            "updated_at": row.get("updated_at", "v1"),
         }
 
     def count_active_socios(self) -> int:
@@ -97,7 +102,7 @@ class FakeRepo:
                 {"id_usuario": str(id_usuario), "password_hash": password_hash, "own": own},
             )
         )
-        return {"id_usuario": str(id_usuario)}
+        return {"id_usuario": str(id_usuario), "updated_at": "v2"}
 
 
 def _row(
@@ -107,6 +112,7 @@ def _row(
     rol: str = "advisor",
     activo: bool = True,
     id_asesor: UUID | None = None,
+    password_hash: str = "hash:clave-actual",
 ) -> dict[str, Any]:
     return {
         "id_usuario": id_usuario,
@@ -116,6 +122,8 @@ def _row(
         "activo": activo,
         "id_asesor": id_asesor,
         "debe_cambiar_clave": False,
+        "password_hash": password_hash,
+        "updated_at": "v1",
     }
 
 
@@ -260,11 +268,16 @@ def test_change_profile_mapea_perfil() -> None:
     assert call[1]["link_asesor"] is True
 
 
-def test_change_profile_no_deja_sin_socio_activo() -> None:
+def test_change_profile_ultimo_socio_se_valida_en_el_repositorio() -> None:
+    # La regla del "ultimo Socio activo" se valida DENTRO de la transaccion de
+    # change_profile (con bloqueo), no en el servicio (AC-6): el servicio delega y el
+    # repositorio decide al cambiar un Socio a un perfil no Socio.
     repo = FakeRepo(rows=[_row(ID_SOCIO, usuario="otro", rol="ceo")])
     repo.active_socios = 1
-    with pytest.raises(UsuarioValidationError):
-        _service(repo).change_profile(_actor("ceo"), ID_SOCIO, "runner")
+    result = _service(repo).change_profile(_actor("ceo"), ID_SOCIO, "runner")
+
+    assert repo.calls[-1][0] == "change_profile"
+    assert result["id_usuario"] == str(ID_SOCIO)
 
 
 def test_change_profile_no_puede_cambiar_propio_perfil() -> None:
@@ -303,14 +316,64 @@ def test_reset_password_rechaza_clave_corta() -> None:
         _service(repo).reset_password(_actor("ceo"), ID_RUNNER, "corta")
 
 
-def test_change_own_password_hashea_y_marca_own() -> None:
-    repo = FakeRepo(rows=[_row(ID_RUNNER, usuario="runner", rol="advisor")])
-    _service(repo).change_own_password(_actor("advisor", username="runner"), "mi-clave-nueva")
+def test_change_own_password_verifica_actual_y_hashea() -> None:
+    repo = FakeRepo(
+        rows=[_row(ID_RUNNER, usuario="runner", rol="advisor", password_hash="hash:actual")]
+    )
+    result = _service(repo).change_own_password(
+        _actor("advisor", username="runner"),
+        clave_actual="actual",
+        clave="mi-clave-nueva",
+        clave_repetida="mi-clave-nueva",
+    )
 
     call = repo.calls[-1]
     assert call[0] == "set_password"
     assert call[1]["password_hash"] == "hash:mi-clave-nueva"  # pragma: allowlist secret
     assert call[1]["own"] is True
+    assert result["updated_at"] == "v2"
+
+
+def test_change_own_password_rechaza_clave_actual_incorrecta() -> None:
+    repo = FakeRepo(
+        rows=[_row(ID_RUNNER, usuario="runner", rol="advisor", password_hash="hash:actual")]
+    )
+    with pytest.raises(UsuarioCurrentPasswordError):
+        _service(repo).change_own_password(
+            _actor("advisor", username="runner"),
+            clave_actual="incorrecta",
+            clave="mi-clave-nueva",
+            clave_repetida="mi-clave-nueva",
+        )
+    assert repo.calls == []
+
+
+def test_change_own_password_rechaza_claves_nuevas_distintas() -> None:
+    repo = FakeRepo(
+        rows=[_row(ID_RUNNER, usuario="runner", rol="advisor", password_hash="hash:actual")]
+    )
+    with pytest.raises(UsuarioValidationError):
+        _service(repo).change_own_password(
+            _actor("advisor", username="runner"),
+            clave_actual="actual",
+            clave="mi-clave-nueva",
+            clave_repetida="otra-distinta",
+        )
+    assert repo.calls == []
+
+
+def test_change_own_password_rechaza_clave_corta() -> None:
+    repo = FakeRepo(
+        rows=[_row(ID_RUNNER, usuario="runner", rol="advisor", password_hash="hash:actual")]
+    )
+    with pytest.raises(UsuarioValidationError):
+        _service(repo).change_own_password(
+            _actor("advisor", username="runner"),
+            clave_actual="actual",
+            clave="corta",
+            clave_repetida="corta",
+        )
+    assert repo.calls == []
 
 
 def test_session_state_devuelve_estado_vigente() -> None:

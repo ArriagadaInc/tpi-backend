@@ -14,6 +14,7 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 
 from app.auth.models import AuthenticatedUser, AuthenticationResult, UserRole
+from app.models.usuario import UsuarioNotFoundError, UsuarioValidationError
 from app.services.usuario_service import UsuarioService
 from app.web.main import create_web_app
 
@@ -37,6 +38,7 @@ class _FakeAuthProvider:
                     role=cast(UserRole, self.role),
                 ),
                 must_change_password=self.must_change,
+                session_version="v1",
             )
         return AuthenticationResult(status="invalid")
 
@@ -48,6 +50,8 @@ class _FakeUsuarioService:
         self.session_activo = True
         self.session_debe_cambiar = False
         self.session_missing = False
+        self.session_updated_at = "v1"
+        self.ficha_missing = False
         self.calls: list[tuple[str, Any]] = []
 
     def list_users(self, actor: AuthenticatedUser) -> list[dict[str, Any]]:
@@ -62,6 +66,7 @@ class _FakeUsuarioService:
             "debe_cambiar_clave": self.session_debe_cambiar,
             "nombre": "Usuario OK",
             "id_asesor": None,
+            "updated_at": self.session_updated_at,
         }
 
     def create_user(self, actor: AuthenticatedUser, **kwargs: Any) -> dict[str, Any]:
@@ -88,17 +93,32 @@ class _FakeUsuarioService:
         self.calls.append(("reset_password", str(id_usuario)))
         return {}
 
-    def change_own_password(self, actor: AuthenticatedUser, clave: str) -> dict[str, Any]:
-        self.calls.append(("change_own_password", actor.username))
-        return {}
+    def change_own_password(
+        self,
+        actor: AuthenticatedUser,
+        *,
+        clave_actual: str,
+        clave: str,
+        clave_repetida: str,
+    ) -> dict[str, Any]:
+        self.calls.append(("change_own_password", (actor.username, clave_actual)))
+        # Simula la escritura en la base: la version del usuario cambia (las demas
+        # sesiones abiertas dejan de coincidir y el guard las invalida).
+        self.session_updated_at = "v2"
+        return {"updated_at": "v2"}
 
     def portfolio_counts(self, actor: AuthenticatedUser, id_usuario: UUID | str) -> dict[str, Any]:
+        if self.ficha_missing:
+            raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
         return {
             "id_usuario": str(id_usuario),
             "usuario": "runner",
             "nombre": "Runner Uno",
             "rol": "advisor",
             "activo": True,
+            "profile_key": "runner",
+            "profile_label": "Runner",
+            "debe_cambiar_clave": False,
             "leads": 4,
             "reuniones": 2,
         }
@@ -254,6 +274,7 @@ def test_reactivar_delega_al_servicio() -> None:
         follow_redirects=False,
     )
     assert resp.status_code == 303
+    assert resp.headers["location"] == f"/usuarios/{ID_RUNNER}"
     assert fake.calls[0] == ("reactivate", str(ID_RUNNER))
 
 
@@ -269,6 +290,7 @@ def test_cambiar_perfil_delega_al_servicio() -> None:
         follow_redirects=False,
     )
     assert resp.status_code == 303
+    assert resp.headers["location"] == f"/usuarios/{ID_RUNNER}"
     assert fake.calls[0] == ("change_profile", (str(ID_RUNNER), "coordinador"))
 
 
@@ -284,6 +306,7 @@ def test_restablecer_clave_delega_al_servicio() -> None:
         follow_redirects=False,
     )
     assert resp.status_code == 303
+    assert resp.headers["location"] == f"/usuarios/{ID_RUNNER}"
     assert fake.calls[0] == ("reset_password", str(ID_RUNNER))
 
 
@@ -295,15 +318,22 @@ def test_cambiar_clave_form_y_submit() -> None:
     _login(client)
     form = client.get("/cambiar-clave")
     assert form.status_code == 200
+    assert "Clave actual" in form.text
     token = _csrf(form.text)
 
     resp = client.post(
         "/cambiar-clave",
-        data={"csrf_token": token, "clave": "nueva-clave-123"},
+        data={
+            "csrf_token": token,
+            "clave_actual": "clave",
+            "clave": "nueva-clave-123",
+            "clave_repetida": "nueva-clave-123",
+        },
         follow_redirects=False,
     )
     assert resp.status_code == 303
-    assert fake.calls[-1] == ("change_own_password", "ok")
+    assert resp.headers["location"] == "/leads"
+    assert fake.calls[-1] == ("change_own_password", ("ok", "clave"))
 
 
 def test_login_con_clave_inicial_redirige_a_cambiar_clave() -> None:
@@ -367,7 +397,7 @@ def test_sesion_obliga_cambiar_clave_si_se_restablecio() -> None:
 
 
 class _LastSocioRepo:
-    """Repositorio minimo para ejercitar la regla real de change_profile en la ruta."""
+    """Repositorio minimo: el cambio de perfil rechaza dejar el CRM sin Socio activo."""
 
     def find_by_id(self, id_usuario: UUID | str) -> dict[str, Any] | None:
         return {
@@ -387,16 +417,19 @@ class _LastSocioRepo:
             "debe_cambiar_clave": False,
             "nombre": "Socio Unico",
             "id_asesor": None,
+            "updated_at": "v1",
         }
 
     def list_all(self) -> list[dict[str, Any]]:
         return []
 
-    def count_active_socios(self) -> int:
-        return 1
+    def portfolio_counts(self, id_asesor: UUID | str | None) -> dict[str, int]:
+        return {"leads": 0, "reuniones": 0}
 
     def change_profile(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        raise AssertionError("change_profile no debe llamarse")
+        # La regla del "ultimo Socio activo" vive en la transaccion del repositorio
+        # (AC-6); aqui se simula su rechazo para ejercitar la ruta.
+        raise UsuarioValidationError("No puedes dejar el CRM sin un Socio activo.")
 
 
 class _InactiveRepo:
@@ -418,13 +451,14 @@ class _InactiveRepo:
             "debe_cambiar_clave": False,
             "nombre": "Socio Unico",
             "id_asesor": None,
+            "updated_at": "v1",
         }
 
     def list_all(self) -> list[dict[str, Any]]:
         return []
 
-    def count_active_socios(self) -> int:
-        return 2
+    def portfolio_counts(self, id_asesor: UUID | str | None) -> dict[str, int]:
+        return {"leads": 0, "reuniones": 0}
 
     def change_profile(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         raise AssertionError("change_profile no debe llamarse")
@@ -465,3 +499,109 @@ def test_cambiar_perfil_de_usuario_dado_de_baja_en_ruta() -> None:
     )
     assert resp.status_code == 200
     assert "dado de baja" in resp.text
+
+
+# ------------------------------------------------------------------ CRM-USUARIOS-3
+
+
+def test_sesion_se_invalida_cuando_cambia_la_version_de_la_clave() -> None:
+    # AC-1: si la clave cambio despues del login (la version de sesion no coincide),
+    # la sesion abierta deja de servir en la siguiente peticion.
+    client, fake = _client(role="ceo")
+    _login(client)
+
+    fake.session_updated_at = "v2"
+    leads = client.get("/leads", follow_redirects=False)
+    assert leads.status_code == 307
+    assert leads.headers["location"] == "/login"
+
+
+def test_cambiar_clave_conserva_la_sesion_que_hace_el_cambio() -> None:
+    # AC-1: "salvo la que la cambia": al cambiar la propia clave, la sesion actual
+    # actualiza su version y sigue sirviendo en la siguiente peticion.
+    client, fake = _client(role="ceo")
+    _login(client)
+    form = client.get("/cambiar-clave")
+    token = _csrf(form.text)
+
+    resp = client.post(
+        "/cambiar-clave",
+        data={
+            "csrf_token": token,
+            "clave_actual": "clave",
+            "clave": "nueva-clave-123",
+            "clave_repetida": "nueva-clave-123",
+        },
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/leads"
+
+    sigue = client.get("/cambiar-clave", follow_redirects=False)
+    assert sigue.status_code == 200
+
+
+def test_cambiar_clave_form_pide_clave_actual_y_dos_nuevas() -> None:
+    # AC-2: la pantalla pide la clave actual y la nueva dos veces.
+    client, _ = _client(role="ceo")
+    _login(client)
+    form = client.get("/cambiar-clave")
+    assert form.status_code == 200
+    assert 'name="clave_actual"' in form.text
+    assert 'name="clave"' in form.text
+    assert 'name="clave_repetida"' in form.text
+
+
+def test_ficha_usuario_solo_para_socio() -> None:
+    client, _ = _client(role="ceo")
+    _login(client)
+    resp = client.get(f"/usuarios/{ID_RUNNER}")
+    assert resp.status_code == 200
+    assert "Perfil" in resp.text
+    assert "Acceso" in resp.text
+    assert "Gestionar" not in resp.text  # la ficha ya no muestra la accion de la lista
+
+
+def test_ficha_usuario_403_para_no_socio() -> None:
+    client, _ = _client(role="advisor")
+    _login(client)
+    resp = client.get(f"/usuarios/{ID_RUNNER}")
+    assert resp.status_code == 403
+
+
+def test_ficha_usuario_404_si_no_existe() -> None:
+    client, fake = _client(role="ceo")
+    _login(client)
+    fake.ficha_missing = True
+    resp = client.get(f"/usuarios/{ID_RUNNER}")
+    assert resp.status_code == 404
+
+
+def test_login_rotula_el_campo_como_usuario() -> None:
+    # AC-3: el ingreso rotula el campo como «Usuario» (y no como correo).
+    client, _ = _client(role="ceo")
+    resp = client.get("/login")
+    assert resp.status_code == 200
+    assert "Usuario" in resp.text
+    assert "Correo electrónico" not in resp.text
+
+
+def test_barra_muestra_acceso_a_cambiar_clave() -> None:
+    # AC-3: todo perfil tiene el acceso a «Cambiar clave» en la barra.
+    client, _ = _client(role="advisor")
+    _login(client)
+    resp = client.get("/cambiar-clave")
+    assert resp.status_code == 200
+    assert 'href="/cambiar-clave"' in resp.text
+
+
+def test_lista_usuarios_muestra_gestionar_y_alta_plegada() -> None:
+    # AC-4: la lista reproduce la referencia: encabezado, alta plegada y «Gestionar».
+    client, fake = _client(role="ceo")
+    _login(client)
+    fake.users = [_decorated_user()]
+    resp = client.get("/usuarios")
+    assert resp.status_code == 200
+    assert "Nuevo usuario" in resp.text
+    assert "Gestionar" in resp.text
+    assert "Elige un perfil" in resp.text

@@ -92,6 +92,7 @@ async def login_submit(request: Request):
             "advisor_id": (
                 str(result.user.advisor_id) if result.user.advisor_id is not None else None
             ),
+            "session_version": result.session_version,
         }
         if result.must_change_password:
             # Clave inicial o restablecida: obligar al cambio antes de seguir (AC-5).

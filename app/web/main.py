@@ -144,6 +144,14 @@ class _SessionGuardMiddleware(BaseHTTPMiddleware):
                     request.session.clear()
                     return RedirectResponse(url="/login", status_code=307)
 
+                if state.get("updated_at") != session_user.get("session_version"):
+                    # La clave o el perfil cambiaron despues del login (CRM-USUARIOS-3,
+                    # AC-1): toda sesion abierta de ese usuario, salvo la que hizo el
+                    # cambio, deja de servir. Tambien cubre las sesiones abiertas antes
+                    # de este despliegue (sin version guardada).
+                    request.session.clear()
+                    return RedirectResponse(url="/login", status_code=307)
+
                 if state.get("debe_cambiar_clave"):
                     request.session[WEB_MUST_CHANGE_PASSWORD_KEY] = True
 

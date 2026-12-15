@@ -12,18 +12,21 @@ from typing import Any
 from uuid import UUID
 
 from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
 
 from app.auth.models import AuthenticatedUser, is_superuser
 from app.models.usuario import (
     MIN_PASSWORD_LENGTH,
     PROFILE_ASESOR,
+    PROFILE_LABELS,
     PROFILE_TO_ROLE,
-    SOCIO_ROLES,
+    UsuarioCurrentPasswordError,
     UsuarioNotFoundError,
     UsuarioPermissionError,
     UsuarioValidationError,
     is_business_role,
     normalize_profile,
+    profile_for_role,
 )
 from app.repositories.usuario_repository import UsuarioRepository
 
@@ -50,12 +53,17 @@ class UsuarioService:
         if row is None:
             raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
         counts = self._repository.portfolio_counts(row.get("id_asesor"))
+        rol = str(row.get("rol") or "")
+        profile_key = profile_for_role(rol) or ""
         return {
             "id_usuario": str(row["id_usuario"]),
             "usuario": row["usuario"],
             "nombre": row["nombre"],
-            "rol": row["rol"],
+            "rol": rol,
             "activo": bool(row["activo"]),
+            "profile_key": profile_key,
+            "profile_label": PROFILE_LABELS.get(profile_key, rol),
+            "debe_cambiar_clave": bool(row.get("debe_cambiar_clave")),
             **counts,
         }
 
@@ -142,10 +150,9 @@ class UsuarioService:
         if _same_user(actor, row["usuario"]):
             raise UsuarioValidationError("No puedes cambiar tu propio perfil.")
 
-        if row["rol"] in SOCIO_ROLES and rol not in SOCIO_ROLES:
-            if self._repository.count_active_socios() <= 1:
-                raise UsuarioValidationError("No puedes dejar el CRM sin un Socio activo.")
-
+        # La regla del "ultimo Socio activo" se valida DENTRO de la transaccion de
+        # change_profile (con bloqueo), no aqui: el repositorio decide al cambiar un
+        # Socio a un perfil no Socio (AC-6).
         return self._repository.change_profile(
             id_usuario,
             rol=rol,
@@ -166,14 +173,36 @@ class UsuarioService:
             id_usuario, password_hash=self._hasher.hash(clave), actor=actor, own=False
         )
 
-    def change_own_password(self, actor: AuthenticatedUser, clave: str) -> dict[str, Any]:
-        clave = _validate_password(clave)
+    def change_own_password(
+        self,
+        actor: AuthenticatedUser,
+        *,
+        clave_actual: str,
+        clave: str,
+        clave_repetida: str,
+    ) -> dict[str, Any]:
         row = self._repository.find_by_username(actor.username)
         if row is None:
             raise UsuarioNotFoundError("No encontramos el usuario solicitado.")
+        # La clave actual se verifica ANTES de validar la nueva: un fallo aqui es un
+        # intento fallido de acceso y debe poder contarse para el bloqueo (AC-2).
+        if not self._verify_password(row.get("password_hash"), clave_actual):
+            raise UsuarioCurrentPasswordError("La clave actual no coincide.")
+        clave = _validate_password(clave)
+        if clave != clave_repetida:
+            raise UsuarioValidationError("Las claves nuevas no coinciden.")
         return self._repository.set_password(
             row["id_usuario"], password_hash=self._hasher.hash(clave), actor=actor, own=True
         )
+
+    def _verify_password(self, password_hash: Any, password: str) -> bool:
+        """Verifica ``password`` contra ``password_hash``; un hash invalido falla cerrado."""
+        if not password_hash:
+            return False
+        try:
+            return bool(self._hasher.verify(password_hash, password))
+        except (InvalidHashError, VerificationError):
+            return False
 
     # ------------------------------------------------------------------- helpers
     @staticmethod
