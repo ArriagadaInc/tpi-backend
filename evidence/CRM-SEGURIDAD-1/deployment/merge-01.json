@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-SEGURIDAD-1",
+  "created_at": "2026-12-14T00:18:11Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612140016-deployer-supc205e1",
+  "pr_number": 197,
+  "reviewed_sha": "6c1df323ee98e67ae57e28166ebacd47ec2416ef",
+  "reviewed_tree": "3a9af6022ffe45ee9b6a2b8be838b430d1d61840",
+  "release_sha": "f5bab10a752369cafd393db4c37751099bc38744",
+  "release_tree": "3a9af6022ffe45ee9b6a2b8be838b430d1d61840",
+  "main_parent_sha": "c870d478863678d440681b81293b51515db09f3f",
+  "method": "squash",
+  "match_head_commit_used": true
+}

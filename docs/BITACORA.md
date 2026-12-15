@@ -22,6 +22,39 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-15 - Harness: tarea CRM-SEGURIDAD-1 cerrada (DONE)
+
+- Titulo: CRM: límite de intentos de acceso, cabeceras de seguridad y htmx propio
+- Evidencia: `evidence/CRM-SEGURIDAD-1/` y `tasks/completed/CRM-SEGURIDAD-1.yaml`.
+- release_sha: `f5bab10a752369cafd393db4c37751099bc38744`
+- pr_number: `197`
+- application_version: `h3-crm-seguridad-1-f5bab10-domainlocked-r1`
+- bundle_sha256: `3ea9f6b87f195ec50f89d02a26c2d74a258abadceb672da74d69e6dd428d879a`
+- lkg: `h3-crm-ui-5-ajustes-c3b8f79-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `f5bab10a752369cafd393db4c37751099bc38744`
+- verification: `PASS`
+- Que cambio en DEV: el login frena con 429 tras 5 fallos en 10 minutos de un usuario desde una IP, o 20 desde una
+  IP (la IP real llega por Caddy, que es el unico proxy de confianza); el backoffice y la API ya no publican
+  `/openapi.json`, `/docs` ni `/redoc`; las respuestas llevan CSP (`script-src 'self'`), `X-Frame-Options`, nosniff,
+  `Referrer-Policy` y HSTS; htmx se sirve desde `/static` (1.9.12, identico al oficial) y ya no hay manejadores
+  `on...` en linea.
+- El primer review rechazo (F-1, mayor): el contador del login retenia en memoria usuarios de hasta 1 MB. Se acoto
+  la clave (hash sha256) y el review-03 aprobo.
+- La publicacion fallo una vez por un corte de red contra PyPI en pip-audit (sin vulnerabilidades); el humano
+  autorizo el reintento (resolution-01) y la segunda corrida paso. La sesion AWS vencio antes del cutover y el
+  humano la renovo.
+- Aceptacion humana: el humano probo el limite de intentos (AC-1) y Claude (orquestador interactivo) reviso el
+  AC-4 en DEV con una sesion de Socio que el humano inicio: Tablero y «Ver mas», ficha, adjuntos (imagen y PDF),
+  agenda, Estudio de pensión con su PDF, dashboard, claro y oscuro, sin errores de CSP en la consola.
+- Datos de DEV: una simulacion de prueba y la descarga de su PDF dejaron eventos de auditoria con datos ficticios;
+  no se guardo ningun estudio. Los intentos fallidos del AC-1 viven en memoria y no persisten.
+- Pendiente menor (F-3 del review-03): las claves vencidas del contador solo se podan cuando se vuelve a consultar
+  la misma clave y se conservan hasta reiniciar; conviene un barrido periodico en otra tarea. Fuera de alcance:
+  revocar sesiones y HSTS en el sitio publico.
+- Siguiente paso: migracion de usuarios (CRM-USUARIOS-1-MIGRACION), luego el modulo de usuarios para Socios
+  (CRM-USUARIOS-2-MODULO) y CRM-CALIDAD-5-REFACTOR-DATOS.
+
 ### 2026-12-15 - Docker Build en rojo: el pin de krb5-libs dejó de resolverse
 
 - Qué pasó: el `Docker Build` del PR de cierre de CRM-SEGURIDAD-1 (PR 198, solo registros del arnés) falló en `Build application image`: `apk add krb5-libs=1.22.3-r0` no se resolvió. Alpine 3.24 publicó `krb5-libs 1.22.4-r0` el 2026-12-15 a la 01:01 UTC y solo conserva la versión vigente. No lo causa el PR 198 ni el release de CRM-SEGURIDAD-1 (su publicación a ECR había pasado ese mismo build).

@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-SEGURIDAD-1",
+  "created_at": "2026-12-15T15:24:10Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612151515-deployer-sup4b9ee0",
+  "verification_scope": "Verificacion tecnica tras el cutover: observacion del environment, cadena de identidad (de deployment-01), smoke HTTP no autenticado (incluye AC-2, AC-3, AC-5 automaticos) y conteos de logs desde el cutover. Aceptacion humana de AC-1 (parte manual) y AC-4 pendiente.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "f5bab10a752369cafd393db4c37751099bc38744",
+  "deployed_commit": "f5bab10a752369cafd393db4c37751099bc38744",
+  "application_version": "h3-crm-seguridad-1-f5bab10-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-seguridad-1-f5bab10-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-15T15:19:32Z",
+    "observed_at": "2026-12-15T15:21:30Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Eventos de deployment-01; solo INFO."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Verificada en deployment-01 (VersionLabel = aprobada; SourceBundle = key aprobada; ChecksumSHA256 Pqn2uH8Z...; digests ECR ACTIVE e iguales a approval-01)."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects, sin credenciales",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "htmx_static",
+      "result": "PASS",
+      "observed": "200; 48101 bytes; contiene 1.9.12"
+    },
+    {
+      "name": "openapi_docs_hidden",
+      "result": "PASS",
+      "observed": "backoffice y API publica: /openapi.json, /docs y /redoc responden 404 sin sesion"
+    },
+    {
+      "name": "security_headers",
+      "result": "PASS",
+      "observed": "/login del backoffice: CSP (default-src self; script-src self; sin inline ni externos en scripts; frame-ancestors none), X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy same-origin, Strict-Transport-Security max-age=31536000; /login sin script de otro sitio"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirigio a un dominio legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-15T15:18:55Z",
+    "method": "filter-log-events con --query length(events); sin lectura de lineas."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatica en CI/review; parte manual (429 tras 5 fallos, liberacion, reinicio, usuario legitimo no bloqueado tras Caddy) pendiente de aceptacion humana en DEV."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Smoke: /openapi.json, /docs y /redoc 404 sin sesion en backoffice y API publica (verification-01); con sesion cubierto por pruebas del release."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Smoke: CSP, X-Frame-Options, nosniff, Referrer-Policy y HSTS presentes en /login del backoffice desplegado."
+    },
+    {
+      "id": "AC-4",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Pendiente de aceptacion humana en DEV (pantallas, claro/oscuro, consola sin errores de CSP)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Smoke: htmx.min.js 1.9.12 servido desde /static del CRM; /login sin scripts de otro sitio; revision aprobada con CI verde."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-03 aprobada con CI verde."
+    }
+  ],
+  "warnings": [
+    "Aceptacion humana de AC-1 (parte manual) y AC-4 pendiente (approve.py accept).",
+    "Smoke no autenticado: no verifica el 404 con sesion ni el limite de intentos."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [
+      "update-environment (cutover, ver deployment-01)"
+    ],
+    "update_environment_in_this_session": true,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}
