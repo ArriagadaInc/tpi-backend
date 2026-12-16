@@ -14,10 +14,11 @@ WORKDIR /app
 # CVE-2026-85091 affects zlib up to 1.3.2, so 1.4-r0 is outside the affected range).
 # krb5-libs 1.22.3-r0 became 1.22.4-r0 on 2026-12-15 and the old pin stopped resolving.
 # sqlite-libs 3.54.1-r0 became 3.54.1-r1 on 2026-12-16, same upstream version.
+# busybox 1.37.0-r32 became 1.37.0-r34 on 2026-12-16, same upstream version.
 RUN apk add --no-cache libuuid=2.42.3-r1 zlib=1.4-r0 \
     libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 krb5-libs=1.22.4-r0 \
     musl=1.2.6-r3 musl-utils=1.2.6-r3 \
-    busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 \
+    busybox=1.37.0-r34 busybox-binsh=1.37.0-r34 ssl_client=1.37.0-r34 \
     sqlite-libs=3.54.1-r1
 
 RUN adduser -S -D -h /home/appuser -s /sbin/nologin appuser
