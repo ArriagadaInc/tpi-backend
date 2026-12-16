@@ -13,7 +13,7 @@ EXPECTED_PACKAGES = (
     "libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 krb5-libs=1.22.4-r0 "
     "musl=1.2.6-r3 musl-utils=1.2.6-r3 "
     "busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 "
-    "sqlite-libs=3.54.1-r0"
+    "sqlite-libs=3.54.1-r1"
 )
 
 

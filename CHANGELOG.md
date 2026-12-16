@@ -89,6 +89,9 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
   - En pantallas angostas (375 px) las tablas del estudio y de las listas de estudios guardados se desplazan dentro de su contenedor, sin barra horizontal en la página.
   - Un 422 con un estudio en curso muestra sus filas (no una tabla vacía) y el botón de guardar respeta si el autor puede actualizar (no dice «Guardar como copia mía» cuando no corresponde).
 
+- **Build de la imagen de la aplicación: pin de `sqlite-libs` desactualizado** (`Docker Build` del CI en rojo desde 2026-12-16)
+  - Alpine 3.24 publicó `sqlite-libs 3.54.1-r1` el 2026-12-16 y retiró la `3.54.1-r0`, así que `apk add` dejó de resolverse. El `Dockerfile` fija ahora `3.54.1-r1` (misma versión de SQLite); los otros diez pines siguen vigentes en el índice.
+  - Se actualizan `EXPECTED_PACKAGES` de `tests/security/test_app_image_supply_chain.py` y el control `Verify runtime Alpine package contracts` del CI.
 - **Build de la imagen de la aplicación: pin de `krb5-libs` desactualizado** (`Docker Build` del CI en rojo desde 2026-12-15)
   - Alpine 3.24 solo publica la versión vigente de cada paquete y `krb5-libs` pasó de `1.22.3-r0` a `1.22.4-r0` el 2026-12-15, así que `apk add krb5-libs=1.22.3-r0` dejó de resolverse y la imagen no se construía. El `Dockerfile` fija ahora `krb5-libs=1.22.4-r0`; los otros diez pines siguen vigentes en el índice.
   - Se actualizan `EXPECTED_PACKAGES` de `tests/security/test_app_image_supply_chain.py` y el diff esperado del control `Verify runtime Alpine package contracts` del CI. La imagen de Caddy usa `apk upgrade`, por lo que no cambia.
