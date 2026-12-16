@@ -57,6 +57,7 @@ def test_real_css_and_js_assets_have_a_content_version() -> None:
         "js/app.js",
         "js/theme.js",
         "js/board.js",
+        "js/menu.js",
         "js/simulador_wizard.js",
     ):
         url = static_assets.versioned_static_url(relative)
@@ -68,7 +69,7 @@ def test_templates_version_every_css_and_js_link() -> None:
     base = BASE_HTML.read_text(encoding="utf-8")
     simulador = SIMULADOR_HTML.read_text(encoding="utf-8")
 
-    for relative in ("css/app.css", "js/app.js", "js/theme.js", "js/board.js"):
+    for relative in ("css/app.css", "js/app.js", "js/theme.js", "js/board.js", "js/menu.js"):
         assert f"versioned_static('{relative}')" in base, relative
     assert "versioned_static('js/simulador_wizard.js')" in simulador
 
@@ -77,6 +78,7 @@ def test_templates_version_every_css_and_js_link() -> None:
     assert 'src="/static/js/app.js"' not in base
     assert 'src="/static/js/theme.js"' not in base
     assert 'src="/static/js/board.js"' not in base
+    assert 'src="/static/js/menu.js"' not in base
     assert 'src="/static/js/simulador_wizard.js"' not in simulador
 
 

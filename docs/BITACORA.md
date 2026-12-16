@@ -22,6 +22,18 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-16 - CRM-UI-6-BARRA-Y-ARREGLOS: barra por perfil, arreglos en celular y cambiar clave bloqueado
+
+- Qué se corrige: en iPhone los campos de fecha (Estudio de pensión, Dashboard ejecutivo y Leads) se salían de su tarjeta; la barra
+  de Socio y Coordinador se partía en dos líneas; la tabla de Usuarios se cortaba entre 641 y 900 px; «Cambiar clave» seguía
+  evaluando la clave actual aunque los intentos estuvieran bloqueados.
+- Cambios: se reproduce la referencia `docs/ui/referencia/ajustes1/` (`base.html`, `menu.js` y `ajustes.bloque.css`). La barra de
+  Socio va en tono contrario al tema, la de Coordinador en verde TPI y la de Runner queda como estaba (sin hamburguesa). Socio y
+  Coordinador agrupan las opciones en una hamburguesa cuando no caben en una línea (incluye Cambiar clave y Cerrar sesión; cierra
+  con Escape o al pulsar fuera). La tabla de Usuarios pasa a tarjetas hasta 900 px. `/cambiar-clave` responde 429 con el mismo
+  mensaje del ingreso bloqueado y no evalúa la clave actual cuando la cuenta está bloqueada.
+- Siguiente paso: revisión del Reviewer y aceptación visual del humano en DEV (computador e iPhone real, con los tres perfiles).
+
 ### 2026-12-16 - Docker Build en rojo: el pin de sqlite-libs dejó de resolverse
 
 - Qué pasó: el `Docker Build` del PR de cierre de CRM-USUARIOS-3-AJUSTES (PR 205, solo registros del arnés) falló en `apk add sqlite-libs=3.54.1-r0`. Alpine 3.24 publicó `sqlite-libs 3.54.1-r1` el 2026-12-16 a las 09:11 UTC y solo conserva la versión vigente. No lo causa el PR 205 ni la versión de `CRM-USUARIOS-3-AJUSTES` ya desplegada en DEV, cuya imagen se construyó antes.

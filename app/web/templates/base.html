@@ -10,9 +10,15 @@
     <script defer src="{{ versioned_static('js/htmx.min.js') }}"></script>
     <script defer src="{{ versioned_static('js/app.js') }}"></script>
     <script defer src="{{ versioned_static('js/board.js') }}"></script>
+    <script defer src="{{ versioned_static('js/menu.js') }}"></script>
   </head>
   <body>
-    <header class="topbar">
+    {# Más de dos opciones: se juntan en un menú cuando no caben. Socio en tono contrario y Coordinador en verde. #}
+    {% set es_socio = selected_user and is_superuser(selected_user.role) %}
+    {% set es_coordinador = selected_user and selected_user.role == 'coordinator' %}
+    {% set menu_plegable = selected_user and (es_socio or can_simulate_sin_lead(selected_user)
+       or can_view_executive_dashboard) %}
+    <header class="topbar{% if es_socio %} topbar--socio{% elif es_coordinador %} topbar--coordinador{% endif %}"{% if menu_plegable %} data-nav-collapsible{% endif %}>
       <div class="brand-wrap" role="banner" aria-label="Tu Pensión Inteligente CRM">
         {% set brand_logos %}
           <img class="brand-logo" src="/static/img/official-logo-on-light.png" alt="Tu Pensión Inteligente">
@@ -30,7 +36,7 @@
         {% if selected_user %}
           {# Hiding the link is a convenience, never the access control: /dashboard
              returns a real server-side 403 for any role other than ceo/cto. #}
-          <nav class="topbar-nav" aria-label="Navegación principal">
+          <nav class="topbar-nav" id="topbar-menu" aria-label="Navegación principal">
             <a href="/leads" {% if active_nav == 'leads' %}aria-current="page"{% endif %}>Leads</a>
             <a href="/agenda" {% if active_nav == 'agenda' %}aria-current="page"{% endif %}>Agenda</a>
             {# Ocultar el enlace es solo conveniencia: /usuarios responde un 403 real a los no Socios. #}
@@ -43,6 +49,15 @@
             {% if can_view_executive_dashboard %}
               <a href="/dashboard" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>Dashboard Ejecutivo</a>
             {% endif %}
+            <div class="nav-extra">
+              <span class="nav-extra-user">
+                <span class="user-name">{{ selected_user.display_name }}</span>
+                <span class="pill pill-muted">{{ selected_user.role|profile_label }}</span>
+                {% if web_env_label %}<span class="env-pill">{{ web_env_label }}</span>{% endif %}
+              </span>
+              <a href="/cambiar-clave">Cambiar clave</a>
+              <a href="/logout">Cerrar sesión</a>
+            </div>
           </nav>
         {% endif %}
       </div>
@@ -72,6 +87,11 @@
           </div>
           <a class="icon-button" href="/cambiar-clave" aria-label="Cambiar clave" title="Cambiar clave"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M13.5 9.5l2.5 2.5"/></svg></a>
           <a class="icon-button" href="/logout" aria-label="Cerrar sesión" title="Cerrar sesión"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></a>
+          {% if menu_plegable %}
+            <button type="button" class="icon-button nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="topbar-menu" aria-label="Abrir menú" title="Menú">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+            </button>
+          {% endif %}
         {% else %}
           <span class="topbar-muted">Acceso local</span>
         {% endif %}
