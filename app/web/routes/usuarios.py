@@ -23,7 +23,7 @@ from app.models.usuario import (
     profile_for_role,
 )
 from app.services.usuario_service import UsuarioService
-from app.web.routes.auth import WEB_MUST_CHANGE_PASSWORD_KEY
+from app.web.routes.auth import _RATE_LIMIT_MESSAGE, WEB_MUST_CHANGE_PASSWORD_KEY
 from app.web.routes.leads import (
     _can_view_executive_dashboard,
     _get_csrf_token,
@@ -380,6 +380,19 @@ async def cambiar_clave_submit(request: Request):
                 "kind": "error",
             },
             status_code=403,
+            must_change=bool(request.session.get(WEB_MUST_CHANGE_PASSWORD_KEY)),
+        )
+
+    # Con los intentos bloqueados no se evalua la clave actual: se responde igual que el
+    # ingreso bloqueado y no cambia nada (AC-7). Los fallos de clave actual siguen contando
+    # para el bloqueo, igual que un login fallido.
+    guard = getattr(request.app.state, "login_attempt_guard", None)
+    if guard is not None and guard.is_blocked(user.username, _resolve_login_ip(request)):
+        return _render_cambiar_clave(
+            request,
+            user,
+            error={"message": _RATE_LIMIT_MESSAGE, "kind": "error"},
+            status_code=429,
             must_change=bool(request.session.get(WEB_MUST_CHANGE_PASSWORD_KEY)),
         )
 
