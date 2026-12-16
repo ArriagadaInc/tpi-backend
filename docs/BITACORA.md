@@ -22,6 +22,29 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-16 - CRM-UI-7-ADJUNTOS-Y-FECHAS: adjuntos arrastrando, selector de fecha/hora, perfil visible y recarga de Leads
+
+- Qué se hizo: se reproduce la maqueta `docs/ui/referencia/adjuntos1/` en la aplicación:
+  - La nota del lead gana una zona para arrastrar y soltar archivos (`app/web/static/js/adjuntos.js`
+    y el bloque `.dropzone` en `app.css`), con lista de lo elegido, «Quitar» antes de guardar y avisos
+    del navegador por tipo (PNG/JPEG/PDF), tamaño (10 MB) y cantidad (5). El servidor sigue validando
+    todo igual: el input nativo `name="files"` no cambia, así que sin JavaScript funciona como hoy.
+  - En computador (`pointer: fine`), los campos `date`/`time` abren un calendario y una hora con el
+    estilo del teléfono (`app/web/static/js/selector_fecha.js`); cierran con Escape o al pulsar fuera
+    y el calendario de la reunión deshabilita sábados y domingos (`data-dias-habiles`). En pantallas
+    táctiles se sigue usando el selector nativo.
+- Correcciones de DEV:
+  - Perfil en la barra: entre 641 y 790 px el nombre y el rótulo no se veían. `is-tiny` ocultaba
+    `.user-meta` de la barra, pero `.nav-extra-user` solo se mostraba hasta 640 px. Ahora
+    `.topbar.is-compact.is-tiny .nav-extra-user` se muestra en cualquier ancho, dentro del menú.
+  - Recarga de Leads: el filtro usaba `hx-get="/leads/board"` con `hx-push-url`, dejando
+    `/leads/board` en la dirección; al recargar se veía el fragmento sin barra ni estilos. El formulario
+    ahora pide `/leads` y selecciona solo `#board-fragment` (`hx-select` + `hx-swap="outerHTML"`), de
+    modo que la URL empujada es `/leads?...` y recargar muestra la página completa con los filtros.
+- Pruebas: `tests/unit/test_crm_ui7_adjuntos_fechas.py` (fallan sin cada regla); `scripts/ui_css_audit.py`
+  no suma colores sueltos, tamaños, radios, sombras ni espaciados.
+- Se retira `docs/ui/referencia/adjuntos1/` al cerrar la tarea.
+
 ### 2026-12-16 - Docker Build en rojo otra vez: el pin de busybox dejó de resolverse
 
 - Qué pasó: el `Docker Build` del PR de cierre de CRM-UI-6 (PR 209, solo registros del arnés) falló en `apk add busybox=1.37.0-r32`. Alpine 3.24 publicó `1.37.0-r34` el 2026-12-16 y solo conserva la versión vigente. No lo causa el PR 209.
