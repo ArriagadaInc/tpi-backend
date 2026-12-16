@@ -27,7 +27,7 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Qué pasó: el `Docker Build` del PR de cierre de CRM-USUARIOS-3-AJUSTES (PR 205, solo registros del arnés) falló en `apk add sqlite-libs=3.54.1-r0`. Alpine 3.24 publicó `sqlite-libs 3.54.1-r1` el 2026-12-16 a las 09:11 UTC y solo conserva la versión vigente. No lo causa el PR 205 ni la versión de `CRM-USUARIOS-3-AJUSTES` ya desplegada en DEV, cuya imagen se construyó antes.
 - Comprobación: en pkgs.alpinelinux.org (rama v3.24, `main`, x86_64) los otros diez paquetes fijados siguen vigentes.
 - Corrección: `Dockerfile` fija `sqlite-libs=3.54.1-r1`; se actualizan `tests/security/test_app_image_supply_chain.py` y el control `Verify runtime Alpine package contracts` del CI, y se anota en `CHANGELOG.md`.
-- Siguiente paso: tras mergear este PR, poner al día el PR 205 con `main` y mergearlo. Es la cuarta vez que un pin exacto de Alpine deja el CI en rojo (PR 156, 199 y este, además del cambio por seguridad del PR 171); queda por decidir si se cambia la forma de fijar los paquetes.
+- Siguiente paso: tras mergear este PR, poner al día el PR 205 con `main` y mergearlo. Es la tercera vez que un pin exacto de Alpine deja de resolverse (PR 156, PR 199 y este); queda por decidir si se cambia la forma de fijar los paquetes.
 
 ### 2026-12-15 - Harness: tarea CRM-USUARIOS-3-AJUSTES (sesiones, cambio de clave y mantencion de usuarios)
 
