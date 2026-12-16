@@ -393,14 +393,17 @@
             placeholder="Escribe una nueva nota de seguimiento..."
           ></textarea>
           {% if attachments_enabled %}
-            <label class="note-label" for="note-files">Adjuntar archivos (PNG, JPEG o PDF; máximo 10 MiB cada uno, 5 por nota)</label>
-            <input
-              id="note-files"
-              name="files"
-              type="file"
-              multiple
-              accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
-            >
+            <div class="dropzone" data-dropzone>
+              <span class="note-label">Adjuntar archivos</span>
+              <input id="note-files" class="dropzone-input" name="files" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf">
+              <label class="dropzone-area" for="note-files">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span class="dropzone-title"><span class="dropzone-fine">Arrastra tus archivos aquí o <span class="dropzone-link">búscalos</span></span><span class="dropzone-touch">Toca para elegir un archivo o sacar una foto</span></span>
+                <span class="dropzone-hint">PNG, JPEG o PDF · hasta 10 MB cada uno · máximo 5 por nota</span>
+              </label>
+              <ul class="dropzone-files" data-dropzone-files></ul>
+              <p class="dropzone-error" data-dropzone-error role="alert" hidden></p>
+            </div>
             <p class="attachment-warning">No subas documentos de identidad completos salvo que sea necesario.</p>
           {% endif %}
           <div class="note-actions">
