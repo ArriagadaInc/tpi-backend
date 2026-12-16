@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-USUARIOS-3-AJUSTES",
+  "created_at": "2026-12-15T23:46:05Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612152343-reviewer-sup48fa8a",
+  "reviewed_sha": "6cac5d96ba999151f450b5aaead4d9ebf448cd64",
+  "reviewed_tree": "c49b161a20dc2d19aa09b72afd47df2338d57ce0",
+  "pr_number": 204,
+  "ci": {
+    "run_id": "49675030556",
+    "conclusion": "success",
+    "head_sha": "6cac5d96ba999151f450b5aaead4d9ebf448cd64",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "minor",
+      "file": "app/web/routes/usuarios.py",
+      "summary": "POST /cambiar-clave cuenta el fallo de clave actual en el guard de intentos pero no consulta is_blocked antes de verificar: una sesion robada puede seguir probando claves actuales aunque la cuenta ya este bloqueada para ingresar. AC-2 solo exige que los fallos cuenten, y asi se cumple.",
+      "required_action": "Opcional en una tarea futura: rechazar el cambio de clave cuando el guard marque bloqueo."
+    },
+    {
+      "id": "F-2",
+      "severity": "info",
+      "file": "app/web/main.py",
+      "summary": "La version de sesion es tpi.usuarios.updated_at: cualquier escritura de la fila (clave, perfil, baja, reactivacion) cierra las demas sesiones del usuario. Un Socio que restablece su propia clave desde la ficha pierde su sesion y debe reingresar. Es coherente con la ficha y con lo declarado.",
+      "required_action": "Ninguna; observacion para la aceptacion humana en DEV."
+    },
+    {
+      "id": "F-3",
+      "severity": "info",
+      "file": "app/web/main.py",
+      "summary": "Al desplegar, toda cookie anterior carece de session_version y se invalida: todos piden ingresar de nuevo (impacto declarado en la tarea y en docs/BITACORA.md). Riesgo medio de la tarea: probar en DEV con los tres perfiles y dos sesiones del mismo usuario.",
+      "required_action": "El humano prueba en DEV con los tres perfiles y dos sesiones simultaneas antes de aceptar."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/web/main.py _SessionGuardMiddleware compara updated_at vigente con session_version de la cookie y cierra la sesion; app/auth/database.py y usuario_repository.py::session_state serializan igual (isoformat); set_password devuelve RETURNING updated_at y routes/usuarios.py::cambiar_clave_submit refresca solo la sesion que cambia; tests test_sesion_se_invalida_cuando_cambia_la_version_de_la_clave y test_cambiar_clave_conserva_la_sesion_que_hace_el_cambio.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: usuario_service.py::change_own_password verifica la actual con Argon2id (hash invalido falla cerrado) antes de validar y comparar las nuevas, sin escribir si algo falla; routes/usuarios.py cuenta UsuarioCurrentPasswordError con LoginAttemptGuard.record_failure; cambiar_clave.html pide los tres campos; tests de servicio (actual incorrecta, nuevas distintas, clave corta) y test_cambiar_clave_form_pide_clave_actual_y_dos_nuevas.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: base.html enlace Cambiar clave para todo perfil autenticado; todas las rutas web (leads, agenda, simulador, dashboard, usuarios, cambiar-clave) pasan can_view_executive_dashboard; login.html rotula Usuario; tests test_barra_muestra_acceso_a_cambiar_clave y test_login_rotula_el_campo_como_usuario.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: usuarios.html, usuario_macros.html, usuario_ficha.html, cambiar_clave.html y usuario_baja.html son byte a byte identicos a docs/ui/referencia/usuarios1 (hash verificado); alta plegada sin perfil preelegido, chips por tono y una sola accion Gestionar; test_lista_usuarios_muestra_gestionar_y_alta_plegada. La fidelidad visual la acepta el humano en DEV.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: routes/usuarios.py::usuario_ficha GET /usuarios/{id}: 403 si no es Socio, 400 uuid invalido, 404 si no existe; ficha con perfil, clave y baja/reactivacion; tests test_ficha_usuario_solo_para_socio, test_ficha_usuario_403_para_no_socio y test_ficha_usuario_404_si_no_existe; CSS usuarios.bloque.css solo con tokens. Responsive 390-1440 claro/oscuro lo acepta el humano en DEV.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: usuario_repository.py::change_profile llama _ensure_active_socio_remaining (FOR UPDATE) dentro de la transaccion cuando un Socio pasa a perfil no Socio; el servicio ya no usa count_active_socios; tests test_change_profile_ultimo_socio_se_bloquea y test_change_profile_ultimo_socio_se_valida_en_el_repositorio.",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: 98 pruebas del modulo (4 archivos) cubren cada regla nueva; CI Tests con cobertura minima 85 PASS en 6cac5d9; ui_css_audit sin subir valores distintos segun la evidencia del Developer; entrada agregada en docs/BITACORA.md.",
+      "result": "PASS"
+    },
+    {
+      "name": "Restricciones: sin migraciones, sin librerias nuevas ni cambios en deployment/ (diff de 21 archivos, solo app, docs y tests); sin datos reales ni secretos; impacto de re-ingreso declarado.",
+      "result": "PASS"
+    },
+    {
+      "name": "CI PR 204 en el SHA exacto 6cac5d9: 6 jobs success; PR abierto y MERGEABLE; arbol revisado c49b161a.",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Cambia como se valida la sesion: un error dejaria a todos fuera; probar en DEV con los tres perfiles y dos sesiones del mismo usuario antes de aceptar.",
+    "Al desplegar, todas las sesiones abiertas piden ingresar de nuevo."
+  ]
+}

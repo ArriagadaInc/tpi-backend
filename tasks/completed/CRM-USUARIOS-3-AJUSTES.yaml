@@ -1,0 +1,71 @@
+schema_version: 1
+task:
+  id: CRM-USUARIOS-3-AJUSTES
+  title: 'CRM: cerrar sesiones al cambiar la clave y rediseñar la mantención de usuarios'
+  objective: 'Corregir lo observado al probar el módulo de usuarios: una clave restablecida no saca a
+    quien ya está dentro, cambiar la propia clave no pide la actual ni tiene acceso en el menú, y la mantención
+    de usuarios se ve distinta del resto del CRM y corta sus controles.'
+  source:
+    type: story
+    ref: Definida con el asistente de tareas el 2026-12-15
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Al restablecer o cambiar una clave, toda sesión abierta de ese usuario, salvo la que
+      la cambia, deja de servir en la siguiente petición: no puede ver páginas ni fijar otra clave.'
+    verification: both
+  - id: AC-2
+    description: Cambiar la propia clave pide la clave actual y la nueva dos veces; si la actual no coincide
+      o las nuevas difieren, no cambia nada. Los intentos fallidos cuentan para el bloqueo de ingreso.
+    verification: both
+  - id: AC-3
+    description: Todo perfil tiene en la barra un acceso a Cambiar clave; la barra muestra los mismos
+      enlaces en todas las páginas según el perfil; el ingreso rotula el campo como «Usuario».
+    verification: both
+  - id: AC-4
+    description: 'Usuarios reproduce docs/ui/referencia/usuarios1/: encabezado como Leads, alta plegada
+      con campos en columnas y sin perfil preelegido, chips de estado por tono y una sola acción «Gestionar»
+      por fila.'
+    verification: both
+  - id: AC-5
+    description: «Gestionar» abre la ficha del usuario (solo Socios; 403 a los demás) con perfil, clave
+      y baja o reactivación. Nada queda cortado ni exige desplazarse de lado, de 390 a 1440 px, en claro
+      y oscuro.
+    verification: both
+  - id: AC-6
+    description: La regla de no dejar el CRM sin un Socio activo se comprueba dentro de la misma transacción
+      también al cambiar el perfil.
+    verification: automated
+  - id: AC-7
+    description: Hay pruebas automáticas que fallan sin cada regla; las existentes pasan, no suben los
+      valores distintos que mide scripts/ui_css_audit.py y se agrega la entrada en docs/BITACORA.md.
+    verification: automated
+  constraints:
+  - Sin migración de base de datos, librerías nuevas ni cambios en deployment/. No cambia lo que cada
+    perfil ve o hace en el resto del CRM.
+  - Las plantillas y el CSS de docs/ui/referencia/usuarios1/ se reproducen tal cual; no inventar diseño
+    ni poner colores sueltos o estilos en línea. Leer el skill tpi-ui-design.
+  - Al desplegar, las sesiones abiertas antes del cambio piden ingresar de nuevo. Sin datos personales
+    reales en pruebas, evidencia ni capturas.
+  dependencies: []
+  risk:
+    level: medium
+    notes: 'Cambia cómo se valida la sesión: un error dejaría a todos fuera. Probar en DEV con los tres
+      perfiles y con dos sesiones del mismo usuario a la vez antes de aceptar.'
+  status: closed
+closure:
+  closed_at: '2026-12-16T12:10:41Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-USUARIOS-3-AJUSTES
+  release:
+    release_sha: a5365e91e47863fbddd6cc96eecfa8dfec9072c5
+    pr_number: 204
+    application_version: h3-crm-usuarios-3-a5365e9-domainlocked-r1
+    bundle_sha256: 5889094653baae0f005d2cf5cf3054ff1beef17a1e1eb303d16b6977d9cd24e7
+    lkg: h3-crm-usuarios-2-91359c6-domainlocked-r1
+    deployment: success
+    deployed_commit: a5365e91e47863fbddd6cc96eecfa8dfec9072c5
+    verification: PASS
+  rework_rounds: 0
