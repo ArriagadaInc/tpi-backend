@@ -1,0 +1,74 @@
+schema_version: 1
+task:
+  id: CRM-UI-6-BARRA-Y-ARREGLOS
+  title: 'CRM: barra por perfil con menú plegable y arreglos en celular, Usuarios y Cambiar clave'
+  objective: 'Corregir lo observado en DEV: en iPhone los campos de fecha se salen de su tarjeta; la barra
+    de Socios y Coordinadores se parte en dos líneas y no deja reconocer de una mirada qué sesión está
+    abierta; la tabla de Usuarios se corta en pantallas medianas; y «Cambiar clave» sigue evaluando la
+    clave aunque los intentos estén bloqueados.'
+  source:
+    type: story
+    ref: Redactada con Claude en una sesión interactiva el 2026-12-16; la confirma el humano
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: En un iPhone, los campos de fecha de Estudio de pensión, Dashboard ejecutivo y Leads
+      quedan dentro de su tarjeta, sin desborde ni desplazamiento lateral.
+    verification: both
+  - id: AC-2
+    description: 'Socio y Coordinador: la barra va en una línea; si las opciones no caben, se juntan en
+      una hamburguesa que incluye Cambiar clave y Cerrar sesión y que cierra con Escape o al pulsar fuera.
+      En pantalla ancha se ve todo.'
+    verification: both
+  - id: AC-3
+    description: El Runner nunca ve hamburguesa y su barra queda como hoy. Sin JavaScript, la barra de
+      todo perfil se comporta como hoy y ninguna opción queda inaccesible.
+    verification: both
+  - id: AC-4
+    description: 'Barra por perfil: Socio en el tono contrario al tema, Coordinador verde TPI en ambos
+      temas y Runner sin cambios; texto con contraste AA y el perfil rotulado también en el celular.'
+    verification: both
+  - id: AC-5
+    description: De 375 a 1440 px la barra no se sale del ancho con ningún perfil, en tema claro y oscuro.
+    verification: human
+  - id: AC-6
+    description: 'La tabla de Usuarios se muestra en tarjetas hasta 900 px: entre 641 y 900 px no queda
+      nada cortado ni hay que desplazarse de lado.'
+    verification: both
+  - id: AC-7
+    description: 'Con los intentos bloqueados, Cambiar clave no evalúa la clave actual: responde 429 con
+      el mismo mensaje del ingreso bloqueado y no cambia nada. Sus fallos siguen contando para el bloqueo.'
+    verification: automated
+  - id: AC-8
+    description: Hay pruebas que fallan sin cada regla; las existentes pasan, scripts/ui_css_audit.py
+      no suma colores sueltos, tamaños, radios, sombras ni espaciados, y se agrega la entrada en docs/BITACORA.md.
+    verification: automated
+  constraints:
+  - Las plantillas, el CSS y el JavaScript de docs/ui/referencia/ajustes1/ se reproducen siguiendo su
+    README; no inventar diseño ni poner colores sueltos, estilos ni scripts en línea. Leer el skill tpi-ui-design.
+  - 'No aplicar docs/ui/referencia/adjuntos1/: es de la tarea siguiente.'
+  - Sin migración de base de datos, librerías nuevas ni cambios en deployment/. No cambian rutas ni permisos;
+    el color de la barra no es control de acceso.
+  - Sin datos personales reales en pruebas, evidencia ni capturas.
+  dependencies: []
+  risk:
+    level: medium
+    notes: 'La barra está en todas las páginas y se toca el ingreso: revisar en DEV con los tres perfiles,
+      en computador y en un iPhone real antes de aceptar.'
+  status: closed
+closure:
+  closed_at: '2026-12-16T20:46:36Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-UI-6-BARRA-Y-ARREGLOS
+  release:
+    release_sha: 5cc40829fd97720230d6f27266dfe68e857d5b3e
+    pr_number: 208
+    application_version: h3-crm-ui-6-barra-y-arreglos-5cc4082-domainlocked-r1
+    bundle_sha256: 402804746044ccd051fce89821b3c4f753ea0c36fec76a7015251e6b2af2cb87
+    lkg: h3-crm-usuarios-3-a5365e9-domainlocked-r1
+    deployment: success
+    deployed_commit: 5cc40829fd97720230d6f27266dfe68e857d5b3e
+    verification: PASS
+  rework_rounds: 0

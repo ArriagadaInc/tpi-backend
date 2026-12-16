@@ -22,6 +22,39 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-16 - CRM-UI-6: pruebas en DEV, observaciones y cierre
+
+- Cómo se probó: versión desplegada (`5cc4082`) en el navegador integrado de Claude (Chromium), cambiando el ancho y emulando
+  un móvil, con los tres perfiles. El humano aceptó AC-1 a AC-6 con `approve.py accept`. La prueba en un iPhone real es del
+  humano: Claude no pudo verificarla.
+- Resultado:
+  - Barra sin desborde: Socio en 375, 414, 640, 768, 900, 1024, 1200, 1366 y 1440 px; Coordinador en 375, 667, 768, 1024 y
+    1366 px. El menú plegable cierra con Escape y al pulsar fuera. Runner sin menú plegable ni cambios (375, 768 y 1366 px).
+  - Color de la barra por perfil correcto en tema claro y oscuro.
+  - Usuarios en tarjetas en 641, 820 y 900 px; tabla completa en 901 y 1024 px.
+  - Los campos de fecha de Estudio de pensión y Dashboard quedan dentro de su tarjeta en la emulación móvil.
+- Sin probar en DEV (cubierto por pruebas automatizadas): barra sin JavaScript y respuesta 429 de «Cambiar clave» bloqueado.
+- Observaciones abiertas, para la tarea siguiente:
+  1. Desde 641 px no se ve el nombre ni el rótulo del perfil, ni en la barra ni en el menú: Socio hasta cerca de 700 px y
+     Coordinador hasta cerca de 790 px. En `app.css`, `.nav-extra-user` solo se muestra hasta 640 px, mientras `is-tiny` oculta
+     `.user-meta` de la barra. El defecto venía de la maqueta de referencia.
+  2. Anterior a esta tarea: el filtro de Leads deja `/leads/board` en la dirección (`hx-push-url`) y, al recargar, se ve el
+     fragmento sin barra ni estilos.
+- Se retira `docs/ui/referencia/ajustes1/`, ya reproducida en la aplicación. Queda `adjuntos1/` para la tarea siguiente.
+
+### 2026-12-16 - Harness: tarea CRM-UI-6-BARRA-Y-ARREGLOS cerrada (DONE)
+
+- Titulo: CRM: barra por perfil con menú plegable y arreglos en celular, Usuarios y Cambiar clave
+- Evidencia: `evidence/CRM-UI-6-BARRA-Y-ARREGLOS/` y `tasks/completed/CRM-UI-6-BARRA-Y-ARREGLOS.yaml`.
+- release_sha: `5cc40829fd97720230d6f27266dfe68e857d5b3e`
+- pr_number: `208`
+- application_version: `h3-crm-ui-6-barra-y-arreglos-5cc4082-domainlocked-r1`
+- bundle_sha256: `402804746044ccd051fce89821b3c4f753ea0c36fec76a7015251e6b2af2cb87`
+- lkg: `h3-crm-usuarios-3-a5365e9-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `5cc40829fd97720230d6f27266dfe68e857d5b3e`
+- verification: `PASS`
+
 ### 2026-12-16 - CRM-UI-6-BARRA-Y-ARREGLOS: barra por perfil, arreglos en celular y cambiar clave bloqueado
 
 - Qué se corrige: en iPhone los campos de fecha (Estudio de pensión, Dashboard ejecutivo y Leads) se salían de su tarjeta; la barra

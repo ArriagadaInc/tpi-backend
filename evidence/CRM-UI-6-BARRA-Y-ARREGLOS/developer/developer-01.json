@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-6-BARRA-Y-ARREGLOS",
+  "created_at": "2026-12-16T16:50:09Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612161618-developer-sup8f7aa4",
+  "head_sha": "857ec2adf2ab826b4ff632e405a5c35563ea80be",
+  "branch": "harness/CRM-UI-6-BARRA-Y-ARREGLOS-barra-perfil",
+  "pr_number": 208,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, Windows, sin PostgreSQL): python -m pytest tests/unit/test_crm_ui6_barra_arreglos.py tests/unit/test_usuarios_web.py tests/unit/test_h3_3_7_theme.py tests/unit/test_crm_perfiles_rbac.py tests/unit/test_crm_ui3_static_cache.py --no-cov -q -> 149 passed. Suite completa tests/unit local: 1613 passed / 12 failed (los 12 fallos son del entorno local: 9 de executive_dashboard_service y 2 de executive_dashboard_render necesitan PostgreSQL, y 1 de font/woff2 por mimetype de Windows). python scripts/ui_css_audit.py --json tras el cambio: colores_sueltos_distintos=64, colores_sueltos_usos=124, tamanos_de_letra_distintos=13, radios_distintos=11, sombras_distintas=6, espaciados_distintos=65, cortes_responsive=[640,700,800,900,1100,1200], important=4, estilos_en_linea=5 (sin cambios; solo sube reglas 761->798 por el bloque de tokens). CI PR #208 (ubuntu) sobre 857ec2a: Lint & Format PASS, Tests PASS, Security Audit PASS, Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS (6/6 verdes).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "app.css agrega input[type=\"date\"], input[type=\"time\"] con -webkit-appearance/appearance: none, width: 100%, min-width: 0, max-width: 100% y min-height: var(--control-h), ademas de ::-webkit-date-and-time-value con text-align: left y .form-grid > .field con align-content: start (referencia ajustes1). Tests: test_fecha_y_hora_normalizan_el_ancho_para_iphone, test_fecha_y_hora_alinean_su_valor_a_la_izquierda, test_fecha_y_hora_quedan_a_la_misma_altura. La confirmacion en un iPhone real es del humano (smoke en DEV)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "base.html reproduce la referencia: Socio y Coordinador reciben data-nav-collapsible y el boton data-nav-toggle; el nav incluye nav-extra con Cambiar clave y Cerrar sesion; menu.js decide barra completa/apretada/hamburguesa y cierra con Escape o click fuera. Tests: test_socio_tiene_barra_plegable_con_cambiar_clave_y_cerrar_sesion, test_coordinador_tiene_barra_plegable_en_verde_tpi, test_el_menu_se_abre_y_cierra_con_escape_y_click_fuera."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "El Runner (advisor) no recibe data-nav-collapsible ni data-nav-toggle ni clase de color (menu_plegable es falso: no es Socio, no puede simular sin lead ni ver dashboard ejecutivo). .nav-toggle y .nav-extra estan display:none por defecto; solo se activan con las clases que agrega menu.js (.is-ready/.is-compact), de modo que sin JavaScript la barra envuelve como hoy y los accesos de siempre siguen como botones de icono. Tests: test_runner_no_tiene_hamburguesa_ni_color_de_perfil, test_sin_javascript_la_barra_se_comporta_como_hoy."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Tokens --bar-* y --coord-* en :root y [data-theme=dark]; .topbar--socio usa el tono contrario al tema y .topbar--coordinador el verde TPI. El contraste AA se verifica por calculo (>=4.5:1) para --bar-text/--bar-muted sobre --bar-bg y --coord-text/--coord-muted sobre --coord-bg, en ambos temas. En celular el perfil queda rotulado dentro del menu (.nav-extra-user con .user-name y la pildora, visible en el corte de 640 px). Tests: test_colores_de_barra_por_perfil_alcanzan_contraste_aa, test_perfil_queda_rotulado_en_el_celular. La revision visual con los tres perfiles es del humano."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_verification",
+      "evidence": ".topbar pasa a width: 100% (antes quedaba 24 px corta en pantallas chicas) y menu.js recoloca la barra (is-tight/is-compact/is-tiny) segun el ancho real; no hay corte nuevo fuera de la escala (cortes_responsive sigue en [640,700,800,900,1100,1200]). La comprobacion visual de 375 a 1440 px con los tres perfiles y en tema claro/oscuro es del humano en DEV (criterio de verificacion humana)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "Las reglas de tarjeta de .users-table (thead oculto, filas en grid, .board-table.users-table) se movieron del corte de 640 px al de 900 px, segun la referencia ajustes1; el corte de 640 px conserva solo .filters-grid.user-form > label. Tests: test_tabla_de_usuarios_es_tarjetas_hasta_900px, test_tabla_de_usuarios_oculta_el_encabezado_en_tarjeta."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "POST /cambiar-clave consulta login_attempt_guard.is_blocked antes de evaluar la clave; si esta bloqueada responde 429 con el mismo mensaje del ingreso (_RATE_LIMIT_MESSAGE) y no llama a change_own_password. Los fallos de clave actual siguen contando para el bloqueo (record_failure ya existente). Tests: test_cambiar_clave_bloqueado_responde_429_sin_evaluar_clave, test_cambiar_clave_sin_bloqueo_sigue_funcionando."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "evidence": "Pruebas nuevas en tests/unit/test_crm_ui6_barra_arreglos.py (15) que fallan sin cada regla; se actualiza test_crm_ui3_static_cache.py para versionar js/menu.js. scripts/ui_css_audit.py no suma colores sueltos (64), tamanos (13), radios (11), sombras (6) ni espaciados (65). Entrada agregada en docs/BITACORA.md. CI PR #208 verde en 857ec2a."
+    }
+  ],
+  "files_changed": [
+    "app/web/routes/usuarios.py",
+    "app/web/static/css/app.css",
+    "app/web/static/js/menu.js",
+    "app/web/templates/base.html",
+    "docs/BITACORA.md",
+    "tests/unit/test_crm_ui3_static_cache.py",
+    "tests/unit/test_crm_ui6_barra_arreglos.py"
+  ],
+  "assumptions": [
+    "Clase A (aplicacion, fast_path): sin migraciones, sin librerias nuevas ni cambios en deployment/. No cambian rutas ni permisos; el color de la barra sirve para reconocer la sesion abierta y no es control de acceso.",
+    "Las plantillas, el CSS y el JavaScript se reproducen tal cual de docs/ui/referencia/ajustes1/ (base.html, menu.js y el bloque ajustes.bloque.css al final de app.css), sin diseno inventado ni estilos/scripts en linea.",
+    "La verificacion visual final (AC-1 en un iPhone real, AC-4 con los tres perfiles y AC-5 responsive 375-1440 px en tema claro/oscuro) queda para el smoke del humano en DEV, segun los criterios de la tarea.",
+    "Los 12 fallos de tests/unit en local son del entorno (Windows sin PostgreSQL y mimetype .woff2); el CI del PR #208 en ubuntu con postgres quedo verde en 857ec2a, que es la autoridad de cobertura y gates.",
+    "Sin datos personales reales, claves ni secretos en pruebas, evidencia ni capturas; los fixtures usan valores ficticios."
+  ],
+  "migrations_included": false
+}

@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-6-BARRA-Y-ARREGLOS",
+  "created_at": "2026-12-16T16:53:25Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612161650-reviewer-supf9c949",
+  "reviewed_sha": "857ec2adf2ab826b4ff632e405a5c35563ea80be",
+  "reviewed_tree": "8fae0df3e58481628dfe902e3d47caa6d2cb248f",
+  "pr_number": 208,
+  "ci": {
+    "run_id": "49849357379",
+    "conclusion": "success",
+    "head_sha": "857ec2adf2ab826b4ff632e405a5c35563ea80be",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "info",
+      "file": "app/web/static/css/app.css",
+      "summary": "AC-1, AC-2 (comportamiento en pantalla), AC-4 (visual) y AC-5 solo se confirman en un iPhone real y en DEV con los tres perfiles; el codigo reproduce la referencia ajustes1 sin cambios.",
+      "required_action": "Aceptacion visual del humano en DEV antes de cerrar."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/web/static/css/app.css bloque ajustes1 (input[type=date|time] appearance none, width 100%, min-width 0) + tests test_fecha_y_hora_*",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/web/templates/base.html data-nav-collapsible, data-nav-toggle y nav-extra (Cambiar clave, Cerrar sesion); app/web/static/js/menu.js cierra con Escape y clic fuera; identicos a la referencia; test_el_menu_se_abre_y_cierra_con_escape_y_click_fuera",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: base.html menu_plegable falso para Runner (sin hamburguesa ni clase de color); .nav-toggle/.nav-extra display none por defecto sin JS; tests test_runner_no_tiene_hamburguesa_ni_color_de_perfil y test_sin_javascript_la_barra_se_comporta_como_hoy",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: tokens --bar-* y --coord-* en :root y tema oscuro, .topbar--socio/.topbar--coordinador, .nav-extra-user visible a 640px; test_colores_de_barra_por_perfil_alcanzan_contraste_aa y test_perfil_queda_rotulado_en_el_celular",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: .topbar width 100% + menu.js is-tight/is-compact/is-tiny; sin cortes nuevos fuera de escala; verificacion visual 375-1440px es humana (confirmacion visual pendiente del humano)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: reglas .users-table movidas de 640px a @media max-width 900px (app.css); tests test_tabla_de_usuarios_es_tarjetas_hasta_900px y test_tabla_de_usuarios_oculta_el_encabezado_en_tarjeta",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: app/web/routes/usuarios.py cambiar_clave_submit consulta login_attempt_guard.is_blocked antes de change_own_password, responde 429 con _RATE_LIMIT_MESSAGE; record_failure en usuarios.py:412 sigue contando; tests test_cambiar_clave_bloqueado_responde_429_sin_evaluar_clave (fake.calls vacio) y test_cambiar_clave_sin_bloqueo_sigue_funcionando",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-8: 15 pruebas nuevas en tests/unit/test_crm_ui6_barra_arreglos.py; 51 pasan en el worktree revisado; ui_css_audit sin aumento (colores 64, tamanos 13, radios 11, sombras 6, espaciados 65); entrada en docs/BITACORA.md",
+      "result": "PASS"
+    },
+    {
+      "name": "Fidelidad a la referencia: base.html y menu.js identicos a docs/ui/referencia/ajustes1; ajustes.bloque.css contenido integro en app.css; sin estilos ni scripts en linea; adjuntos1 no aplicado",
+      "result": "PASS"
+    },
+    {
+      "name": "Alcance: sin migraciones, librerias ni cambios en deployment/; 7 archivos, todos de aplicacion, pruebas y bitacora; sin cambio de rutas ni permisos",
+      "result": "PASS"
+    },
+    {
+      "name": "CI en el SHA exacto: 6/6 checks verdes (Lint, Tests, Security Audit, Secret Scan, Docker Build, Release Tooling)",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "El desborde de fechas en iPhone y la barra en 375-1440px con tres perfiles solo se comprueban visualmente en DEV.",
+    "El color de la barra no es control de acceso; los permisos siguen siendo server-side."
+  ]
+}
