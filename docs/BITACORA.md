@@ -22,6 +22,13 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-16 - Docker Build en rojo otra vez: el pin de busybox dejó de resolverse
+
+- Qué pasó: el `Docker Build` del PR de cierre de CRM-UI-6 (PR 209, solo registros del arnés) falló en `apk add busybox=1.37.0-r32`. Alpine 3.24 publicó `1.37.0-r34` el 2026-12-16 y solo conserva la versión vigente. No lo causa el PR 209.
+- Comprobación: en pkgs.alpinelinux.org (rama v3.24, `main`, x86_64) los otros ocho paquetes fijados siguen vigentes.
+- Corrección: `busybox`, `busybox-binsh` y `ssl_client` pasan a `1.37.0-r34` en el `Dockerfile`, la prueba de contrato y el control del CI.
+- Pendiente de decidir: es la cuarta vez que un pin exacto de Alpine deja de resolverse (PR 156, 199, 206 y este).
+
 ### 2026-12-16 - CRM-UI-6: pruebas en DEV, observaciones y cierre
 
 - Cómo se probó: versión desplegada (`5cc4082`) en el navegador integrado de Claude (Chromium), cambiando el ancho y emulando
