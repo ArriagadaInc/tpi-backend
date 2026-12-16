@@ -1,0 +1,73 @@
+schema_version: 1
+task:
+  id: CRM-UI-7-ADJUNTOS-Y-FECHAS
+  title: 'CRM: adjuntar arrastrando, calendario y hora en computador, perfil visible y recarga de Leads'
+  objective: 'Hacer más fácil adjuntar archivos a una nota y elegir fechas y horas en computador como
+    en el celular, y corregir dos detalles vistos en DEV: en algunos anchos no se ve el nombre ni el perfil
+    del usuario, y recargar Leads después de filtrar muestra la lista sin diseño.'
+  source:
+    type: story
+    ref: Redactada con Claude en una sesión interactiva el 2026-12-16; la confirma el humano
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'En computador, la nota del lead permite arrastrar y soltar archivos o elegirlos: se
+      listan con nombre y peso, se pueden quitar antes de guardar y la nota se guarda con los que quedaron.'
+    verification: both
+  - id: AC-2
+    description: La zona avisa si un archivo no es PNG, JPEG o PDF, pesa más de 10 MB o es el sexto. Soltar
+      un archivo fuera de la zona no lo abre ni borra lo escrito. El servidor sigue validando como hoy.
+    verification: both
+  - id: AC-3
+    description: En computador, los campos de fecha y de hora abren el calendario y el selector de la
+      referencia; se usan con teclado, cierran con Escape o al pulsar fuera y lo elegido se envía.
+    verification: both
+  - id: AC-4
+    description: El calendario de la reunión no deja elegir sábados ni domingos. En pantallas táctiles
+      se sigue usando el selector del teléfono.
+    verification: both
+  - id: AC-5
+    description: Sin JavaScript, la nota con adjuntos y los campos de fecha y hora funcionan como hoy.
+    verification: both
+  - id: AC-6
+    description: De 375 a 1440 px, Socio y Coordinador ven su nombre y su perfil en la barra o dentro
+      del menú, sin ningún ancho en que falten. La barra del Runner no cambia.
+    verification: both
+  - id: AC-7
+    description: En Leads, después de filtrar, recargar la página o abrir esa dirección muestra la página
+      completa, con barra y estilos, y con los mismos filtros aplicados.
+    verification: both
+  - id: AC-8
+    description: Hay pruebas que fallan sin cada regla; las existentes pasan, scripts/ui_css_audit.py
+      no suma colores sueltos, tamaños, radios, sombras ni espaciados, y se agrega la entrada en docs/BITACORA.md.
+    verification: automated
+  constraints:
+  - Las plantillas, el CSS y el JavaScript de docs/ui/referencia/adjuntos1/ se reproducen siguiendo su
+    README; no inventar diseño ni poner colores sueltos, estilos ni scripts en línea. Leer el skill tpi-ui-design.
+  - 'El rótulo del perfil y la recarga de Leads no tienen maqueta: usar los componentes y tokens existentes,
+    sin cambiar el diseño de la barra ni de la lista.'
+  - 'Sin migración de base de datos, librerías nuevas ni cambios en deployment/. No cambian permisos ni
+    las validaciones del servidor. No tocar los estados del lead: son de una tarea posterior.'
+  - Sin datos personales reales en pruebas, evidencia ni capturas.
+  dependencies: []
+  risk:
+    level: medium
+    notes: 'El selector nuevo afecta a todos los campos de fecha y hora en computador y se toca el formulario
+      de notas con adjuntos: revisar en DEV en computador y en un iPhone antes de aceptar.'
+  status: closed
+closure:
+  closed_at: '2026-12-16T23:46:35Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-UI-7-ADJUNTOS-Y-FECHAS
+  release:
+    release_sha: 605881fcc3cd0002f100738edd8a6e4ff0a9821b
+    pr_number: 211
+    application_version: h3-crm-ui-7-adjuntos-y-fechas-605881f-domainlocked-r1
+    bundle_sha256: 6e6734695c1a3dd9b2d938ebec2ac9bc9e14e11b3ac8f8d6df3e952814bcfe51
+    lkg: h3-crm-ui-6-barra-y-arreglos-5cc4082-domainlocked-r1
+    deployment: success
+    deployed_commit: 605881fcc3cd0002f100738edd8a6e4ff0a9821b
+    verification: PASS
+  rework_rounds: 0
