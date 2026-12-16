@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-UI-6-BARRA-Y-ARREGLOS",
+  "created_at": "2026-12-16T18:12:58Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612161810-reviewer-supcabeee",
+  "release_sha": "5cc40829fd97720230d6f27266dfe68e857d5b3e",
+  "reviewed_tree": "8fae0df3e58481628dfe902e3d47caa6d2cb248f",
+  "release_tree": "8fae0df3e58481628dfe902e3d47caa6d2cb248f",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree: git rev-parse release_sha^{tree} = 8fae0df == reviewed_tree de review-01",
+      "result": "PASS"
+    },
+    {
+      "name": "release_sha_on_main: origin/main contiene 5cc4082 tras git fetch",
+      "result": "PASS"
+    },
+    {
+      "name": "publish_run_success_for_release_sha: gh run view 49865093556 conclusion success, headSha = release_sha",
+      "result": "PASS"
+    },
+    {
+      "name": "digests_exist_and_immutable: ecr describe-images app 2d5f2b2e y caddy 1e5d3ed7 ACTIVE con tag = release_sha",
+      "result": "PASS"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero: scan COMPLETE en ambas imagenes, findingSeverityCounts vacio",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match: reconstruccion independiente con build_domain_locked_bundle da 402804746044ccd0...2af2cb87; template y constructor sin diferencias contra release_sha",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain: unica entrada docker-compose.yml, sin build:, sin dominio legado",
+      "result": "PASS"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle: head-object ChecksumSHA256 QCgEdGBE...yy4c= FULL_OBJECT, 4917 bytes, igual al candidate",
+      "result": "PASS"
+    },
+    {
+      "name": "application_version_source_bundle_matches: AV h3-crm-ui-6-...-r1 UNPROCESSED con SourceBundle = bucket/key del candidate",
+      "result": "PASS"
+    },
+    {
+      "name": "identity_chain_complete: reviewed_tree -> release_sha -> digests app/caddy -> bundle sha256 -> key S3 -> AV -> VersionLabel, todos coherentes",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version: describe-environments VersionLabel h3-crm-usuarios-3-a5365e9-domainlocked-r1, Ready/Green/Ok, sin operacion en curso",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_application_version_usable: AV del LKG existe con SourceBundle key del candidate.lkg",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr: app df3e6e0e y caddy 3e419542 ACTIVE",
+      "result": "PASS"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence: bundle reconstruido solo compose con referencias a variables y digests; evidencia de candidato sin valores sensibles; no se leyeron archivos de credenciales",
+      "result": "PASS"
+    },
+    {
+      "name": "smoke_plan_present: 10 entradas incluida identidad de runtime y aceptacion humana AC-1 a AC-6",
+      "result": "PASS"
+    },
+    {
+      "name": "cutover_is_version_label_only: un solo update-environment con --version-label, sin option settings",
+      "result": "PASS"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist: comando permitido al Deployer en DEPLOYING segun policies; no se ejecuto update-environment ni dry-run",
+      "result": "PASS"
+    },
+    {
+      "name": "single_promotion_no_retries: una promocion, espera por sondeo, sin reintentos de escritura",
+      "result": "PASS"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt: version-only al LKG nombrado, max_attempts 1, condicionado a rollback_authorization",
+      "result": "PASS"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan: change_class A, sin base de datos, IAM, DNS ni secretos",
+      "result": "PASS"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log: evidencia con digests, hashes y labels; sin URLs prefirmadas ni valores sensibles",
+      "result": "PASS"
+    },
+    {
+      "name": "residue_classification_by_phase: S3 key nueva y AV UNPROCESSED documentadas; sin residuos de environment",
+      "result": "PASS"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback: el plan declara que un defecto funcional no autoriza rollback",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C-1",
+      "severity": "info",
+      "file": "evidence/CRM-UI-6-BARRA-Y-ARREGLOS/deployment/candidate-01.json",
+      "summary": "No se ejecuto dry-run de update-environment (modo candidate_read no lo permite). El checkout local de main puede estar atrasado; las comparaciones se hicieron contra release_sha y origin/main.",
+      "required_action": "Ninguna."
+    }
+  ]
+}

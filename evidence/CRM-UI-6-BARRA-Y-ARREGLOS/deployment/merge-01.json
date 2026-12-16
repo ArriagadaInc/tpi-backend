@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-UI-6-BARRA-Y-ARREGLOS",
+  "created_at": "2026-12-16T16:55:10Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612161653-deployer-supd9e0d2",
+  "pr_number": 208,
+  "reviewed_sha": "857ec2adf2ab826b4ff632e405a5c35563ea80be",
+  "reviewed_tree": "8fae0df3e58481628dfe902e3d47caa6d2cb248f",
+  "release_sha": "5cc40829fd97720230d6f27266dfe68e857d5b3e",
+  "release_tree": "8fae0df3e58481628dfe902e3d47caa6d2cb248f",
+  "main_parent_sha": "dadea080e6b00c937e3e24072cc16495c209c0ba",
+  "method": "squash",
+  "match_head_commit_used": true
+}
