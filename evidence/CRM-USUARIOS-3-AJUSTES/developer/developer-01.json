@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-USUARIOS-3-AJUSTES",
+  "created_at": "2026-12-15T23:43:12Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612152302-developer-sup623b10",
+  "head_sha": "6cac5d96ba999151f450b5aaead4d9ebf448cd64",
+  "branch": "harness/CRM-USUARIOS-3-AJUSTES-usuarios-ajustes",
+  "pr_number": 204,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, Windows, sin PostgreSQL): python -m pytest tests/unit/test_usuarios_web.py tests/unit/test_usuarios_service.py tests/unit/test_usuarios_repository.py tests/unit/test_usuarios_domain.py --no-cov -q -> 98 passed. python scripts/ui_css_audit.py --css <worktree>/app/web/static/css/app.css --json: colores_sueltos_distintos=64, tamanos_de_letra_distintos=13, radios_distintos=11, sombras_distintas=6, espaciados_distintos=65, cortes_responsive=[640,700,800,900,1100,1200], important=4, estilos_en_linea=5 (sin cambios respecto de la linea base; solo sube reglas 722->761). CI PR #204 (ubuntu, servicio postgres:15) sobre 6cac5d96ba99: Tests PASS, Lint & Format PASS, Security Audit PASS, Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS (6/6 jobs verdes).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tpi.usuarios.updated_at actua como version de sesion: el login la guarda en la cookie (AuthenticationResult.session_version) y _SessionGuardMiddleware la compara en cada peticion; si difiere, cierra la sesion. /cambiar-clave refresca la version de la sesion que concreta el cambio (solo esa sigue valida). Las sesiones abiertas antes del despliegue (sin version guardada) tambien se invalidan. Tests: test_sesion_se_invalida_cuando_cambia_la_version_de_la_clave y test_cambiar_clave_conserva_la_sesion_que_hace_el_cambio en test_usuarios_web.py."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "cambiar_clave.html pide clave_actual, clave y clave_repetida. UsuarioService.change_own_password verifica la actual contra el hash Argon2id (fallo -> UsuarioCurrentPasswordError) y las nuevas entre si; si algo no coincide no cambia nada. Un fallo de clave actual cuenta para el bloqueo de ingreso (LoginAttemptGuard.record_failure en la ruta). Tests en test_usuarios_service.py (rechazo por actual incorrecta, nuevas distintas y clave corta) y test_usuarios_web.py (form pide los tres campos)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "base.html agrega el acceso «Cambiar clave» (llave) para todo perfil autenticado; _base_context y _render_cambiar_clave pasan can_view_executive_dashboard (menu uniforme); login.html rotula el campo como «Usuario» y quita los placeholders de ejemplo. Tests: test_barra_muestra_acceso_a_cambiar_clave y test_login_rotula_el_campo_como_usuario."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "usuarios.html reproduce docs/ui/referencia/usuarios1/: encabezado hero como Leads, alta plegada (details/summary) con campos en columnas y select sin perfil preelegido («Elige un perfil»), chips de estado por tono (usuario_macros.html) y una sola accion «Gestionar» por fila. Test: test_lista_usuarios_muestra_gestionar_y_alta_plegada. La verificacion visual exacta es del humano (smoke en DEV)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Nueva ruta GET /usuarios/{id_usuario} (usuario_ficha.html) solo para Socios (403 al resto, 404 si no existe) con Perfil, Clave y Acceso (baja/reactivacion). Los cambios de perfil/clave/reactivacion redirigen a la ficha; la baja a la lista. Tests: test_ficha_usuario_solo_para_socio, test_ficha_usuario_403_para_no_socio, test_ficha_usuario_404_si_no_existe. Responsive 390-1440 px claro/oscuro sale del bloque usuarios.bloque.css (solo tokens); la verificacion visual exacta es del humano."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "La regla de no dejar el CRM sin un Socio activo se valida con FOR UPDATE DENTRO de UsuarioRepository.change_profile (igual que en la baja), no en el servicio (se quito count_active_socios del servicio). Test: test_change_profile_ultimo_socio_se_bloquea en test_usuarios_repository.py y test_change_profile_ultimo_socio_se_valida_en_el_repositorio en test_usuarios_service.py."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "98 pruebas del modulo en 4 archivos que fallan sin cada regla nueva (version de sesion, clave actual/doble, ficha 403/404, ultimo Socio en transaccion). scripts/ui_css_audit.py no sube ningun valor distinto (solo reglas 722->761). Entrada agregada en docs/BITACORA.md. CI PR #204 verde en 6cac5d96ba99."
+    }
+  ],
+  "files_changed": [
+    "app/auth/database.py",
+    "app/auth/models.py",
+    "app/models/usuario.py",
+    "app/repositories/usuario_repository.py",
+    "app/services/usuario_service.py",
+    "app/web/main.py",
+    "app/web/routes/auth.py",
+    "app/web/routes/usuarios.py",
+    "app/web/static/css/app.css",
+    "app/web/templates/base.html",
+    "app/web/templates/cambiar_clave.html",
+    "app/web/templates/login.html",
+    "app/web/templates/usuario_baja.html",
+    "app/web/templates/usuario_ficha.html",
+    "app/web/templates/usuario_macros.html",
+    "app/web/templates/usuarios.html",
+    "docs/BITACORA.md",
+    "tests/unit/test_usuarios_domain.py",
+    "tests/unit/test_usuarios_repository.py",
+    "tests/unit/test_usuarios_service.py",
+    "tests/unit/test_usuarios_web.py"
+  ],
+  "assumptions": [
+    "Clase A (version-only): sin migraciones nuevas, sin librerias nuevas ni cambios en deployment/. Requiere tpi.usuarios ya existente (migracion 013, tarea previa).",
+    "La version de sesion se deriva de tpi.usuarios.updated_at (columna ya existente, NOT NULL, cambia en cada escritura de la fila); no se agrega columna nueva.",
+    "El cierre de sesion aplica tambien al cambio de perfil (ademas del de clave) porque updated_at cambia en ambas escrituras, coherente con el texto de la ficha («Al cambiarlo se cierra su sesion»).",
+    "Impacto declarado: al desplegar, las sesiones abiertas antes del cambio piden ingresar de nuevo (version de sesion ausente en esas cookies).",
+    "Un fallo de clave actual en /cambiar-clave cuenta para el bloqueo de ingreso; un fallo de formulario (nuevas distintas o clave corta) no cuenta.",
+    "Sin datos personales reales, claves ni secretos en pruebas ni evidencia; los fixtures usan valores ficticios.",
+    "Las plantillas y el CSS se copian tal cual de docs/ui/referencia/usuarios1/ (bloque usuarios.bloque.css al final de app.css, solo tokens)."
+  ],
+  "migrations_included": false
+}

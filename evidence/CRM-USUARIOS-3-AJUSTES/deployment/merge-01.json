@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-USUARIOS-3-AJUSTES",
+  "created_at": "2026-12-16T03:36:09Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612160335-deployer-sup5be372",
+  "pr_number": 204,
+  "reviewed_sha": "6cac5d96ba999151f450b5aaead4d9ebf448cd64",
+  "reviewed_tree": "c49b161a20dc2d19aa09b72afd47df2338d57ce0",
+  "release_sha": "a5365e91e47863fbddd6cc96eecfa8dfec9072c5",
+  "release_tree": "c49b161a20dc2d19aa09b72afd47df2338d57ce0",
+  "main_parent_sha": "3487b1ba261f75e195697123ff4a7c0e1ce888c7",
+  "method": "squash",
+  "match_head_commit_used": true
+}

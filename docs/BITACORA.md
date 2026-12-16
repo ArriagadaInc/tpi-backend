@@ -22,6 +22,39 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-16 - Harness: tarea CRM-USUARIOS-3-AJUSTES cerrada (DONE)
+
+- Titulo: CRM: cerrar sesiones al cambiar la clave y rediseñar la mantención de usuarios
+- Evidencia: `evidence/CRM-USUARIOS-3-AJUSTES/` y `tasks/completed/CRM-USUARIOS-3-AJUSTES.yaml`.
+- release_sha: `a5365e91e47863fbddd6cc96eecfa8dfec9072c5`
+- pr_number: `204`
+- application_version: `h3-crm-usuarios-3-a5365e9-domainlocked-r1`
+- bundle_sha256: `5889094653baae0f005d2cf5cf3054ff1beef17a1e1eb303d16b6977d9cd24e7`
+- lkg: `h3-crm-usuarios-2-91359c6-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `a5365e91e47863fbddd6cc96eecfa8dfec9072c5`
+- verification: `PASS`
+- En DEV desde el 2026-12-16. Al desplegar, las sesiones abiertas pidieron ingresar de nuevo, como decia la tarea.
+- Aceptacion: el humano acepto AC-1 a AC-5, **AC-5 con excepcion** (ver pendientes). Las pruebas en DEV las hizo el orquestador a
+  pedido suyo, con la sesion del Socio en el navegador y dos sesiones por script de `prueba.runner`, que se reactivo, recibio
+  claves de prueba y cambio de perfil, y quedo como estaba (Coordinador, dado de baja).
+- Probado en DEV: restablecer la clave desde la ficha cierra las dos sesiones abiertas y la clave anterior deja de entrar;
+  cambiar la propia clave cierra la otra sesion y conserva la que hizo el cambio; una clave actual errada o dos nuevas distintas
+  no cambian nada; 5 fallos de clave actual bloquean el ingreso (429); cambiar el perfil cierra la sesion; la barra muestra los
+  mismos enlaces en todas las paginas para Coordinador y Runner; los no Socios reciben 403 en las vistas y envios de Usuarios.
+  Sin desborde de pagina en Usuarios (390, 768, 1024, 1280, 1366 y 1440 px), ficha (390, 768, 860, 1024 y 1440 px) y baja (390 px
+  y escritorio). Tema oscuro revisado en escritorio en Usuarios, ficha y cambiar clave.
+- No probado: la regla del ultimo Socio en vivo (cubierta por pruebas automaticas), el ingreso de las otras cuentas reales ni
+  `/cambiar-clave` a ancho de celular.
+- Pendientes para una tarea de ajustes: (a) entre 641 y ~870 px la tabla de Usuarios no cabe en su contenedor y «Gestionar»
+  queda fuera de la vista hasta deslizarla; el defecto venia en la maqueta de referencia del orquestador y el Developer la
+  reprodujo tal cual; (b) a 1366 px la barra de un Socio se parte en dos lineas por el icono nuevo «Cambiar clave» (a 1280 px se
+  parte aun sin el icono); (c) `/cambiar-clave` sigue evaluando la clave actual aunque la cuenta ya este bloqueada para ingresar
+  (hallazgo F-1 del Reviewer, confirmado en DEV).
+- Rollback: la version anterior (LKG) usa la misma tabla `tpi.usuarios` y no hay migraciones; volver a ella solo restituye las
+  pantallas y el manejo de sesiones anteriores.
+- Se retira la referencia visual `docs/ui/referencia/usuarios1/`, que solo existia para esta tarea.
+
 ### 2026-12-15 - Harness: tarea CRM-USUARIOS-3-AJUSTES (sesiones, cambio de clave y mantencion de usuarios)
 
 - Titulo: CRM: cerrar sesiones al cambiar la clave y rediseñar la mantención de usuarios. Clase A (version-only), sin migraciones ni cambios en `deployment/`.
