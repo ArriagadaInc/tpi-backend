@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-UI-7-ADJUNTOS-Y-FECHAS",
+  "created_at": "2026-12-16T22:49:16Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612162247-deployer-sup3b86ea",
+  "pr_number": 211,
+  "reviewed_sha": "8052de0691fa1db8375f93c1e84d6339e82b676c",
+  "reviewed_tree": "55ed034418f95bffa3d8d8f1550a5aafaaa6e210",
+  "release_sha": "605881fcc3cd0002f100738edd8a6e4ff0a9821b",
+  "release_tree": "55ed034418f95bffa3d8d8f1550a5aafaaa6e210",
+  "main_parent_sha": "d5f5b6fe3afdef3ecad12271687b11e02972bba8",
+  "method": "squash",
+  "match_head_commit_used": true
+}

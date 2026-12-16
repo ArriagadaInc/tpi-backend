@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-7-ADJUNTOS-Y-FECHAS",
+  "created_at": "2026-12-16T22:47:10Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612162244-reviewer-sup2510f0",
+  "reviewed_sha": "8052de0691fa1db8375f93c1e84d6339e82b676c",
+  "reviewed_tree": "55ed034418f95bffa3d8d8f1550a5aafaaa6e210",
+  "pr_number": 211,
+  "ci": {
+    "run_id": "49922390181",
+    "conclusion": "success",
+    "head_sha": "8052de0691fa1db8375f93c1e84d6339e82b676c",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "app/web/static/js/adjuntos.js",
+      "summary": "Los limites de tipo, peso y cantidad son solo ayuda en el navegador; el servidor sigue validando igual (tests de adjuntos web intactos y verdes). Sin cambios en rutas, permisos ni migraciones.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "app/web/templates/leads.html",
+      "summary": "El filtro usa hx-get a /leads con hx-select del fragmento y outerHTML; la direccion empujada es la pagina completa. El listener de board.js sigue viendo el id board-fragment tras el intercambio.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": "app/web/static/css/app.css",
+      "summary": "Auditoria de CSS sin cambios en colores sueltos (64), tamanos (13), radios (11), sombras (6) y espaciados (65). La comprobacion visual en computador y iPhone queda para la aceptacion humana en DEV.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/web/templates/lead_detail_panel.html zona .dropzone con lista y Quitar; app/web/static/js/adjuntos.js pintar() refleja los archivos en entrada.files; test_nota_tiene_zona_de_adjuntos_con_lista_y_quitar",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/web/static/js/adjuntos.js agregar() avisa por extension, 10 MB y maximo 5; dragover/drop con preventDefault fuera de la zona; test_soltar_fuera_de_la_zona_no_abre_ni_borra",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: app/web/static/js/selector_fecha.js abre en input date y time, teclado (flechas, Espacio, F4), cierra con Escape, clic fuera y focusin; base.html carga el script con defer",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: app/web/templates/agenda_form_fields.html data-dias-habiles; selector_fecha.js fueraDeRango deshabilita sabado y domingo; solo actua con pointer fine",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: lead_detail_panel.html conserva el input nativo name files type file multiple; los campos date y time siguen nativos sin JavaScript",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: app/web/static/css/app.css .topbar.is-compact.is-tiny .nav-extra-user muestra nombre y rotulo dentro del menu en cualquier ancho; barra del Runner sin cambios",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: app/web/templates/leads.html hx-get /leads con hx-select board-fragment y outerHTML; test_filtro_de_leads_empuja_la_pagina_completa",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-8: tests/unit/test_crm_ui7_adjuntos_fechas.py 17 passed en el worktree de revision; ui_css_audit sin aumento; entrada en docs/BITACORA.md; CI 6/6 verde en el SHA exacto",
+      "result": "PASS"
+    },
+    {
+      "name": "alcance: 9 archivos de aplicacion, tests y docs; sin migraciones, librerias nuevas ni deployment; sin secretos ni PII",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "El selector nuevo afecta a todos los campos de fecha y hora en computador: la comprobacion humana en DEV en computador y en iPhone sigue pendiente tras el despliegue."
+  ]
+}

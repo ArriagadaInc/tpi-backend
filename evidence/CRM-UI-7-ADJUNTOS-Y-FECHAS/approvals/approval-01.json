@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "approval",
+  "task_id": "CRM-UI-7-ADJUNTOS-Y-FECHAS",
+  "created_at": "2026-12-16T23:10:48Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "approved_commit": "605881fcc3cd0002f100738edd8a6e4ff0a9821b",
+  "app_digest": "sha256:5daba733c828aefa9273cec19f9e2ae508fbbda05e42c33a1a91a4578e08dd70",
+  "caddy_digest": "sha256:122f8171fb9f13cedcdb2e1ec39844bdf6eff0b3bebf15ef02d78ceb971dca1f",
+  "bundle_sha256": "6e6734695c1a3dd9b2d938ebec2ac9bc9e14e11b3ac8f8d6df3e952814bcfe51",
+  "s3_key": "tpi-backoffice/dev-releases/h3-crm-ui-7-adjuntos-y-fechas-605881f-domainlocked-r1/6e6734695c1a3dd9b2d938ebec2ac9bc9e14e11b3ac8f8d6df3e952814bcfe51.zip",
+  "application_version": "h3-crm-ui-7-adjuntos-y-fechas-605881f-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "lkg_version_label": "h3-crm-ui-6-barra-y-arreglos-5cc4082-domainlocked-r1",
+  "candidate_evidence": {
+    "path": "evidence/CRM-UI-7-ADJUNTOS-Y-FECHAS/deployment/candidate-01.json",
+    "sha256": "181675d4903e00b1836a1d1b1e5958bf597121df762f7eb17f1b7c2a021384f2"
+  },
+  "rollback_authorization": {
+    "scope": "single_version_only_rollback_to_named_lkg",
+    "max_attempts": 1,
+    "lkg_version_label": "h3-crm-ui-6-barra-y-arreglos-5cc4082-domainlocked-r1",
+    "conditions": [
+      "update_environment_accepted",
+      "environment_degraded_inconsistent_or_not_expected_state",
+      "lkg_application_version_usable",
+      "lkg_images_present_in_ecr",
+      "no_option_settings_required",
+      "not_purely_functional_defect",
+      "no_previous_rollback_attempt"
+    ]
+  },
+  "decision": "approved"
+}

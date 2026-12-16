@@ -22,6 +22,41 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-16 - CRM-UI-7: pruebas en DEV, observaciones y cierre
+
+- Cómo se probó: versión desplegada (`605881f`) en el navegador integrado de Claude (Chromium) como Coordinador y Runner de
+  prueba, y el humano en su iPhone con la cuenta de Socio. El humano aceptó AC-1 a AC-7 con `approve.py accept`.
+- Resultado:
+  - Adjuntos: soltar, listar, quitar y los avisos (tipo, 10 MB, sexto archivo) funcionan; soltar fuera de la zona no borra lo
+    escrito. Una nota guardada en un lead de ejemplo de DEV quedó con el PDF y la imagen; el archivo quitado no se subió.
+  - Calendario y hora con ratón, teclado y Escape. En la reunión, sábados y domingos deshabilitados.
+  - Nombre y perfil visibles de 375 a 1440 px como Coordinador; la barra del Runner no cambió.
+  - Leads recargado después de filtrar conserva barra, estilos y filtros.
+  - En iPhone, subir archivos funciona (prueba del humano).
+- Sin probar en DEV (cubierto por pruebas automatizadas): navegador sin JavaScript.
+- Durante el desarrollo el guard detuvo una vez al Developer porque quiso editar fuera de su worktree; se relanzó y terminó.
+- Observaciones abiertas, para la tarea siguiente:
+  1. Sin JavaScript la nota permite adjuntar, pero no muestra lo elegido: `.note-form .dropzone-input` oculta siempre el input y
+     el texto invita a arrastrar. El defecto viene de la maqueta de referencia. AC-5 se aceptó con esta observación.
+  2. Anterior a esta tarea, visto en iPhone: la ficha del lead se desborda a lo ancho porque `.timeline-meta` no baja de línea
+     con «Automático» y un autor largo (436 px en una pantalla de 390).
+  3. Anterior a esta tarea, visto en iPhone: «Estudios guardados» muestra el texto arriba del botón porque
+     `.sim-head-link { display: inline-block }` pisa el centrado de `.secondary`.
+- Se retira `docs/ui/referencia/adjuntos1/`, ya reproducida en la aplicación.
+
+### 2026-12-16 - Harness: tarea CRM-UI-7-ADJUNTOS-Y-FECHAS cerrada (DONE)
+
+- Titulo: CRM: adjuntar arrastrando, calendario y hora en computador, perfil visible y recarga de Leads
+- Evidencia: `evidence/CRM-UI-7-ADJUNTOS-Y-FECHAS/` y `tasks/completed/CRM-UI-7-ADJUNTOS-Y-FECHAS.yaml`.
+- release_sha: `605881fcc3cd0002f100738edd8a6e4ff0a9821b`
+- pr_number: `211`
+- application_version: `h3-crm-ui-7-adjuntos-y-fechas-605881f-domainlocked-r1`
+- bundle_sha256: `6e6734695c1a3dd9b2d938ebec2ac9bc9e14e11b3ac8f8d6df3e952814bcfe51`
+- lkg: `h3-crm-ui-6-barra-y-arreglos-5cc4082-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `605881fcc3cd0002f100738edd8a6e4ff0a9821b`
+- verification: `PASS`
+
 ### 2026-12-16 - CRM-UI-7-ADJUNTOS-Y-FECHAS: adjuntos arrastrando, selector de fecha/hora, perfil visible y recarga de Leads
 
 - Qué se hizo: se reproduce la maqueta `docs/ui/referencia/adjuntos1/` en la aplicación:

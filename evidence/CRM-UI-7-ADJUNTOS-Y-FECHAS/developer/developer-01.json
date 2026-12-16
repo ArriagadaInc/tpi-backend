@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-7-ADJUNTOS-Y-FECHAS",
+  "created_at": "2026-12-16T22:44:13Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612162222-developer-sup73dbce",
+  "head_sha": "8052de0691fa1db8375f93c1e84d6339e82b676c",
+  "branch": "harness/CRM-UI-7-ADJUNTOS-Y-FECHAS-slug",
+  "pr_number": 211,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, Windows, sin PostgreSQL): python -m pytest tests/unit/test_crm_ui7_adjuntos_fechas.py -q --no-cov -> 17 passed. Regresiones cercanas: tests/unit/test_crm_ui6_barra_arreglos.py tests/unit/test_attachments_web.py tests/unit/test_crm_ui3_static_cache.py tests/unit/test_leads_operational_filters.py -> 80 passed; tests/unit/test_crm_seguridad_1.py tests/unit/test_crm_calidad4_caracterizacion.py -> 50 passed; tests/unit/test_web_app.py tests/unit/test_crm_ui4_tablero_web.py -> 48 passed / 1 failed (font/woff2, mimetype de Windows). Suite tests/unit local completa: 1630 passed / 12 failed (los 12 fallos son del entorno: 9 de executive_dashboard_service y 2 de executive_dashboard_render necesitan PostgreSQL, y 1 de font/woff2 por mimetype de Windows). python scripts/ui_css_audit.py --json tras el cambio: colores_sueltos_distintos=64, tamanos_de_letra_distintos=13, radios_distintos=11, sombras_distintas=6, espaciados_distintos=65 (sin cambios; solo sube reglas 798->845 por el bloque de tokens). CI PR #211 (ubuntu) sobre 8052de0: Lint & Format PASS, Tests PASS, Security Audit PASS, Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS (6/6 verdes).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "lead_detail_panel.html reproduce la referencia adjuntos1: la nota gana .dropzone[data-dropzone] con .dropzone-area (arrastrar/soltar o elegir), lista [data-dropzone-files] con nombre y peso, boton Quitar por archivo y el input nativo name=\"files\" type=\"file\" multiple que conserva los elegidos antes de guardar. adjuntos.js arma la lista y refleja los archivos en entrada.files. Tests: test_nota_tiene_zona_de_adjuntos_con_lista_y_quitar, test_adjuntos_js_lista_y_permite_quitar_antes_de_guardar. La confirmacion visual de arrastrar y soltar en computador es del humano en DEV."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "adjuntos.js limita extension (png|jpe?g|pdf), tamano (10 * 1024 * 1024) y cantidad (MAXIMO_ARCHIVOS = 5) con avisos en [data-dropzone-error]; dragover/drop hacen preventDefault y dropEffect copy/none, y solo agrega si el archivo cayo dentro de la zona (if (zona)). El servidor sigue validando como hoy (tests/unit/test_attachments_web.py intactos y verdes). Tests: test_adjuntos_js_limita_tipo_tamano_y_cantidad, test_soltar_fuera_de_la_zona_no_abre_ni_borra."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "selector_fecha.js actua sobre input[type=\"date\"], input[type=\"time\"] (CAMPOS), abre el calendario/rueda con el estilo del telefono, permite teclado (ArrowUp/ArrowDown, Tab, F4/Espacio/Alt+ArrowDown) y cierra con Escape, al pulsar fuera (click) o al mover el foco (focusin). base.html carga adjuntos.js y selector_fecha.js con defer y versioned_static despues de menu.js. Tests: test_selector_fecha_js_abre_y_cierra_con_escape_o_fuera, test_base_carga_adjuntos_y_selector_despues_de_menu. La comprobacion con teclado en navegador es del humano en DEV."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "agenda_form_fields.html marca el campo de fecha con data-dias-habiles; selector_fecha.js deshabilita sabados y domingos (getDay() === 0 || getDay() === 6) y solo actua con pointer:fine, de modo que en pantallas tactiles se sigue usando el selector nativo del telefono. Tests: test_calendario_de_reunion_deshabilita_sabados_y_domingos, test_campo_de_fecha_de_la_agenda_marca_dias_habiles, test_selector_fecha_js_solo_actua_en_computador."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Sin JavaScript todo sigue como hoy: el input de archivos conserva name=\"files\" type=\"file\" multiple accept=\"...\" (el servidor recibe los archivos igual) y los campos de fecha/hora siguen siendo input nativos type=\"date\"/type=\"time\". Tests: test_sin_javascript_el_input_de_archivos_sigue_siendo_nativo, test_adjuntos_deshabilitados_no_renderean_la_zona."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "app.css agrega .topbar.is-compact.is-tiny .nav-extra-user { display: flex } (con .user-name y .env-pill) fuera del corte de 640 px: cuando is-tiny oculta .user-meta de la barra en cualquier ancho, el nombre y el rotulo aparecen dentro del menu plegable. La barra del Runner no cambia (no tiene data-nav-collapsible, no recibe is-compact/is-tiny). Test: test_perfil_se_muestra_dentro_del_menu_en_cualquier_ancho. La verificacion visual de 375 a 1440 px para Socio y Coordinador es del humano en DEV."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "leads.html cambia el formulario de filtros a hx-get=\"/leads\" con hx-select=\"#board-fragment\" y hx-swap=\"outerHTML\": hx-push-url deja /leads?... (pagina completa) en la direccion en vez de /leads/board. /leads renderiza la pagina completa (con topbar) y /leads/board es solo el fragmento. Tests: test_filtro_de_leads_empuja_la_pagina_completa, test_leads_es_pagina_completa_y_board_es_fragmento. La comprobacion de recargar tras filtrar es del humano en DEV."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "evidence": "Pruebas nuevas en tests/unit/test_crm_ui7_adjuntos_fechas.py (17) que fallan sin cada regla; las existentes pasan (CI PR #211 verde). scripts/ui_css_audit.py no suma colores sueltos (64), tamanos (13), radios (11), sombras (6) ni espaciados (65). Entrada agregada en docs/BITACORA.md (CRM-UI-7-ADJUNTOS-Y-FECHAS)."
+    }
+  ],
+  "files_changed": [
+    "app/web/static/css/app.css",
+    "app/web/static/js/adjuntos.js",
+    "app/web/static/js/selector_fecha.js",
+    "app/web/templates/agenda_form_fields.html",
+    "app/web/templates/base.html",
+    "app/web/templates/lead_detail_panel.html",
+    "app/web/templates/leads.html",
+    "docs/BITACORA.md",
+    "tests/unit/test_crm_ui7_adjuntos_fechas.py"
+  ],
+  "assumptions": [
+    "Clase A (aplicacion): sin migraciones, sin librerias nuevas ni cambios en deployment/. No cambian rutas, permisos ni las validaciones del servidor; no se tocan los estados del lead.",
+    "Las plantillas, el CSS y el JavaScript de la nota con adjuntos y del selector de fecha/hora se reproducen tal cual de docs/ui/referencia/adjuntos1/ (lead_detail_panel.html, agenda_form_fields.html, adjuntos.js, selector_fecha.js y adjuntos.bloque.css al final de app.css), sin diseno inventado ni estilos/scripts en linea.",
+    "El rotulo del perfil (AC-6) y la recarga de Leads (AC-7) no tienen maqueta: usan los componentes y tokens existentes (.nav-extra-user, .user-meta, hx-select sobre #board-fragment) sin cambiar el diseno de la barra ni de la lista.",
+    "La verificacion visual final (arrastrar/soltar real, selector con teclado/Escape, calendario sin fin de semana, responsive 375-1440 para Socio/Coordinador y recargar tras filtrar) es del humano en el smoke de DEV, segun los criterios de la tarea.",
+    "Los 12 fallos de tests/unit en local son del entorno (Windows sin PostgreSQL y mimetype .woff2); el CI del PR #211 en ubuntu con postgres quedo verde sobre 8052de0, que es la autoridad de cobertura y gates.",
+    "Sin datos personales reales, claves ni secretos en pruebas, evidencia ni capturas; los fixtures usan valores ficticios."
+  ],
+  "migrations_included": false
+}
