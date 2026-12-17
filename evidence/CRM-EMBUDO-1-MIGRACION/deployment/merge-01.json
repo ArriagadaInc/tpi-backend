@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-EMBUDO-1-MIGRACION",
+  "created_at": "2026-12-17T14:35:33Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612171433-deployer-sup969962",
+  "pr_number": 215,
+  "reviewed_sha": "1eaf1c211d2830cbc72dedbaf5e4a5698bd045cb",
+  "reviewed_tree": "f1e4748f9d31c9b66479d21d8da9ee870237aa2d",
+  "release_sha": "e849e06fcca6243a85495c09736a5cd9ad5f8966",
+  "release_tree": "f1e4748f9d31c9b66479d21d8da9ee870237aa2d",
+  "main_parent_sha": "95cf443223b497d12b8c819845174064db004fa9",
+  "method": "squash",
+  "match_head_commit_used": true
+}

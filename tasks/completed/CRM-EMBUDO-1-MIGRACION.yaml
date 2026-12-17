@@ -1,0 +1,63 @@
+schema_version: 1
+task:
+  id: CRM-EMBUDO-1-MIGRACION
+  title: 'Embudo de 8 estados: motivo de pérdida y conversión de los leads actuales (migración 014)'
+  objective: Preparar la migración que agrega a tpi.leads el motivo de pérdida y convierte los estados
+    actuales a los del embudo de 8 estados aprobado por los socios, sin cambiar la aplicación. Solo usa
+    estados que la aplicación actual ya conoce, así que puede aplicarse antes de la tarea siguiente. La
+    migración la aplica el humano en AWS DEV.
+  source:
+    type: story
+    ref: Definida con el asistente de tareas el 2026-12-17
+  change_class: D
+  deploy_required: false
+  requires_human_acceptance: false
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Existe scripts/sql/014_create_embudo_estados.sql, transaccional y con verificación previa.
+      Agrega a tpi.leads el motivo de pérdida y su detalle opcional, y convierte: sin_contacto a asignado;
+      ficha_generada a reunion_realizada; no_interesado, datos_erroneos, no_contactado y perdido a perdido.'
+    verification: automated
+  - id: AC-2
+    description: 'Los que pasan a perdido quedan con motivo: no_interesado = no le interesa; datos_erroneos
+      = datos erróneos; no_contactado = no contestó en 14 días; perdido = otro. Los motivos válidos son
+      los seis del embudo.'
+    verification: automated
+  - id: AC-3
+    description: 'Cada conversión queda en tpi.auditoria con el estado anterior y el nuevo, con una acción
+      propia que no cuenta como movimiento hecho por una persona: ni el funnel ni «estancado» la toman
+      como cambio.'
+    verification: automated
+  - id: AC-4
+    description: Repetir la migración no cambia nada más. Hay un script de solo lectura que muestra cuántos
+      leads pasarían a cada estado y con qué motivo, para revisar antes de aplicar.
+    verification: automated
+  - id: AC-5
+    description: 'tpi_app lee y escribe las columnas nuevas y no recibe otros privilegios. La aplicación
+      actual sigue funcionando después de aplicarla: no se crean estados que no conozca.'
+    verification: automated
+  - id: AC-6
+    description: Quedan el script de reversa (restaura los estados desde la auditoría), el arranque de
+      la base de pruebas y la documentación de la base al día; las pruebas existentes pasan.
+    verification: automated
+  constraints:
+  - 'Solo scripts, pruebas y documentación: sin cambios en la aplicación. El Developer no se conecta a
+    AWS; la migración la aplica el humano.'
+  - 'No modificar el historial de cambios de estado ya registrado: el funnel traducirá los códigos antiguos
+    al leerlo, en una tarea posterior. Tampoco crear el estado en_tramite: aún no lo usa nadie.'
+  - Sin datos personales reales en pruebas, evidencia ni capturas. Agregar la entrada en docs/BITACORA.md.
+  dependencies: []
+  risk:
+    level: medium
+    notes: Migración con conversión de datos. Es reversible desde la auditoría y repetible; el humano
+      la vuelve a correr justo antes de desplegar la tarea siguiente por si entran estados antiguos mientras
+      tanto.
+  status: closed
+closure:
+  closed_at: '2026-12-17T14:35:55Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-EMBUDO-1-MIGRACION
+  release:
+    release_sha: e849e06fcca6243a85495c09736a5cd9ad5f8966
+    pr_number: 215
+  rework_rounds: 2

@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-1-MIGRACION",
+  "created_at": "2026-12-17T14:33:26Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612171428-reviewer-sup50fc1b",
+  "reviewed_sha": "1eaf1c211d2830cbc72dedbaf5e4a5698bd045cb",
+  "reviewed_tree": "f1e4748f9d31c9b66479d21d8da9ee870237aa2d",
+  "pr_number": 215,
+  "ci": {
+    "run_id": "50074014359",
+    "conclusion": "success",
+    "head_sha": "1eaf1c211d2830cbc72dedbaf5e4a5698bd045cb",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ],
+    "notes": "Tests: 2818 passed, 17 skipped, cobertura 91%. Las 7 pruebas de integracion de 014 (incluida test_check_motivo_perdida_acepta_los_seis_y_rechaza_invalido) aparecen PASSED, no skipped, en el log del job Tests. PR #215 OPEN, MERGEABLE, merge-base = origin/main 95cf443."
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "scripts/sql/014_create_embudo_estados.sql:101-125",
+      "summary": "R2 de review-02 resuelto: CHECK idempotente leads_motivo_perdida_chk (guard por pg_constraint) que acepta NULL o uno de los seis motivos, agregado despues de ADD COLUMN y antes de las conversiones (las cuatro conversiones usan valores de la lista); la reversa lo elimina con DROP CONSTRAINT IF EXISTS; init_test_database.py lo refleja. Prueba de integracion acepta los seis, acepta NULL, rechaza un valor fuera de la lista (CheckViolation) y comprueba que la reversa lo elimina.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R4",
+      "severity": "info",
+      "file": "docs/BITACORA.md:38-43",
+      "summary": "La lista exacta de los seis motivos proviene de la linea DECISION del orquestador interactivo en progress/current.md (basada en la maqueta del embudo aprobada por el humano) y ahora queda versionada en docs/BITACORA.md y docs/database/03. No esta en tasks/ ni en progress/decisions.md; el codigo la implementa tal cual, sin motivos inventados por el Developer.",
+      "required_action": "El humano confirma la lista al revisar el PR o antes de aplicar 014 en AWS DEV (Human Gate de clase D)."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": "progress/current.md",
+      "summary": "R3 de review-02 resuelto: el bloqueo de R2 se cerro con la decision registrada; la seccion Bloqueos dice 'Ninguno' de forma consistente con el estado.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: scripts/sql/014_create_embudo_estados.sql:56 BEGIN / :229 COMMIT, preflight DO, ADD COLUMN IF NOT EXISTS :93-94, conversiones :133 (sin_contacto->asignado), :148 (ficha_generada->reunion_realizada), :163/:179/:195 y regla final perdido->perdido; test_forward_convierte_los_estados_legacy_y_audita PASSED en CI 50074014359",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2 motivos por conversion: 014_create :163 'no le interesa', :179 'datos erróneos', :195 'no contestó en 14 días', perdido -> 'otro'; test_forward_asigna_los_cuatro_motivos_de_perdida PASSED",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2 'los motivos validos son los seis del embudo': CHECK leads_motivo_perdida_chk en 014_create :101-125; test_forward_check_motivo_perdida_acepta_null_o_los_seis_motivos y test_check_motivo_perdida_acepta_los_seis_y_rechaza_invalido PASSED",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: auditoria con accion propia migracion_embudo_estados en cada conversion; funnel y 'estancado' solo leen cambio_estado_lead; test_forward_audita_con_accion_propia_y_sin_cambio_estado_lead PASSED",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4 repeticion: CHECK y columnas idempotentes; test_forward_es_idempotente PASSED",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4 vista previa: scripts/sql/014_preview_embudo_estados.sql sin cambios desde 996d7c3 (solo lectura, ambos esquemas); test_preview_sin_motivo_perdida_cuenta_lo_esperado y test_preview_con_motivo_perdida_solo_cuenta_perdido_sin_motivo PASSED",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: sin GRANT/REVOKE en 014_create; estados destino ya conocidos por la aplicacion; en_tramite no se crea (test_scripts_no_crean_el_estado_en_tramite PASSED); el diff no toca app/",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: 014_drop_embudo_estados.sql restaura desde auditoria y elimina CHECK y columnas (test_rollback_* PASSED); init_test_database.py con CHECK; docs/database/02, 03, 04 y docs/BITACORA.md al dia; suite completa verde",
+      "result": "PASS"
+    },
+    {
+      "name": "Restricciones: diff de 10 archivos (scripts, pruebas, docs), sin app/ ni deployment/; historial cambio_estado_lead intacto; datos ficticios en pruebas",
+      "result": "PASS"
+    },
+    {
+      "name": "CI verde en el SHA exacto 1eaf1c2 (run 50074014359, 6 jobs pass); PR #215 OPEN, MERGEABLE y actualizado con main",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Clase D: tras el merge la migracion la aplica el humano en AWS DEV; conviene correr antes 014_preview para revisar conteos.",
+    "Si existieran en AWS DEV valores de motivo_perdida previos fuera de la lista (no deberia: la columna es nueva), el ADD CONSTRAINT fallaria y la transaccion completa se revierte."
+  ]
+}

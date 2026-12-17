@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-1-MIGRACION",
+  "created_at": "2026-12-17T13:48:07Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612171345-reviewer-sup53f00d",
+  "reviewed_sha": "996d7c35a1e974b875a299e97ec75d7b159c82b9",
+  "reviewed_tree": "1e3d3aca4db47c86748789686f9997c2218f342d",
+  "pr_number": 215,
+  "ci": {
+    "run_id": "50065536012",
+    "conclusion": "success",
+    "head_sha": "996d7c35a1e974b875a299e97ec75d7b159c82b9",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ],
+    "notes": "Tests: 2816 passed, 17 skipped, cobertura 91%. Las 6 pruebas de integracion de 014 (incluidas las dos de la vista previa) aparecen PASSED, no skipped, en el log del job Tests."
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "scripts/sql/014_preview_embudo_estados.sql:21-107",
+      "summary": "R1 de review-01 corregido: la vista previa revisa information_schema.columns y solo usa motivo_perdida en la rama donde la columna existe (PL/pgSQL resuelve las columnas al ejecutar, asi que la otra rama no falla). Antes de 014 cuenta todos los 'perdido', igual que el forward, cuyas filas tienen motivo NULL justo despues de ADD COLUMN. Lo prueban test_preview_sin_motivo_perdida_cuenta_lo_esperado (borra las columnas y corre la vista previa) y test_preview_con_motivo_perdida_solo_cuenta_perdido_sin_motivo, ambas PASSED en CI.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "major",
+      "file": "scripts/sql/014_create_embudo_estados.sql:91",
+      "summary": "Sigue abierto. AC-2 exige que 'los motivos validos son los seis del embudo', pero ni el codigo ni las pruebas lo respaldan: motivo_perdida es VARCHAR(50) sin CHECK y ningun archivo del repositorio enumera los seis motivos (se busco en tasks/, docs/, progress/decisions.md y app/models/). El Developer hizo lo que pedia review-01: lo dejo explicito en su evidencia, en docs/BITACORA.md y en su sesion archivada. El bloqueo depende del humano y no del Developer: falta la lista de los seis motivos o una enmienda de AC-2 que difiera el CHECK. Hasta entonces la exigencia queda sin cumplir y no se puede aprobar.",
+      "required_action": "Decision humana: entregar la lista de los seis motivos (y entonces el Developer agrega en 014 un CHECK con esos seis, mas una prueba de que el CHECK rechaza un motivo invalido) o enmendar AC-2 en la tarea para diferir el CHECK a la tarea del embudo. El Developer no debe inventar los dos motivos que faltan."
+    },
+    {
+      "id": "R3",
+      "severity": "minor",
+      "file": "progress/current.md",
+      "summary": "La evidencia developer-02 dice que el bloqueo R2 quedo en 'progress/current.md (Bloqueos)', pero esa seccion decia 'Ninguno' al empezar esta revision. El texto solo estaba en progress/sessions/2026-12-17-CRM-EMBUDO-1-MIGRACION-rework.md, y lo mas probable es que se perdiera al compactar el contexto. El Reviewer lo corrigio y agrego el bloqueo a progress/current.md.",
+      "required_action": "Comprobar que el bloqueo siga visible en progress/current.md despues de compactar el contexto."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: scripts/sql/014_create_embudo_estados.sql sin cambios desde b1e5064 (BEGIN/COMMIT, preflight DO, ADD COLUMN IF NOT EXISTS :91-92, conversiones); test_forward_convierte_los_estados_legacy_y_audita PASSED en CI 50065536012",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2 motivos por conversion: 014_create sin cambios; test_forward_asigna_los_cuatro_motivos_de_perdida y la prueba de integracion del forward PASSED",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2 'los motivos validos son los seis del embudo': ni CHECK ni prueba en 014_create:91, y la lista no esta en el repositorio (ver R2)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-3: auditoria accion 'migracion_embudo_estados' en 014_create (sin cambios); el funnel y 'estancado' solo leen cambio_estado_lead (008_create_lead_state_history.sql:93); test_forward_audita_con_accion_propia_y_sin_cambio_estado_lead PASSED",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4 repeticion: test_forward_es_idempotente PASSED (forward sin cambios)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4 vista previa: scripts/sql/014_preview_embudo_estados.sql:21-107 detecta la columna, es de solo lectura y no tiene BEGIN/COMMIT ni DML; test_preview_sin_motivo_perdida_cuenta_lo_esperado y test_preview_con_motivo_perdida_solo_cuenta_perdido_sin_motivo PASSED, y test_preview_detecta_la_columna_y_cubre_ambos_esquemas PASSED",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: sin GRANT/REVOKE en 014_create; estados destino ya conocidos por app/models/crm_states.py; en_tramite no se crea (test_scripts_no_crean_el_estado_en_tramite PASSED); el diff contra main no toca app/",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: reversa 014_drop_embudo_estados.sql sin cambios (pruebas de rollback e idempotencia PASSED); init_test_database.py y docs/database/02, 03 y 04 y docs/BITACORA.md al dia; suite completa verde en CI",
+      "result": "PASS"
+    },
+    {
+      "name": "Restricciones: diff de 10 archivos (scripts, pruebas y docs), sin app/ ni deployment/; historial cambio_estado_lead intacto; datos ficticios en las pruebas",
+      "result": "PASS"
+    },
+    {
+      "name": "CI verde en el SHA exacto 996d7c3 (run 50065536012, 6 jobs en pass) y PR #215 OPEN y MERGEABLE contra main",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "R2 no lo puede cerrar el Developer: un nuevo rework sin decision humana consume rondas (va 2/3) y termina en BLOCKED_HUMAN.",
+    "Clase D: el humano aplica la migracion en AWS DEV; la vista previa ya funciona sobre el esquema previo."
+  ]
+}

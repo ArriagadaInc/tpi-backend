@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-1-MIGRACION",
+  "created_at": "2026-12-17T14:27:52Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612171357-developer-sup7bf2c8",
+  "head_sha": "1eaf1c211d2830cbc72dedbaf5e4a5698bd045cb",
+  "branch": "harness/CRM-EMBUDO-1-MIGRACION-embudo",
+  "pr_number": 215,
+  "change_class": "D",
+  "tests": {
+    "command": "Local (worktree, Windows, sin PostgreSQL): python -m pytest tests/unit/test_embudo_estados_migration_scripts.py --no-cov -q -> 12 passed. ruff check PASS; black --check PASS; mypy app/ --ignore-missing-imports PASS. Los tests de integracion (test_embudo_estados_migration.py: forward+auditoria, idempotencia, reversa, idempotencia de la reversa, vista previa en ambos esquemas y CHECK de los seis motivos) requieren PostgreSQL y corren en CI. CI PR #215 sobre 1eaf1c211d2830cbc72dedbaf5e4a5698bd045cb: Lint & Format PASS, Tests PASS (pytest tests/ --cov=app --cov-fail-under=85, cobertura 90.79%), Security Audit PASS, Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS.",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "scripts/sql/014_create_embudo_estados.sql transaccional (BEGIN/COMMIT) con preflight que aborta si falta tpi, tpi.leads, tpi.leads.estado_lead o el rol tpi_app. Agrega tpi.leads.motivo_perdida VARCHAR(50) y tpi.leads.detalle_perdida TEXT (ADD COLUMN IF NOT EXISTS). Convierte sin_contacto->asignado, ficha_generada->reunion_realizada y no_interesado/datos_erroneos/no_contactado/perdido->perdido. Verificado por test_embudo_estados_migration_scripts.py y test_embudo_estados_migration.py::test_forward_convierte_los_estados_legacy_y_audita (CI verde)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Los que pasan a perdido quedan con motivo: no_interesado='no le interesa', datos_erroneos='datos erróneos', no_contactado='no contestó en 14 días', perdido='otro'. Los seis motivos válidos del embudo (decisión humana) quedan fijados por el CHECK idempotente leads_motivo_perdida_chk: 'no le interesa', 'no contestó en 14 días', 'datos erróneos', 'se arrepintió en el trámite', 'pidió no ser contactado', 'otro' (o NULL para leads no perdidos). Verificado por test_forward_check_motivo_perdida_acepta_null_o_los_seis_motivos (unitario) y test_check_motivo_perdida_acepta_los_seis_y_rechaza_invalido (integración, CI verde)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Cada conversión queda en tpi.auditoria con acción propia 'migracion_embudo_estados' (tabla_afectada='tpi.leads'), distinta de 'cambio_estado_lead', de modo que ni el funnel ni «estancado» la cuentan como movimiento humano (ambos leen tpi.v_historial_estado_lead que solo expone cambio_estado_lead). Verificado por test_forward_audita_con_accion_propia_y_sin_cambio_estado_lead y la integración."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Repetible e idempotente: solo convierte filas que siguen en estado legacy (perdido->perdido solo toca motivo_perdida IS NULL); el CHECK es idempotente (guarda por pg_constraint). scripts/sql/014_preview_embudo_estados.sql es de solo lectura (solo SELECT emitido como NOTICE, sin BEGIN/COMMIT ni DML) y muestra cuántos leads pasarían a cada estado y con qué motivo; funciona sobre el esquema previo a 014 y después de aplicarla. Verificado por test_forward_es_idempotente, test_preview_es_solo_lectura, test_preview_detecta_la_columna_y_cubre_ambos_esquemas y las pruebas de integración."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Sin privilegios nuevos: no hay GRANT ni REVOKE en 014; tpi_app conserva los grants de tabla de la migración 006 que cubren las columnas nuevas. Solo se crean estados que la aplicación ya conoce; no se crea en_tramite. Verificado por test_forward_no_concede_privilegios_nuevos y test_scripts_no_crean_el_estado_en_tramite."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "scripts/sql/014_drop_embudo_estados.sql (reversa) restaura estado_lead desde la auditoría propia (DISTINCT ON id_lead), elimina el CHECK leads_motivo_perdida_chk y las columnas motivo_perdida/detalle_perdida; idempotente. scripts/init_test_database.py crea tpi.leads con motivo_perdida/detalle_perdida y el CHECK en su forma final. Documentación al día: docs/database/02, 03, 04 y docs/BITACORA.md. Suite completa verde en CI."
+    }
+  ],
+  "files_changed": [
+    "scripts/sql/014_create_embudo_estados.sql (CHECK idempotente leads_motivo_perdida_chk; R2)",
+    "scripts/sql/014_drop_embudo_estados.sql (DROP CONSTRAINT IF EXISTS leads_motivo_perdida_chk; R2)",
+    "scripts/init_test_database.py (tpi.leads con CHECK en su forma final; R2)",
+    "tests/unit/test_embudo_estados_migration_scripts.py (+test_forward_check_motivo_perdida_acepta_null_o_los_seis_motivos y DROP CONSTRAINT en el contrato de reversa; R2)",
+    "tests/integration/test_embudo_estados_migration.py (+test_check_motivo_perdida_acepta_los_seis_y_rechaza_invalido y helper _make_lead_perdido; R2)",
+    "docs/database/02_PHYSICAL_SCHEMA.md (CHECK en la columna y nota de los seis motivos; R2)",
+    "docs/database/03_BUSINESS_RULES.md (los seis motivos y el CHECK; R2)",
+    "docs/database/04_MIGRATIONS.md (014_create con CHECK y 014_drop con DROP CONSTRAINT; R2)",
+    "docs/BITACORA.md (R2 resuelto por decisión humana; R2)"
+  ],
+  "assumptions": [
+    "Clase D: migración aplicada por el humano en AWS DEV (deploy_required: false); tras el merge la transición es merged_non_fast_path hacia BLOCKED_HUMAN.",
+    "R2 resuelto por decisión humana registrada en progress/current.md y docs/BITACORA.md: los seis motivos válidos son 'no le interesa', 'no contestó en 14 días', 'datos erróneos', 'se arrepintió en el trámite', 'pidió no ser contactado', 'otro'.",
+    "El CHECK acepta NULL (leads no perdidos) además de los seis motivos; es idempotente y la reversa lo elimina. La conversión y la vista previa no cambian.",
+    "No se modifica app/**, deployment/**, IAM ni dependencias; la aplicación sigue funcionando con los estados que ya conoce y no lee motivo_perdida en esta tarea.",
+    "Sin datos personales reales en pruebas ni evidencia: los leads de integración usan ruts y correos ficticios."
+  ],
+  "migrations_included": true
+}

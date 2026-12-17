@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-1-MIGRACION",
+  "created_at": "2026-12-17T13:22:33Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612171318-reviewer-supb16167",
+  "reviewed_sha": "b1e5064a9ab0cda90dcf420d7065b2b67a25f5d2",
+  "reviewed_tree": "6c3ec040c751d83be7e3f5d92d2f2dd5eec52c6b",
+  "pr_number": 215,
+  "ci": {
+    "run_id": "50060625752",
+    "conclusion": "success",
+    "head_sha": "b1e5064a9ab0cda90dcf420d7065b2b67a25f5d2",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ],
+    "notes": "Tests: 2813 passed, 17 skipped, cobertura 90.79%. Los 4 tests de integracion de 014 aparecen PASSED (no skipped) en el log del job Tests."
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "major",
+      "file": "scripts/sql/014_preview_embudo_estados.sql:64",
+      "summary": "La vista previa, cuyo proposito (AC-4) es correrse ANTES de aplicar la migracion, filtra la ultima rama del UNION por 'motivo_perdida IS NULL'. Antes de 014 la columna tpi.leads.motivo_perdida no existe (la agrega 014_create:91), asi que en AWS DEV PostgreSQL rechaza la consulta completa con 'column motivo_perdida does not exist' y el humano no obtiene ningun conteo. No se detecto en CI porque el preview no se ejecuta contra la base (solo hay chequeos estaticos en test_preview_es_solo_lectura) y porque la base de pruebas ya crea la columna en su forma final (scripts/init_test_database.py).",
+      "required_action": "Hacer que la vista previa funcione sobre el esquema previo a 014 (y tambien despues, para la recorrida antes de la tarea siguiente): por ejemplo, contar los 'perdido' sin depender de la columna cuando no existe, o separar el caso; y agregar una prueba de integracion que ejecute el preview sobre una tabla sin motivo_perdida (por ejemplo tras la reversa) y compruebe los conteos esperados por conversion y motivo."
+    },
+    {
+      "id": "R2",
+      "severity": "major",
+      "file": "scripts/sql/014_create_embudo_estados.sql:91",
+      "summary": "AC-2 dice que los motivos validos son 'los seis del embudo', pero ni la tarea ni el backlog ni docs/ enumeran los seis; el Developer dejo motivo_perdida sin CHECK y lo documento como DECISION. Es razonable no inventar motivos, pero esa exigencia del criterio queda sin codigo que la respalde.",
+      "required_action": "Registrar en progress/current.md un BLOCKER/DECISION visible pidiendo al humano la lista de los seis motivos (o confirmar que el CHECK se difiere a la tarea siguiente) y dejarlo explicito en la evidencia del Developer."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": "scripts/sql/014_drop_embudo_estados.sql:48",
+      "summary": "La reversa solo restaura leads que siguen en estado_nuevo y toma el ultimo evento por lead (DISTINCT ON ... fecha_hora DESC), correcto ante recorridas. Si una persona movio un lead y lo devolvio al mismo estado tras migrar, la reversa lo restaura igual; aceptable y coherente con lo documentado.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: scripts/sql/014_create_embudo_estados.sql:54/201 BEGIN/COMMIT, preflight DO (esquema, tabla, columna, rol tpi_app), :91-92 ADD COLUMN IF NOT EXISTS motivo_perdida/detalle_perdida, :105/:120/:135/:151/:167 conversiones; test_forward_convierte_los_estados_legacy_y_audita (integracion, PASSED en CI)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: motivos por conversion en 014_create:135/:151/:167/:186 y verificados en test_forward_convierte_los_estados_legacy_y_audita; 'los seis motivos validos' sin respaldo (ver R2)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-3: auditoria accion 'migracion_embudo_estados' con estado_anterior/estado_nuevo en 014_create:110-198; la vista 008_create_lead_state_history.sql:93 filtra accion='cambio_estado_lead' y es la unica fuente del funnel (executive_dashboard_repository) y de estancado (lead_activity_sql.py:57); _audit_count == 6 en la integracion",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4 repeticion: solo filas en estado legacy y perdido con motivo NULL (014_create:186-189); test_forward_es_idempotente PASSED",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4 vista previa: scripts/sql/014_preview_embudo_estados.sql:64 referencia motivo_perdida, inexistente antes de aplicar 014; falla justo en el uso previsto (ver R1)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-5: sin GRANT/REVOKE en 014_create (git grep vacio); tpi_app conserva grants de tabla de 006; estados destino asignado/reunion_realizada/perdido presentes en app/models/crm_states.py; en_tramite no se crea (test_scripts_no_crean_el_estado_en_tramite); sin cambios en app/",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: reversa 014_drop_embudo_estados.sql:38-52 (restaura desde auditoria, idempotente; tests de rollback PASSED), scripts/init_test_database.py con columnas finales, docs/database/02, 03, 04 y docs/BITACORA.md actualizados; suite completa verde en CI",
+      "result": "PASS"
+    },
+    {
+      "name": "Restricciones: solo scripts/tests/docs (diff de 10 archivos, sin app/ ni deployment/); historial cambio_estado_lead intacto; sin datos personales reales (ruts uuid, example.com)",
+      "result": "PASS"
+    },
+    {
+      "name": "CI verde en el SHA exacto b1e5064 (run 50060625752, 6 jobs pass) y PR #215 MERGEABLE contra main",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Clase D: la migracion la aplica el humano en AWS DEV; la vista previa es su herramienta de revision previa y hoy fallaria.",
+    "motivo_perdida sin CHECK hasta que se definan los seis motivos."
+  ]
+}
