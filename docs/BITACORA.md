@@ -35,19 +35,23 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   (`tabla_afectada = 'tpi.leads'`), distinta de `cambio_estado_lead`, de modo que ni el funnel ni «estancado» la
   cuentan como un movimiento hecho por una persona (ambas leen `tpi.v_historial_estado_lead`, que solo expone
   `cambio_estado_lead`).
-- DECISION (motivos del embudo): la tarea dice que los motivos válidos son «los seis del embudo» pero solo enumera
-  cuatro. No se agrega `CHECK` sobre `motivo_perdida` para no inventar los dos motivos faltantes; queda como
-  `VARCHAR` (igual que `estado_lead`) y el dominio completo de seis motivos lo gobernará la tarea que introduce el
-  embudo en la aplicación (que podrá agregar el `CHECK`).
+- DECISION / BLOQUEO abierto (motivos del embudo): la tarea dice que los motivos válidos son «los seis del embudo»
+  pero ni la tarea, ni el backlog ni `docs/` los enumeran; solo se conocen cuatro (`no le interesa`, `datos erróneos`,
+  `no contestó en 14 días`, `otro`). No se agrega `CHECK` sobre `motivo_perdida` para no inventar los dos motivos
+  faltantes; queda como `VARCHAR` (igual que `estado_lead`). Queda pendiente del humano: dar la lista de los seis
+  motivos (y entonces esta migración o la tarea del embudo agrega el `CHECK`) o confirmar que el `CHECK` se difiere
+  a la tarea que introduce el embudo en la aplicación.
 - Repetible e idempotente: solo convierte filas que todavía están en un estado legacy; una segunda corrida no cambia
   nada. Reversible: `scripts/sql/014_drop_embudo_estados.sql` restaura el `estado_lead` desde la auditoría propia y
-  elimina las dos columnas. Vista previa de solo lectura: `scripts/sql/014_preview_embudo_estados.sql`.
+  elimina las dos columnas. Vista previa de solo lectura: `scripts/sql/014_preview_embudo_estados.sql` funciona sobre
+  el esquema previo a 014 (la columna `motivo_perdida` aún no existe) y también después de aplicarla, detectando la
+  columna y ajustando solo la regla `perdido -> perdido`.
 - Sin privilegios nuevos: `tpi_app` conserva `SELECT`/`UPDATE` sobre `tpi.leads` (los grants de tabla de la migración
   006 cubren las columnas nuevas).
 - Pruebas: `tests/unit/test_embudo_estados_migration_scripts.py` (contrato estático de los tres scripts) y
-  `tests/integration/test_embudo_estados_migration.py` (forward, idempotencia, reversa e idempotencia de la reversa
-  contra PostgreSQL). Documentación actualizada: `docs/database/02_PHYSICAL_SCHEMA.md`,
-  `docs/database/03_BUSINESS_RULES.md` y `docs/database/04_MIGRATIONS.md`.
+  `tests/integration/test_embudo_estados_migration.py` (forward, idempotencia, reversa, idempotencia de la reversa y
+  la vista previa sobre el esquema previo y posterior a 014, contra PostgreSQL). Documentación actualizada:
+  `docs/database/02_PHYSICAL_SCHEMA.md`, `docs/database/03_BUSINESS_RULES.md` y `docs/database/04_MIGRATIONS.md`.
 - Pendiente: la aplicación la ejecuta el humano en AWS DEV (change_class D, Human Gate); el Developer no se conecta a
   AWS.
 

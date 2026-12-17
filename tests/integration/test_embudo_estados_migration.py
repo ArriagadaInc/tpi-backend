@@ -35,6 +35,9 @@ _FORWARD_SQL = (_REPO_ROOT / "scripts" / "sql" / "014_create_embudo_estados.sql"
 _ROLLBACK_SQL = (_REPO_ROOT / "scripts" / "sql" / "014_drop_embudo_estados.sql").read_text(
     encoding="utf-8"
 )
+_PREVIEW_SQL = (_REPO_ROOT / "scripts" / "sql" / "014_preview_embudo_estados.sql").read_text(
+    encoding="utf-8"
+)
 
 # fuente_actual distintiva para poder limpiar solo los leads de estas pruebas.
 _MARCA = "embudo-integration"
@@ -78,6 +81,34 @@ def ensure_tpi_app_role() -> None:
 def _apply_script(sql: str) -> None:
     with connect(get_settings().get_database_url(), autocommit=True) as conn:
         conn.execute(sql)
+
+
+def _run_preview() -> dict[tuple[str, str, str | None], int]:
+    """Ejecuta la vista previa y devuelve {(estado_actual, estado_nuevo, motivo): leads}.
+
+    La vista previa emite cada conversión como un NOTICE con la forma
+    ``conversion|estado_actual|estado_nuevo|motivo|leads``.
+    """
+    notices: list[str] = []
+    with connect(get_settings().get_database_url(), autocommit=True) as conn:
+        conn.add_notice_handler(lambda diag: notices.append(diag.message_primary))
+        conn.execute(_PREVIEW_SQL)
+    counts: dict[tuple[str, str, str | None], int] = {}
+    for line in notices:
+        conversion, estado_actual, estado_nuevo, motivo, leads = line.split("|")
+        assert conversion
+        counts[(estado_actual, estado_nuevo, motivo or None)] = int(leads)
+    return counts
+
+
+def _drop_embudo_columns() -> None:
+    """Simula el esquema previo a 014 eliminando las columnas que agrega la migración."""
+    with connect(get_settings().get_database_url(), autocommit=True) as conn:
+        conn.execute(
+            "ALTER TABLE tpi.leads "
+            "DROP COLUMN IF EXISTS motivo_perdida, "
+            "DROP COLUMN IF EXISTS detalle_perdida"
+        )
 
 
 def _columna_existe(cur, columna: str) -> bool:
@@ -266,3 +297,71 @@ def test_rollback_es_idempotente() -> None:
     _apply_script(_ROLLBACK_SQL)
     # Restaurar la forma final.
     _apply_script(_FORWARD_SQL)
+
+
+def test_preview_sin_motivo_perdida_cuenta_lo_esperado() -> None:
+    """R1: la vista previa funciona sobre el esquema previo a 014 (sin motivo_perdida)."""
+    _cleanup_leads()
+    _apply_script(_FORWARD_SQL)  # asegura las columnas (y la forma final)
+
+    try:
+        _drop_embudo_columns()  # esquema previo a 014
+
+        # Conteo base (por si la base compartida tiene otros leads legacy).
+        base = _run_preview()
+
+        # Un lead nuevo por cada estado legacy.
+        with get_db_connection(operation="integration.embudo.preview.seed") as conn:
+            with conn.cursor() as cur:
+                _seed(cur)
+            conn.commit()
+
+        counts = _run_preview()
+
+        expected = {
+            ("sin_contacto", "asignado", None): 1,
+            ("ficha_generada", "reunion_realizada", None): 1,
+            ("no_interesado", "perdido", "no le interesa"): 1,
+            ("datos_erroneos", "perdido", "datos erróneos"): 1,
+            ("no_contactado", "perdido", "no contestó en 14 días"): 1,
+            # Sin la columna, todos los 'perdido' reciben 'otro'.
+            ("perdido", "perdido", "otro"): 1,
+        }
+        for key, esperado in expected.items():
+            assert counts.get(key, 0) - base.get(key, 0) == esperado, key
+
+        # Los estados ya-del-embudo nunca aparecen como estado a convertir.
+        for estado in _ESTADOS_INTACTOS:
+            assert not any(estado_actual == estado for estado_actual, _, _ in counts)
+    finally:
+        _cleanup_leads()
+        _apply_script(_FORWARD_SQL)  # restaurar la forma final
+
+
+def test_preview_con_motivo_perdida_solo_cuenta_perdido_sin_motivo() -> None:
+    """R1 (recorrida): tras 014, solo los 'perdido' que siguen sin motivo reciben 'otro'."""
+    _cleanup_leads()
+    _apply_script(_FORWARD_SQL)
+
+    with get_db_connection(operation="integration.embudo.preview2.seed") as conn:
+        with conn.cursor() as cur:
+            _seed(cur)  # un lead por estado legacy + intactos
+        conn.commit()
+
+    try:
+        _apply_script(_FORWARD_SQL)  # convierte los legacy y deja las columnas
+
+        # Los leads ya migrados a 'perdido' quedan con motivo (no NULL): no se cuentan.
+        base = _run_preview().get(("perdido", "perdido", "otro"), 0)
+
+        # Un lead nuevo en 'perdido' (motivo NULL, como los que crea la app actual).
+        with get_db_connection(operation="integration.embudo.preview2.add") as conn:
+            with conn.cursor() as cur:
+                _make_lead(cur, "perdido")
+            conn.commit()
+
+        despues = _run_preview().get(("perdido", "perdido", "otro"), 0)
+        assert despues - base == 1
+    finally:
+        _cleanup_leads()
+        _apply_script(_FORWARD_SQL)

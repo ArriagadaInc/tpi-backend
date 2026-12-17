@@ -49,12 +49,26 @@ def test_forward_y_rollback_son_transaccionales_y_empiezan_con_comentario() -> N
 
 def test_preview_es_solo_lectura() -> None:
     assert _PREVIEW.strip().startswith("--")
-    # El preview no es transaccional y no escribe: solo SELECT.
+    # El preview no es transaccional y no escribe: solo SELECT (emitido como NOTICE).
     assert "BEGIN;" not in _PREVIEW
     assert "COMMIT;" not in _PREVIEW
     assert "INSERT" not in _PREVIEW
     assert "UPDATE" not in _PREVIEW
     assert "DELETE" not in _PREVIEW
+
+
+def test_preview_detecta_la_columna_y_cubre_ambos_esquemas() -> None:
+    # R1: la vista previa debe funcionar sobre el esquema previo a 014 (sin
+    # motivo_perdida) y también después de aplicarla. Para eso detecta la columna y
+    # separa el caso de la regla 'perdido -> perdido'.
+    assert "column_name = 'motivo_perdida'" in _PREVIEW
+    assert "RAISE NOTICE" in _PREVIEW
+    # Rama post-014: solo los 'perdido' que siguen sin motivo.
+    assert "AND motivo_perdida IS NULL" in _PREVIEW
+    assert _PREVIEW.count("AND motivo_perdida IS NULL") == 1
+    # Rama pre-014: la regla 'perdido -> perdido' sin depender de la columna; en total
+    # la condición 'estado_lead = perdido' aparece en las dos ramas.
+    assert _PREVIEW.count("WHERE estado_lead = 'perdido'") == 2
 
 
 def test_forward_contiene_el_preflight_completo() -> None:
