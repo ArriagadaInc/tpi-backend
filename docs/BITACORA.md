@@ -22,6 +22,23 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-17 - CRM-EMBUDO-1: migración 014 revisada y cerrada, pendiente de aplicar en DEV
+
+- Qué quedó: `014_create_embudo_estados.sql` (motivo de pérdida con CHECK de los seis motivos y conversión de estados),
+  su reversa y una vista previa de solo lectura. No cambia la aplicación.
+- La revisión necesitó tres vueltas. La vista previa fallaba antes de migrar (usaba la columna nueva) y el criterio AC-2
+  pedía «los seis motivos» sin listarlos: el defecto estaba en la tarea, no en el código. Se resolvió con una nota del
+  orquestador con los seis motivos de la maqueta aprobada.
+- Pendiente del humano: correr la vista previa, aplicar 014 en AWS DEV y repetirla justo antes de desplegar la tarea
+  siguiente, por si entran estados antiguos mientras tanto. Nada se aplicó en DEV todavía.
+
+### 2026-12-17 - Harness: tarea CRM-EMBUDO-1-MIGRACION cerrada (DONE)
+
+- Titulo: Embudo de 8 estados: motivo de pérdida y conversión de los leads actuales (migración 014)
+- Evidencia: `evidence/CRM-EMBUDO-1-MIGRACION/` y `tasks/completed/CRM-EMBUDO-1-MIGRACION.yaml`.
+- release_sha: `e849e06fcca6243a85495c09736a5cd9ad5f8966`
+- pr_number: `215`
+
 ### 2026-12-17 - CRM-EMBUDO-1-MIGRACION: migración 014 (motivo de pérdida y conversión al embudo de 8 estados)
 
 - Qué se hizo: se prepara la migración `scripts/sql/014_create_embudo_estados.sql` (clase D, sin cambios en la
