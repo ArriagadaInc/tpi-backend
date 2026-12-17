@@ -22,6 +22,13 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-17 - Docker Build en rojo por quinta vez: el pin de busybox pasó a r35
+
+- Qué pasó: el `Docker Build` del PR 217 (CRM-EMBUDO-2-REGLAS, solo código de reglas) falló en `apk add busybox=1.37.0-r34`. Alpine 3.24 publicó `1.37.0-r35` un día después de la `r34`. No lo causa el PR 217.
+- Comprobación: en el índice oficial de Alpine (rama v3.24, `main`, x86_64) los otros ocho paquetes fijados siguen vigentes.
+- Corrección: `busybox`, `busybox-binsh` y `ssl_client` pasan a `1.37.0-r35` en el `Dockerfile`, la prueba de contrato y el control del CI.
+- Pendiente de decidir: es la quinta vez que un pin exacto de Alpine deja de resolverse (PR 156, 199, 206, 210 y este); conviene cambiar la forma de fijar.
+
 ### 2026-12-17 - CRM-EMBUDO-2-REGLAS: embudo de 8 estados (reglas por perfil, motivo y agenda)
 
 - Qué se hizo: se pasa el CRM a los 8 estados del embudo (`nuevo`, `asignado`, `en_seguimiento`,

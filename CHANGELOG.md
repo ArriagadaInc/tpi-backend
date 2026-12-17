@@ -89,6 +89,9 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
   - En pantallas angostas (375 px) las tablas del estudio y de las listas de estudios guardados se desplazan dentro de su contenedor, sin barra horizontal en la página.
   - Un 422 con un estudio en curso muestra sus filas (no una tabla vacía) y el botón de guardar respeta si el autor puede actualizar (no dice «Guardar como copia mía» cuando no corresponde).
 
+- **Build de la imagen de la aplicación: pin de `busybox` desactualizado otra vez** (`Docker Build` del CI en rojo desde 2026-12-17)
+  - Alpine 3.24 publicó `busybox 1.37.0-r35` y retiró la `1.37.0-r34`, así que `apk add` dejó de resolverse. El `Dockerfile` fija ahora `busybox`, `busybox-binsh` y `ssl_client` en `1.37.0-r35` (misma versión de BusyBox); los otros ocho pines siguen vigentes.
+  - Se actualizan `EXPECTED_PACKAGES` de `tests/security/test_app_image_supply_chain.py` y el diff esperado del control `Verify runtime Alpine package contracts` del CI.
 - **Build de la imagen de la aplicación: pin de `busybox` desactualizado** (`Docker Build` del CI en rojo desde 2026-12-16)
   - Alpine 3.24 publicó `busybox 1.37.0-r34` y retiró la `1.37.0-r32`, así que `apk add` dejó de resolverse. El `Dockerfile` fija ahora `busybox`, `busybox-binsh` y `ssl_client` en `1.37.0-r34` (misma versión de BusyBox); los otros ocho pines siguen vigentes.
   - Se actualizan `EXPECTED_PACKAGES` de `tests/security/test_app_image_supply_chain.py` y el diff esperado del control `Verify runtime Alpine package contracts` del CI. La imagen de Caddy usa `apk upgrade`, por lo que no cambia.
