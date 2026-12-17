@@ -40,7 +40,7 @@ Contrato fuente para el layout completo de columnas:
 | `saldo_afp` | NUMERIC(14,2) | Yes | none | - | Balance shown as presentation later |
 | `comentarios` | TEXT | Yes | none | - | Lead notes |
 | `estado_lead` | VARCHAR(50) | No | `'nuevo'` | Indice observado en AWS DEV | Functional lead state |
-| `motivo_perdida` | VARCHAR(50) | Yes | none | - | Motivo de pérdida del lead (embudo de 8 estados); solo aplica a `estado_lead='perdido'` (migracion 014) |
+| `motivo_perdida` | VARCHAR(50) | Yes | none | CHECK `leads_motivo_perdida_chk` (NULL o uno de los seis motivos del embudo) | Motivo de pérdida del lead (embudo de 8 estados); solo aplica a `estado_lead='perdido'` (migracion 014) |
 | `detalle_perdida` | TEXT | Yes | none | - | Detalle opcional del motivo de pérdida (migracion 014) |
 | `prioridad` | VARCHAR(30) | Yes | none | - | Priority label |
 | `origen_lead` | VARCHAR(100) | No | `'formulario_web'` | - | Source channel |
@@ -57,6 +57,9 @@ Notas:
 - `raw_payload` is auxiliary only.
 - `estado_lead` is governed primarily by application code.
 - `estado_lead='asignado'` must only be produced by `assign_lead`.
+- `motivo_perdida` (migracion 014) accepts `NULL` or one of the six embudo reasons via the
+  CHECK `leads_motivo_perdida_chk`: `no le interesa`, `no contestó en 14 días`, `datos erróneos`,
+  `se arrepintió en el trámite`, `pidió no ser contactado`, `otro`.
 - The AWS DEV inspection did not identify a state catalog or ENUM for lead
   states.
 

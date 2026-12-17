@@ -39,10 +39,12 @@
 -- las columnas se agregan con IF NOT EXISTS. Tras la primera aplicación no queda nada
 -- por convertir y una segunda corrida no cambia nada.
 --
--- Sin CHECK sobre motivo_perdida: la tarea solo enumera 4 de los 6 motivos del embudo;
--- el dominio completo (los seis motivos válidos) lo gobernará la tarea que introduce el
--- embudo en la aplicación, que podrá agregar el CHECK. Se usa VARCHAR como estado_lead
--- (sin ENUM ni catálogo): el vocabulario lo gobierna la aplicación.
+-- CHECK sobre motivo_perdida (idempotente, nombre leads_motivo_perdida_chk): acepta NULL
+-- (leads que no están perdidos) o uno de los seis motivos válidos del embudo aprobados por
+-- el humano (ver docs/BITACORA.md): 'no le interesa', 'no contestó en 14 días',
+-- 'datos erróneos', 'se arrepintió en el trámite', 'pidió no ser contactado', 'otro'.
+-- Se usa VARCHAR como estado_lead (sin ENUM ni catálogo): el vocabulario lo gobierna la
+-- aplicación; el CHECK fija solo el dominio del motivo de pérdida.
 --
 -- Este script NO se aplica en AWS RDS DEV en la etapa de desarrollo: su aplicación es
 -- change_class D y ocurre en una etapa posterior gestionada por Human Gate (el humano la
@@ -95,6 +97,32 @@ COMMENT ON COLUMN tpi.leads.motivo_perdida IS
     'Motivo de pérdida del lead (embudo de 8 estados). Solo aplica cuando estado_lead es perdido.';
 COMMENT ON COLUMN tpi.leads.detalle_perdida IS
     'Detalle opcional del motivo de pérdida (texto libre).';
+
+-- CHECK idempotente sobre motivo_perdida (resuelve R2, ver docs/BITACORA.md): acepta NULL
+-- (leads que no están perdidos) o uno de los seis motivos válidos del embudo. El guard por
+-- pg_constraint lo hace repetible: una segunda corrida no falla por intentar duplicarlo.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'leads_motivo_perdida_chk'
+          AND conrelid = 'tpi.leads'::regclass
+    ) THEN
+        ALTER TABLE tpi.leads
+            ADD CONSTRAINT leads_motivo_perdida_chk CHECK (
+                motivo_perdida IS NULL
+                OR motivo_perdida IN (
+                    'no le interesa',
+                    'no contestó en 14 días',
+                    'datos erróneos',
+                    'se arrepintió en el trámite',
+                    'pidió no ser contactado',
+                    'otro'
+                )
+            );
+    END IF;
+END
+$$;
 
 -- Conversiones. Cada UPDATE se acompaña de su INSERT en tpi.auditoria en la misma
 -- transacción. El orden importa: la regla 'perdido -> perdido' va al final para no pisar

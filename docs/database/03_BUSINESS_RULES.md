@@ -194,9 +194,11 @@ Nota operativa:
   `no_contactado` y `perdido -> perdido`.
 - Motivo de pérdida asignado a los que quedan en `perdido`: `no_interesado = 'no le interesa'`;
   `datos_erroneos = 'datos erróneos'`; `no_contactado = 'no contestó en 14 días'`; `perdido = 'otro'`.
-- Los motivos válidos del embudo son seis; la migracion solo usa los cuatro de arriba (los otros dos los
-  gobernará la tarea que introduce el embudo en la aplicacion). Por eso `motivo_perdida` queda sin `CHECK`,
-  como `estado_lead` (el vocabulario lo gobierna la aplicacion).
+- Los seis motivos válidos del embudo (lista aprobada por el humano) son, con estos valores exactos en
+  `tpi.leads.motivo_perdida`: `no le interesa`, `no contestó en 14 días`, `datos erróneos`,
+  `se arrepintió en el trámite`, `pidió no ser contactado` y `otro`. La migración 014 los fija con un
+  `CHECK` idempotente (`leads_motivo_perdida_chk`) que acepta `NULL` (leads que no están perdidos) o uno de
+  esos seis; la reversa lo elimina.
 - La conversión se audita con una accion propia (`migracion_embudo_estados`, `tabla_afectada = 'tpi.leads'`),
   distinta de `cambio_estado_lead`, de modo que ni el funnel ni la métrica de «estancado» la cuentan como un
   movimiento hecho por una persona (ambas leen `tpi.v_historial_estado_lead`, que solo expone

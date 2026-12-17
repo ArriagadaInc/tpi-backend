@@ -1,10 +1,10 @@
 -- CRM-EMBUDO-1-MIGRACION / migracion 014 rollback: restaura los estados desde la
--- auditoría propia de la migración y elimina las columnas nuevas.
+-- auditoría propia de la migración y elimina las columnas nuevas y su CHECK.
 --
 -- Idempotente y transaccional. Restaura cada lead convertido a su estado anterior usando
 -- los eventos de auditoría de la migración (accion = 'migracion_embudo_estados',
--- tabla_afectada = 'tpi.leads'), limpia motivo_perdida y detalle_perdida, y elimina las
--- dos columnas. Solo restaura leads que siguen en el estado que la migración les dejó
+-- tabla_afectada = 'tpi.leads'), limpia motivo_perdida y detalle_perdida, elimina el CHECK
+-- leads_motivo_perdida_chk y las dos columnas. Solo restaura leads que siguen en el estado que la migración les dejó
 -- (estado_lead = estado_nuevo del evento): si alguien ya los cambió después de migrar, no
 -- se pisan. No borra los eventos de auditoría de la migración (la auditoría es append-only
 -- y estos eventos documentan la conversión) y no toca el historial
@@ -48,6 +48,7 @@ BEGIN
            AND l.estado_lead = a.estado_nuevo;
 
         ALTER TABLE tpi.leads
+            DROP CONSTRAINT IF EXISTS leads_motivo_perdida_chk,
             DROP COLUMN IF EXISTS motivo_perdida,
             DROP COLUMN IF EXISTS detalle_perdida;
     END IF;

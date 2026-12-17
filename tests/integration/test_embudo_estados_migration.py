@@ -21,6 +21,7 @@ from uuid import uuid4
 
 import pytest
 from psycopg import connect
+from psycopg.errors import CheckViolation
 
 from app.config import get_settings
 from app.database.connection import get_db_connection
@@ -54,6 +55,16 @@ _CONVERSIONES = {
 
 # Estados que ya son del embudo: deben quedar intactos.
 _ESTADOS_INTACTOS = ("nuevo", "asignado", "en_seguimiento", "reunion_agendada", "cerrado")
+
+# Los seis motivos válidos del embudo (lista aprobada por el humano; resuelve R2).
+_MOTIVOS_VALIDOS = (
+    "no le interesa",
+    "no contestó en 14 días",
+    "datos erróneos",
+    "se arrepintió en el trámite",
+    "pidió no ser contactado",
+    "otro",
+)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -122,7 +133,18 @@ def _columna_existe(cur, columna: str) -> bool:
     return bool(cur.fetchone()["existe"])
 
 
-def _make_lead(cur, estado_lead: str) -> str:
+def _constraint_existe(cur, name: str) -> bool:
+    cur.execute(
+        "SELECT EXISTS ("
+        "  SELECT 1 FROM pg_constraint "
+        "  WHERE conname = %s AND conrelid = 'tpi.leads'::regclass"
+        ") AS existe",
+        (name,),
+    )
+    return bool(cur.fetchone()["existe"])
+
+
+def _make_lead(cur, estado_lead: str, motivo_perdida: str | None = None) -> str:
     rut = uuid4().hex[:12]
     cur.execute(
         "INSERT INTO tpi.personas (rut, nombre_completo, email, telefono) "
@@ -131,9 +153,9 @@ def _make_lead(cur, estado_lead: str) -> str:
     )
     persona_id = str(cur.fetchone()["id_persona"])
     cur.execute(
-        "INSERT INTO tpi.leads (id_persona, fecha_ingreso, estado_lead, origen_lead, fuente_actual) "
-        "VALUES (%s, %s, %s, %s, %s) RETURNING id_lead",
-        (persona_id, datetime.now(UTC), estado_lead, "integration", _MARCA),
+        "INSERT INTO tpi.leads (id_persona, fecha_ingreso, estado_lead, motivo_perdida, origen_lead, fuente_actual) "
+        "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id_lead",
+        (persona_id, datetime.now(UTC), estado_lead, motivo_perdida, "integration", _MARCA),
     )
     return str(cur.fetchone()["id_lead"])
 
@@ -362,6 +384,48 @@ def test_preview_con_motivo_perdida_solo_cuenta_perdido_sin_motivo() -> None:
 
         despues = _run_preview().get(("perdido", "perdido", "otro"), 0)
         assert despues - base == 1
+    finally:
+        _cleanup_leads()
+        _apply_script(_FORWARD_SQL)
+
+
+def test_check_motivo_perdida_acepta_los_seis_y_rechaza_invalido() -> None:
+    """R2 resuelto: el CHECK acepta NULL o los seis motivos y rechaza un valor fuera de la lista."""
+    _cleanup_leads()
+    _apply_script(_FORWARD_SQL)
+
+    try:
+        # El CHECK existe tras el forward.
+        with get_db_connection(operation="integration.embudo.check.existe") as conn:
+            with conn.cursor() as cur:
+                assert _constraint_existe(cur, "leads_motivo_perdida_chk")
+            conn.commit()
+
+        # Cada uno de los seis motivos válidos es aceptado (lead en estado 'perdido').
+        with get_db_connection(operation="integration.embudo.check.seis") as conn:
+            with conn.cursor() as cur:
+                for motivo in _MOTIVOS_VALIDOS:
+                    _make_lead(cur, "perdido", motivo)
+            conn.commit()
+
+        # NULL es aceptado (lead que no está perdido).
+        with get_db_connection(operation="integration.embudo.check.null") as conn:
+            with conn.cursor() as cur:
+                _make_lead(cur, "nuevo", None)
+            conn.commit()
+
+        # Un valor fuera de la lista se rechaza por el CHECK.
+        with get_db_connection(operation="integration.embudo.check.invalido") as conn:
+            with conn.cursor() as cur:
+                with pytest.raises(CheckViolation):
+                    _make_lead(cur, "perdido", "motivo inventado")
+
+        # La reversa elimina el CHECK (junto con las columnas).
+        _apply_script(_ROLLBACK_SQL)
+        with get_db_connection(operation="integration.embudo.check.rollback") as conn:
+            with conn.cursor() as cur:
+                assert _constraint_existe(cur, "leads_motivo_perdida_chk") is False
+            conn.commit()
     finally:
         _cleanup_leads()
         _apply_script(_FORWARD_SQL)

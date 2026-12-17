@@ -35,12 +35,12 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   (`tabla_afectada = 'tpi.leads'`), distinta de `cambio_estado_lead`, de modo que ni el funnel ni «estancado» la
   cuentan como un movimiento hecho por una persona (ambas leen `tpi.v_historial_estado_lead`, que solo expone
   `cambio_estado_lead`).
-- DECISION / BLOQUEO abierto (motivos del embudo): la tarea dice que los motivos válidos son «los seis del embudo»
-  pero ni la tarea, ni el backlog ni `docs/` los enumeran; solo se conocen cuatro (`no le interesa`, `datos erróneos`,
-  `no contestó en 14 días`, `otro`). No se agrega `CHECK` sobre `motivo_perdida` para no inventar los dos motivos
-  faltantes; queda como `VARCHAR` (igual que `estado_lead`). Queda pendiente del humano: dar la lista de los seis
-  motivos (y entonces esta migración o la tarea del embudo agrega el `CHECK`) o confirmar que el `CHECK` se difiere
-  a la tarea que introduce el embudo en la aplicación.
+- DECISION sobre los motivos del embudo (resuelve R2): el humano confirmó que los seis motivos válidos son, con estos
+  valores exactos en `tpi.leads.motivo_perdida`: `no le interesa`, `no contestó en 14 días`, `datos erróneos`,
+  `se arrepintió en el trámite`, `pidió no ser contactado` y `otro`. La migración agrega un `CHECK` idempotente
+  (`leads_motivo_perdida_chk`) que acepta `NULL` (leads que no están perdidos) o uno de esos seis, con prueba que
+  acepta cada uno y rechaza un valor fuera de la lista; la reversa lo elimina. La conversión y la vista previa no
+  cambian.
 - Repetible e idempotente: solo convierte filas que todavía están en un estado legacy; una segunda corrida no cambia
   nada. Reversible: `scripts/sql/014_drop_embudo_estados.sql` restaura el `estado_lead` desde la auditoría propia y
   elimina las dos columnas. Vista previa de solo lectura: `scripts/sql/014_preview_embudo_estados.sql` funciona sobre
@@ -48,9 +48,11 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   columna y ajustando solo la regla `perdido -> perdido`.
 - Sin privilegios nuevos: `tpi_app` conserva `SELECT`/`UPDATE` sobre `tpi.leads` (los grants de tabla de la migración
   006 cubren las columnas nuevas).
-- Pruebas: `tests/unit/test_embudo_estados_migration_scripts.py` (contrato estático de los tres scripts) y
-  `tests/integration/test_embudo_estados_migration.py` (forward, idempotencia, reversa, idempotencia de la reversa y
-  la vista previa sobre el esquema previo y posterior a 014, contra PostgreSQL). Documentación actualizada:
+- Pruebas: `tests/unit/test_embudo_estados_migration_scripts.py` (contrato estático de los tres scripts, incluido el
+  CHECK `leads_motivo_perdida_chk` con los seis motivos y su eliminación en la reversa) y
+  `tests/integration/test_embudo_estados_migration.py` (forward, idempotencia, reversa, idempotencia de la reversa,
+  la vista previa sobre el esquema previo y posterior a 014, y el CHECK que acepta cada uno de los seis motivos y
+  rechaza un valor fuera de la lista, contra PostgreSQL). Documentación actualizada:
   `docs/database/02_PHYSICAL_SCHEMA.md`, `docs/database/03_BUSINESS_RULES.md` y `docs/database/04_MIGRATIONS.md`.
 - Pendiente: la aplicación la ejecuta el humano en AWS DEV (change_class D, Human Gate); el Developer no se conecta a
   AWS.

@@ -37,6 +37,16 @@ _MOTIVOS = (
     "otro",
 )
 
+# Los seis motivos válidos del embudo (lista aprobada por el humano; resuelve R2).
+_MOTIVOS_EMBUDO = (
+    "no le interesa",
+    "no contestó en 14 días",
+    "datos erróneos",
+    "se arrepintió en el trámite",
+    "pidió no ser contactado",
+    "otro",
+)
+
 
 def test_forward_y_rollback_son_transaccionales_y_empiezan_con_comentario() -> None:
     assert _FORWARD.strip().startswith("--")
@@ -108,6 +118,18 @@ def test_forward_asigna_los_cuatro_motivos_de_perdida() -> None:
         assert f"'motivo_perdida', '{motivo}'" in _FORWARD
 
 
+def test_forward_check_motivo_perdida_acepta_null_o_los_seis_motivos() -> None:
+    # R2 resuelto: el CHECK (idempotente) fija el dominio del motivo de pérdida con los
+    # seis valores aprobados por el humano, o NULL para leads que no están perdidos.
+    assert "ADD CONSTRAINT leads_motivo_perdida_chk CHECK" in _FORWARD
+    assert "motivo_perdida IS NULL" in _FORWARD
+    for motivo in _MOTIVOS_EMBUDO:
+        assert f"'{motivo}'" in _FORWARD
+    # Idempotente: solo se agrega si no existe.
+    assert "conname = 'leads_motivo_perdida_chk'" in _FORWARD
+    assert "pg_constraint" in _FORWARD
+
+
 def test_forward_audita_con_accion_propia_y_sin_cambio_estado_lead() -> None:
     assert "INSERT INTO tpi.auditoria" in _FORWARD
     assert "'actor_subject', 'migracion:embudo_estados'" in _FORWARD
@@ -132,6 +154,7 @@ def test_rollback_restaura_desde_la_auditoria_y_elimina_columnas() -> None:
     assert "tabla_afectada = 'tpi.leads'" in _ROLLBACK
     assert "detalle->>'estado_anterior'" in _ROLLBACK
     assert "detalle->>'estado_nuevo'" in _ROLLBACK
+    assert "DROP CONSTRAINT IF EXISTS leads_motivo_perdida_chk" in _ROLLBACK
     assert "DROP COLUMN IF EXISTS motivo_perdida" in _ROLLBACK
     assert "DROP COLUMN IF EXISTS detalle_perdida" in _ROLLBACK
     # La reversa solo lee los eventos de la migración, no los de un movimiento humano, y
