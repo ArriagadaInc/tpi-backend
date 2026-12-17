@@ -1,0 +1,56 @@
+schema_version: 1
+task:
+  id: CRM-UI-8-CELULAR-Y-ADJUNTOS
+  title: 'CRM: ficha y botón de estudios en celular, y adjuntos sin JavaScript'
+  objective: 'Corregir tres detalles vistos en DEV: en iPhone la ficha del lead se desborda a lo ancho
+    por la línea de fecha y autor de las notas automáticas; el botón «Estudios guardados» muestra el texto
+    arriba; y sin JavaScript la nota no muestra los archivos elegidos.'
+  source:
+    type: story
+    ref: Redactada con Claude en una sesión interactiva el 2026-12-16; la confirma el humano
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'En pantallas de 375 a 430 px la ficha del lead no se desplaza de lado: en las notas,
+      la línea de fecha, «Automático» y autor baja a otra línea cuando no cabe, aunque el autor sea largo.'
+    verification: both
+  - id: AC-2
+    description: El texto de «Estudios guardados» queda centrado en su botón, en celular y computador,
+      y ningún otro botón cambia de aspecto.
+    verification: both
+  - id: AC-3
+    description: Sin JavaScript, la nota muestra el selector de archivos del navegador, con lo elegido,
+      y ningún texto invita a arrastrar. Con JavaScript la zona de adjuntos funciona como hoy.
+    verification: both
+  - id: AC-4
+    description: Hay pruebas que fallan sin cada regla; las existentes pasan, scripts/ui_css_audit.py
+      no suma colores sueltos, tamaños, radios, sombras ni espaciados, y se agrega la entrada en docs/BITACORA.md.
+    verification: automated
+  constraints:
+  - Usar los componentes y tokens existentes, sin rediseñar la ficha, la zona de adjuntos ni los botones;
+    no poner colores sueltos, estilos ni scripts en línea. Leer el skill tpi-ui-design.
+  - 'Sin migración de base de datos, librerías nuevas ni cambios en deployment/. No cambian permisos ni
+    las validaciones del servidor. No tocar los estados del lead: son de una tarea posterior.'
+  - Sin datos personales reales en pruebas, evidencia ni capturas.
+  dependencies: []
+  risk:
+    level: low
+    notes: 'Cambios chicos de estilo en la ficha del lead y en adjuntos: revisar en DEV en un iPhone real
+      antes de aceptar.'
+  status: closed
+closure:
+  closed_at: '2026-12-17T02:05:19Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS
+  release:
+    release_sha: 9143ca91c5384ca947f82f1fb41ed130ebd1d55f
+    pr_number: 213
+    application_version: h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1
+    bundle_sha256: 3a50d0f92ffbe2943c9f0d8d497286cd50e26336593c053d24cd32ab43110ed7
+    lkg: h3-crm-ui-7-adjuntos-y-fechas-605881f-domainlocked-r1
+    deployment: success
+    deployed_commit: 9143ca91c5384ca947f82f1fb41ed130ebd1d55f
+    verification: PASS
+  rework_rounds: 0

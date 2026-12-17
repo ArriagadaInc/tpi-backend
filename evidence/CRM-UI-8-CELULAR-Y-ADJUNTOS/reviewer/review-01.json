@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-UI-8-CELULAR-Y-ADJUNTOS",
+  "created_at": "2026-12-17T00:26:16Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612170024-reviewer-sup966d01",
+  "reviewed_sha": "490b323e73bac8dd331294bcb2fa6e6612f4ea96",
+  "reviewed_tree": "d9bdc1177143d057e1867b9fef7216dbffaaa81f",
+  "pr_number": 213,
+  "ci": {
+    "run_id": "49938984317",
+    "conclusion": "success",
+    "head_sha": "490b323e73bac8dd331294bcb2fa6e6612f4ea96",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "app/web/static/js/adjuntos.js",
+      "summary": "La clase is-js se agrega al cargar el script (defer). La ficha del lead se sirve completa desde el servidor (no se inserta por htmx), asi que la zona siempre queda marcada. Si algun dia el panel se insertara dinamicamente, quedaria el input nativo visible: degradacion segura, no perdida de funcion.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "app/web/static/css/app.css",
+      "summary": "Solo CSS y una marca de clase en JS; sin cambios en rutas, permisos, validaciones del servidor, migraciones ni deployment/. La comprobacion visual en iPhone y computador (con y sin JavaScript) queda para la aceptacion humana en DEV.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/web/static/css/app.css .timeline-meta con flex-wrap: wrap y .timeline-author con overflow-wrap: anywhere; test_nota_metadatos_bajan_de_linea_cuando_no_caben y test_autor_largo_se_rompe_dentro_de_su_linea",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/web/static/css/app.css .sim-head-link sin display: inline-block, hereda inline-flex + align-items/justify-content center de .link-button/.primary/.secondary/.danger; solo se toca .sim-head-link (simulador.html lo usa en un unico enlace); test_boton_estudios_guardados_conserva_el_centrado",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: app/web/static/css/app.css .dropzone-area display: none por defecto, .dropzone.is-js .dropzone-area display: grid y .dropzone.is-js .dropzone-input oculto; app/web/static/js/adjuntos.js marca [data-dropzone] con is-js; lead_detail_panel.html conserva el input name=files multiple accept; el texto Arrastra vive solo dentro de la zona oculta; tests test_sin_javascript_* y test_con_javascript_* y test_adjuntos_js_marca_la_zona_como_mejorada",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: tests/unit/test_crm_ui8_celular_adjuntos.py (10 pruebas, una por regla, incluida test_auditoria_no_suma_valores_sueltos con 64/13/11/6/65); docs/BITACORA.md entrada CRM-UI-8; CI PR 213 verde en el SHA exacto (6/6 jobs)",
+      "result": "PASS"
+    },
+    {
+      "name": "Alcance: el diff contra main toca solo app.css, adjuntos.js, BITACORA.md y el test nuevo; main == merge-base (PR actualizado con main), sin migraciones, librerias ni cambios en deployment/",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Solo presentacion: sin impacto en PII, RBAC ni validaciones del servidor. Riesgo bajo; falta la verificacion visual humana en iPhone real."
+  ]
+}

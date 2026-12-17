@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-UI-8-CELULAR-Y-ADJUNTOS",
+  "created_at": "2026-12-17T00:44:44Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612170041-reviewer-sup9e3c1e",
+  "release_sha": "9143ca91c5384ca947f82f1fb41ed130ebd1d55f",
+  "reviewed_tree": "d9bdc1177143d057e1867b9fef7216dbffaaa81f",
+  "release_tree": "d9bdc1177143d057e1867b9fef7216dbffaaa81f",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree: git rev-parse release_sha^{tree} = d9bdc117 = reviewed_tree de review-01",
+      "result": "PASS"
+    },
+    {
+      "name": "release_sha_on_main: release_sha es ancestro de origin/main tras git fetch",
+      "result": "PASS"
+    },
+    {
+      "name": "publish_run_success_for_release_sha: gh run view 49941834943 conclusion=success headSha=release_sha",
+      "result": "PASS"
+    },
+    {
+      "name": "digests_exist_and_immutable: ECR describe-images app d887d20b y caddy adfa1e71 ACTIVE, etiquetados con release_sha",
+      "result": "PASS"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero: scan COMPLETE en ambas imagenes, findingSeverityCounts vacio",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match: reconstruccion independiente con build_domain_locked_bundle da sha256 3a50d0f9...0ed7 y 4917 bytes, igual al candidate; template y constructor identicos al release_sha (git diff --quiet)",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain: unica entrada docker-compose.yml, sin build:, sin dominio legacy",
+      "result": "PASS"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle: head-object ChecksumSHA256 OlDQ+S/74pQ8nw2NSXKGzVDiYzZZPAU9JM0yq0MRDtc= FULL_OBJECT, 4917 bytes",
+      "result": "PASS"
+    },
+    {
+      "name": "application_version_source_bundle_matches: AV del candidate apunta a la key S3 con el sha256 del bundle",
+      "result": "PASS"
+    },
+    {
+      "name": "identity_chain_complete: commit -> digests -> bundle sha256 -> key S3 -> AV -> VersionLabel consistentes entre merge-01, candidate-01 y AWS",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version: describe-environments VersionLabel LKG (CRM-UI-7), Ready/Green/Ok",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_application_version_usable: AV LKG existe con SourceBundle igual al del candidate",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr: app 5daba733 y caddy 122f8171 ACTIVE",
+      "result": "PASS"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence: bundle solo compose con referencias a variables y digests; evidencia sin valores sensibles (inspeccion estructural)",
+      "result": "PASS"
+    },
+    {
+      "name": "smoke_plan_present: 9 pasos incluida aceptacion humana AC-1 a AC-3",
+      "result": "PASS"
+    },
+    {
+      "name": "cutover_is_version_label_only: un update-environment con --version-label, sin option-settings",
+      "result": "PASS"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist: update-environment permitido al Deployer en DEPLOYING (aws.modes.cutover); no se ejecuto ni dry-run",
+      "result": "PASS"
+    },
+    {
+      "name": "single_promotion_no_retries: un solo comando de cutover, sin reintentos",
+      "result": "PASS"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt: max_attempts 1, version-label del LKG nombrado, sujeto a las 7 condiciones de rollback_authorization",
+      "result": "PASS"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan: sin IAM, DNS, secretos ni migraciones; database_changes ninguna",
+      "result": "PASS"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log: plan con salidas minimas y solo conteos en log_counts",
+      "result": "PASS"
+    },
+    {
+      "name": "residue_classification_by_phase: S3 / AV / environment descritos; S3 y AV ya creados y consistentes, sin residuos huerfanos",
+      "result": "PASS"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback: rollback_plan.conditions excluye defectos puramente funcionales",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/deployment/candidate-01.json",
+      "summary": "Los digests del bundle se contrastaron contra ECR y la evidencia del candidate; no se descargo el artifact del run de CI. El checkout local esta en bea6284, atras del release; las comparaciones de deployment/ se hicieron con git diff contra release_sha, sin diferencias.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "C2",
+      "severity": "info",
+      "file": "evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/deployment/candidate-01.json",
+      "summary": "No se ejecuto dry-run de update-environment (no permitido en candidate_read). La inmutabilidad de tags ECR no se reconsulto en esta sesion; el control es el digest sha256 de las imagenes.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Clase A, solo presentacion, sin base de datos. Falta la aceptacion humana en DEV en un iPhone real y en computador."
+  ]
+}

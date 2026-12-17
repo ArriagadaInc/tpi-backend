@@ -22,6 +22,32 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-17 - CRM-UI-8: pruebas en DEV y cierre
+
+- Cómo se probó: versión desplegada (`9143ca9`) en el navegador integrado de Claude (Chromium) como Coordinador de
+  prueba, sin guardar datos. El humano aceptó AC-1 a AC-3 con `approve.py accept`.
+- Resultado:
+  - La ficha del lead a 375 y 430 px no se desplaza de lado: la línea de fecha y autor baja de línea.
+  - «Estudios guardados» queda centrado (11 px arriba y abajo a 390 px).
+  - Con JavaScript la zona de adjuntos se ve como antes.
+- Alcance de la prueba de AC-3: sin JavaScript se simuló quitando la clase `is-js` (aparece «Elegir archivos» y ningún texto
+  de arrastrar); no se apagó JavaScript de verdad ni se eligieron archivos en ese estado.
+- El desarrollo pasó la revisión a la primera y sin bloqueos del guard.
+- Con esto quedan cerradas las tres observaciones abiertas en el cierre de CRM-UI-7.
+
+### 2026-12-17 - Harness: tarea CRM-UI-8-CELULAR-Y-ADJUNTOS cerrada (DONE)
+
+- Titulo: CRM: ficha y botón de estudios en celular, y adjuntos sin JavaScript
+- Evidencia: `evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/` y `tasks/completed/CRM-UI-8-CELULAR-Y-ADJUNTOS.yaml`.
+- release_sha: `9143ca91c5384ca947f82f1fb41ed130ebd1d55f`
+- pr_number: `213`
+- application_version: `h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1`
+- bundle_sha256: `3a50d0f92ffbe2943c9f0d8d497286cd50e26336593c053d24cd32ab43110ed7`
+- lkg: `h3-crm-ui-7-adjuntos-y-fechas-605881f-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `9143ca91c5384ca947f82f1fb41ed130ebd1d55f`
+- verification: `PASS`
+
 ### 2026-12-16 - CRM-UI-8-CELULAR-Y-ADJUNTOS: ficha y botón de estudios en celular, y adjuntos sin JavaScript
 
 - Qué se hizo: se corrigen tres detalles observados en DEV (documentados en la entrada de cierre de CRM-UI-7):
