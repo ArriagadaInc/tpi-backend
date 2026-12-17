@@ -23,6 +23,12 @@ from app.models.crm_states import (
     crm_state_filter_terms,
     normalize_crm_state_for_write,
 )
+from app.models.crm_transitions import (
+    normalize_detalle_perdida,
+    normalize_motivo_perdida,
+    validate_perdida_payload,
+    validate_transition,
+)
 from app.models.executive_dashboard import estancamiento_dias_default
 from app.models.idempotency import IdempotencyConflictError, IdempotentSolicitudResult
 from app.models.lead_assignment import (
@@ -42,6 +48,36 @@ from app.repositories.lead_activity_sql import (
     sin_asignar_params,
     sin_asignar_predicate,
 )
+
+# Queries de cambio de estado (CRM-EMBUDO-2-REGLAS): se mantienen como constantes de
+# módulo para que ``_update_lead_status_tx`` no crezca por encima del baseline.
+_LEAD_STATUS_LOCK_QUERY = """
+    SELECT estado_lead, motivo_perdida, id_persona
+    FROM tpi.leads
+    WHERE id_lead = %s
+    FOR UPDATE
+"""
+_LEAD_STATUS_OWNERSHIP_QUERY = """
+    SELECT 1
+    FROM tpi.asignaciones
+    WHERE id_lead = %s
+      AND estado_asignacion = %s
+      AND id_asesor = %s
+    LIMIT 1
+"""
+_LEAD_STATUS_UPDATE_QUERY = """
+    UPDATE tpi.leads
+    SET estado_lead = %s,
+        motivo_perdida = %s,
+        detalle_perdida = %s,
+        updated_at = NOW()
+    WHERE id_lead = %s
+"""
+_LEAD_STATUS_TRACE_QUERY = """
+    INSERT INTO tpi.auditoria
+        (id_usuario, id_persona, id_lead, accion, tabla_afectada, detalle)
+    VALUES (%s, %s, %s, %s, %s, %s)
+"""
 
 
 class SolicitudRepository:
@@ -1276,73 +1312,60 @@ class SolicitudRepository:
         *,
         actor: AuthenticatedUser,
         advisor_scope: UUID | None = None,
+        motivo_perdida: str | None = None,
+        detalle_perdida: str | None = None,
+        enforce_transition_rules: bool = False,
     ) -> tuple[bool, str | None]:
-        """Core status update operating on an open cursor (same transaction).
+        """Core status update on an open cursor (same transaction).
 
-        Returns ``(ok, estado_anterior)``. ``ok`` is ``False`` when the lead does not
-        exist or (for portfolio-scoped writes) is not owned by ``advisor_scope``, so
-        the caller can surface a 404 without revealing existence. Reuses the exact
-        validation, lock, idempotent no-op and ``cambio_estado_lead`` audit of the
-        public ``update_lead_status`` so the agenda writes the lead state through the
-        same proven path (AC-3).
+        ``enforce_transition_rules`` applies the embudo rules (AC-3/4/5/6); the agenda
+        keeps its own semantics (AC-8) and passes ``False``.
         """
         normalized_estado, assigned_by = SolicitudRepository._validate_status_write(
             estado_lead, actor
         )
+        normalized_motivo = normalize_motivo_perdida(motivo_perdida)
+        normalized_detalle = normalize_detalle_perdida(detalle_perdida)
 
-        query_lock = """
-            SELECT estado_lead, id_persona
-            FROM tpi.leads
-            WHERE id_lead = %s
-            FOR UPDATE
-        """
-        query_ownership = """
-            SELECT 1
-            FROM tpi.asignaciones
-            WHERE id_lead = %s
-              AND estado_asignacion = %s
-              AND id_asesor = %s
-            LIMIT 1
-        """
-        query_update = """
-            UPDATE tpi.leads
-            SET estado_lead = %s,
-                updated_at = NOW()
-            WHERE id_lead = %s
-        """
-        query_trace = """
-            INSERT INTO tpi.auditoria
-                (id_usuario, id_persona, id_lead, accion, tabla_afectada, detalle)
-            VALUES (%s, %s, %s, %s, %s, %s)
-        """
-
-        cur.execute(query_lock, (str(id_lead),))
+        cur.execute(_LEAD_STATUS_LOCK_QUERY, (str(id_lead),))
         current_row = cur.fetchone()
         if current_row is None:
             return False, None
 
-        # Advisor ownership is checked inside the same transaction that holds the lead
-        # row lock, so a concurrent assignment cannot slip between check and write.
         if advisor_scope is not None:
             cur.execute(
-                query_ownership,
+                _LEAD_STATUS_OWNERSHIP_QUERY,
                 (str(id_lead), ASSIGNMENT_ACTIVE_STATE, str(advisor_scope)),
             )
             if cur.fetchone() is None:
                 return False, None
 
         estado_anterior = str(current_row["estado_lead"])
-        id_persona = current_row.get("id_persona")
-
         if estado_anterior == normalized_estado:
             # Idempotent no-op: no UPDATE, no audit.
             return True, estado_anterior
 
-        cur.execute(query_update, (normalized_estado, str(id_lead)))
+        current_motivo_perdida = current_row.get("motivo_perdida")
+        SolicitudRepository._validate_embudo_transition(
+            actor,
+            estado_anterior,
+            normalized_estado,
+            current_motivo_perdida,
+            normalized_motivo,
+            normalized_detalle,
+            enforce=enforce_transition_rules,
+        )
+
+        cur.execute(
+            _LEAD_STATUS_UPDATE_QUERY,
+            (normalized_estado, normalized_motivo, normalized_detalle, str(id_lead)),
+        )
         if cur.rowcount != 1:
             raise RuntimeError("No se pudo actualizar el estado del lead")
+
+        id_persona = current_row.get("id_persona")
         cur.execute(
-            query_trace,
+            _LEAD_STATUS_TRACE_QUERY,
             (
                 None,
                 str(id_persona) if id_persona is not None else None,
@@ -1350,11 +1373,13 @@ class SolicitudRepository:
                 "cambio_estado_lead",
                 "tpi.leads",
                 json.dumps(
-                    {
-                        "actor_subject": assigned_by,
-                        "estado_anterior": estado_anterior,
-                        "estado_nuevo": normalized_estado,
-                    }
+                    SolicitudRepository._status_audit_detail(
+                        assigned_by,
+                        estado_anterior,
+                        normalized_estado,
+                        normalized_motivo,
+                        normalized_detalle,
+                    )
                 ),
             ),
         )
@@ -1363,12 +1388,55 @@ class SolicitudRepository:
         return True, estado_anterior
 
     @staticmethod
+    def _validate_embudo_transition(
+        actor: AuthenticatedUser,
+        estado_anterior: str,
+        normalized_estado: str,
+        current_motivo_perdida: str | None,
+        normalized_motivo: str | None,
+        normalized_detalle: str | None,
+        *,
+        enforce: bool,
+    ) -> None:
+        """Validate the per-profile transition and, for ``perdido``, the loss payload."""
+        if enforce:
+            validate_transition(
+                actor.role,
+                estado_anterior,
+                normalized_estado,
+                current_motivo_perdida=current_motivo_perdida,
+            )
+        if normalized_estado == "perdido":
+            validate_perdida_payload(normalized_motivo, normalized_detalle)
+
+    @staticmethod
+    def _status_audit_detail(
+        assigned_by: str,
+        estado_anterior: str,
+        normalized_estado: str,
+        normalized_motivo: str | None,
+        normalized_detalle: str | None,
+    ) -> dict[str, Any]:
+        """Build the ``cambio_estado_lead`` audit payload (motive included for perdido)."""
+        detail: dict[str, Any] = {
+            "actor_subject": assigned_by,
+            "estado_anterior": estado_anterior,
+            "estado_nuevo": normalized_estado,
+        }
+        if normalized_estado == "perdido":
+            detail["motivo_perdida"] = normalized_motivo
+            detail["detalle_perdida"] = normalized_detalle
+        return detail
+
+    @staticmethod
     def update_lead_status(
         id_lead: UUID,
         estado_lead: str,
         *,
         actor: AuthenticatedUser,
         advisor_scope: UUID | None = None,
+        motivo_perdida: str | None = None,
+        detalle_perdida: str | None = None,
     ) -> bool:
         """Update a lead status transactionally, auditing only effective changes.
 
@@ -1392,6 +1460,9 @@ class SolicitudRepository:
                         estado_lead,
                         actor=actor,
                         advisor_scope=advisor_scope,
+                        motivo_perdida=motivo_perdida,
+                        detalle_perdida=detalle_perdida,
+                        enforce_transition_rules=True,
                     )
                 conn.commit()
                 return ok

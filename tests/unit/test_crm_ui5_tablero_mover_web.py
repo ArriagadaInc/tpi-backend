@@ -119,9 +119,17 @@ class _Repo:
         *,
         actor: AuthenticatedUser,
         advisor_scope: UUID | None = None,
+        motivo_perdida: str | None = None,
+        detalle_perdida: str | None = None,
     ) -> bool:
         self.status_calls.append(
-            {"id_lead": id_lead, "estado_lead": estado_lead, "advisor_scope": advisor_scope}
+            {
+                "id_lead": id_lead,
+                "estado_lead": estado_lead,
+                "advisor_scope": advisor_scope,
+                "motivo_perdida": motivo_perdida,
+                "detalle_perdida": detalle_perdida,
+            }
         )
         if advisor_scope is not None and str(id_lead) not in self._owned(advisor_scope):
             return False
@@ -129,6 +137,7 @@ class _Repo:
         if lead is None:
             return False
         lead["estado_lead"] = estado_lead
+        lead["motivo_perdida"] = motivo_perdida if estado_lead == "perdido" else None
         return True
 
 
@@ -322,24 +331,64 @@ def test_move_lead_not_found_is_404() -> None:
     assert response.json() == {"ok": False, "error": "No encontramos el lead solicitado."}
 
 
-def test_move_coordinator_can_set_every_state_except_asignado() -> None:
+def test_move_coordinator_targets_are_role_aware() -> None:
     repo = _Repo()
     client = _client("coordinator", repo, advisor_id=COORDINATOR_ID)
     csrf = _csrf_from_detail(client, LEAD_ID)
-    for state in CRM_STATE_CONTRACT:
-        if state == "asignado":
-            continue
+
+    # Destinos que el Coordinador nunca puede fijar.
+    assert _move(client, LEAD_ID, estado="asignado", csrf=csrf).status_code == 400
+    assert _move(client, LEAD_ID, estado="nuevo", csrf=csrf).status_code == 403
+
+    # Pasar a perdido sin motivo da un error claro (400).
+    sin_motivo = client.post(
+        f"/leads/tablero/{LEAD_ID}/mover",
+        data={"csrf_token": csrf, "estado_lead": "perdido"},
+        follow_redirects=False,
+    )
+    assert sin_motivo.status_code == 400
+    assert sin_motivo.json()["ok"] is False
+
+    # Pasar a perdido con motivo sí funciona.
+    con_motivo = client.post(
+        f"/leads/tablero/{LEAD_ID}/mover",
+        data={"csrf_token": csrf, "estado_lead": "perdido", "motivo_perdida": "otro"},
+        follow_redirects=False,
+    )
+    assert con_motivo.status_code == 200
+    assert con_motivo.json() == {"ok": True}
+
+    # El resto de destinos válidos del Coordinador responde 200.
+    for state in (
+        "en_seguimiento",
+        "reunion_agendada",
+        "reunion_realizada",
+        "en_tramite",
+        "cerrado",
+    ):
         response = _move(client, LEAD_ID, estado=state, csrf=csrf)
         assert response.status_code == 200, state
         assert response.json() == {"ok": True}
 
 
-def test_move_socio_can_set_every_state_except_asignado() -> None:
+def test_move_socio_targets_are_role_aware() -> None:
     repo = _Repo()
     client = _client("ceo", repo)
     csrf = _csrf_from_detail(client, LEAD_ID)
+
+    assert _move(client, LEAD_ID, estado="asignado", csrf=csrf).status_code == 400
+
+    # Pasar a perdido sin motivo da un error claro (400).
+    sin_motivo = client.post(
+        f"/leads/tablero/{LEAD_ID}/mover",
+        data={"csrf_token": csrf, "estado_lead": "perdido"},
+        follow_redirects=False,
+    )
+    assert sin_motivo.status_code == 400
+
+    # El resto de destinos (incluido nuevo) responde 200.
     for state in CRM_STATE_CONTRACT:
-        if state == "asignado":
+        if state in ("asignado", "perdido"):
             continue
         response = _move(client, LEAD_ID, estado=state, csrf=csrf)
         assert response.status_code == 200, state

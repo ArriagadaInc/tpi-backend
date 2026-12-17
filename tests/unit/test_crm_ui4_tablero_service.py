@@ -90,19 +90,15 @@ def test_get_crm_tablero_returns_columns_in_contract_order_with_inactive_flag() 
     assert [column["label"] for column in columns] == [
         "Nuevo",
         "Asignado",
-        "Sin contacto",
         "En seguimiento",
         "Reunión agendada",
         "Reunión realizada",
-        "Ficha generada",
+        "En trámite",
         "Cerrado",
-        "No interesado",
-        "Datos erróneos",
-        "No contactado",
         "Perdido",
     ]
     inactive = [column["estado"] for column in columns if column["inactive"]]
-    assert inactive == list(CRM_STATE_CONTRACT[-5:])
+    assert inactive == list(CRM_STATE_CONTRACT[-2:])
     assert set(inactive) == set(CRM_BOARD_INACTIVE_STATES)
 
 

@@ -44,17 +44,8 @@ COORDINATOR_ID = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
 LEAD_ID = UUID("11111111-1111-1111-1111-111111111111")
 FOREIGN_LEAD_ID = UUID("99999999-9999-9999-9999-999999999999")
 
-RUNNER_ALLOWED_STATES = {
-    "nuevo",
-    "sin_contacto",
-    "en_seguimiento",
-    "reunion_agendada",
-    "no_interesado",
-    "datos_erroneos",
-    "no_contactado",
-    "perdido",
-}
-RUNNER_FORBIDDEN_STATES = {"reunion_realizada", "ficha_generada", "cerrado"}
+RUNNER_ALLOWED_STATES = {"en_seguimiento", "reunion_agendada", "perdido"}
+RUNNER_FORBIDDEN_STATES = {"nuevo", "reunion_realizada", "en_tramite", "cerrado"}
 
 
 def _lead(lead_id: UUID = LEAD_ID) -> dict[str, Any]:
@@ -184,15 +175,24 @@ class _Repo:
         *,
         actor: AuthenticatedUser,
         advisor_scope: UUID | None = None,
+        motivo_perdida: str | None = None,
+        detalle_perdida: str | None = None,
     ) -> bool:
         self.status_calls.append(
-            {"id_lead": id_lead, "estado_lead": estado_lead, "advisor_scope": advisor_scope}
+            {
+                "id_lead": id_lead,
+                "estado_lead": estado_lead,
+                "advisor_scope": advisor_scope,
+                "motivo_perdida": motivo_perdida,
+                "detalle_perdida": detalle_perdida,
+            }
         )
         if advisor_scope is not None and str(id_lead) not in self._owned(advisor_scope):
             return False
         lead = self.leads.get(str(id_lead))
         if lead is not None:
             lead["estado_lead"] = estado_lead
+            lead["motivo_perdida"] = motivo_perdida if estado_lead == "perdido" else None
         return True
 
     def append_lead_comment(
@@ -516,9 +516,17 @@ def test_runner_state_matrix() -> None:
     service, repo = _service()
     runner = _user("advisor", ADVISOR_ID)
 
-    for state in RUNNER_ALLOWED_STATES:
+    for state in RUNNER_ALLOWED_STATES - {"perdido"}:
         assert service.update_lead_status(LEAD_ID, state, actor=runner) is True
         assert repo.status_calls[-1]["advisor_scope"] == ADVISOR_ID
+
+    # Pasar a perdido exige motivo (AC-4).
+    assert (
+        service.update_lead_status(LEAD_ID, "perdido", actor=runner, motivo_perdida="otro") is True
+    )
+    assert repo.status_calls[-1]["motivo_perdida"] == "otro"
+    with pytest.raises(ValueError):
+        service.update_lead_status(LEAD_ID, "perdido", actor=runner)
 
     for state in RUNNER_FORBIDDEN_STATES:
         with pytest.raises(PermissionError):
@@ -536,8 +544,24 @@ def test_coordinator_and_socio_state_matrix() -> None:
             if state == "asignado":
                 with pytest.raises(ValueError):
                     service.update_lead_status(LEAD_ID, state, actor=actor)
+            elif state == "nuevo" and role == "coordinator":
+                # El Coordinador nunca fija nuevo (AC-3).
+                with pytest.raises(PermissionError):
+                    service.update_lead_status(LEAD_ID, state, actor=actor)
+            elif state == "perdido":
+                assert (
+                    service.update_lead_status(LEAD_ID, state, actor=actor, motivo_perdida="otro")
+                    is True
+                )
             else:
                 assert service.update_lead_status(LEAD_ID, state, actor=actor) is True
+
+
+def test_coordinator_no_puede_fijar_nuevo() -> None:
+    service, _ = _service()
+    coordinator = _user("coordinator", COORDINATOR_ID)
+    with pytest.raises(PermissionError):
+        service.update_lead_status(LEAD_ID, "nuevo", actor=coordinator)
 
 
 def test_state_options_are_role_aware() -> None:
@@ -545,9 +569,14 @@ def test_state_options_are_role_aware() -> None:
 
     runner_options = service.get_crm_estado_lead_options_for_update(actor=_user("advisor"))
     assert "asignado" not in runner_options
-    assert set(runner_options) == set(CRM_STATE_CONTRACT) - {"asignado", *RUNNER_FORBIDDEN_STATES}
+    assert set(runner_options) == {"en_seguimiento", "reunion_agendada", "perdido"}
 
-    for role in ("coordinator", "ceo", "cto"):
+    coordinator_options = service.get_crm_estado_lead_options_for_update(actor=_user("coordinator"))
+    assert "asignado" not in coordinator_options
+    assert "nuevo" not in coordinator_options
+    assert set(coordinator_options) == set(CRM_STATE_CONTRACT) - {"asignado", "nuevo"}
+
+    for role in ("ceo", "cto"):
         options = service.get_crm_estado_lead_options_for_update(actor=_user(role))
         assert "asignado" not in options
         assert set(options) == set(CRM_STATE_CONTRACT) - {"asignado"}
@@ -650,7 +679,7 @@ def test_runner_and_coordinator_foreign_lead_mutations_rejected_without_writing(
     runner = _user("advisor", ADVISOR_ID)
 
     # El coordinador no muta el lead del runner: rechazo sin escribir.
-    assert service.update_lead_status(LEAD_ID, "nuevo", actor=coordinator) is False
+    assert service.update_lead_status(LEAD_ID, "en_seguimiento", actor=coordinator) is False
     assert repo.leads[str(LEAD_ID)]["estado_lead"] == "en_seguimiento"
     assert service.append_lead_comment(LEAD_ID, "Nota ajena", actor=coordinator) is False
     assert repo.leads[str(LEAD_ID)]["comentarios"] == "Solicitud original."
@@ -671,7 +700,7 @@ def test_runner_a_cannot_mutate_runner_b_lead_and_vice_versa() -> None:
     runner_b = _user("advisor", RUNNER_B_ID)
 
     # runner B no toca el lead del runner A.
-    assert service.update_lead_status(LEAD_ID, "nuevo", actor=runner_b) is False
+    assert service.update_lead_status(LEAD_ID, "en_seguimiento", actor=runner_b) is False
     assert repo.leads[str(LEAD_ID)]["estado_lead"] == "en_seguimiento"
     assert service.append_lead_comment(LEAD_ID, "Nota de B", actor=runner_b) is False
 
@@ -681,7 +710,7 @@ def test_runner_a_cannot_mutate_runner_b_lead_and_vice_versa() -> None:
     assert service.append_lead_comment(FOREIGN_LEAD_ID, "Nota de A", actor=runner_a) is False
 
     # Cada runner sí escribe en su propia cartera con su propio alcance.
-    assert service.update_lead_status(LEAD_ID, "nuevo", actor=runner_a) is True
+    assert service.update_lead_status(LEAD_ID, "en_seguimiento", actor=runner_a) is True
     assert repo.status_calls[-1]["advisor_scope"] == ADVISOR_ID
     assert service.append_lead_comment(FOREIGN_LEAD_ID, "Nota propia", actor=runner_b) is True
     assert repo.comment_calls[-1]["advisor_scope"] == RUNNER_B_ID
@@ -719,7 +748,7 @@ def test_coordinator_foreign_lead_http_mutations_return_404() -> None:
     # Estado: 404 real sin escribir.
     status = client.post(
         f"/leads/{LEAD_ID}/status",
-        data={"csrf_token": csrf, "estado_lead": "nuevo", "return_to": "/leads"},
+        data={"csrf_token": csrf, "estado_lead": "en_seguimiento", "return_to": "/leads"},
         follow_redirects=False,
     )
     assert status.status_code == 404

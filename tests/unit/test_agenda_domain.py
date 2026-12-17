@@ -113,6 +113,7 @@ def test_lead_admite_agenda():
         "en_seguimiento",
         "reunion_agendada",
         "reunion_realizada",
+        "en_tramite",
         "ficha_generada",
         None,
         "estado_desconocido",

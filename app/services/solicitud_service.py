@@ -48,6 +48,13 @@ from app.models.crm_states import (
     normalize_crm_state_for_display,
     normalize_crm_state_for_write,
 )
+from app.models.crm_transitions import (
+    RUNNER_FORBIDDEN_STATES,
+    normalize_detalle_perdida,
+    normalize_motivo_perdida,
+    potential_target_states,
+    validate_perdida_payload,
+)
 from app.models.idempotency import IdempotencyConflictError, IdempotentSolicitudResult
 from app.models.solicitud import (
     RegistrarSolicitudRequest,
@@ -69,16 +76,12 @@ logger = logging.getLogger(__name__)
 # States the Runner (``advisor``) may not set directly: those are fixed by the
 # Coordinador or a Socio on their case. ``asignado`` is excluded separately for
 # every role (it is set only through a valid assignment).
-_RUNNER_FORBIDDEN_STATUS_STATES: frozenset[str] = frozenset(
-    {"reunion_realizada", "ficha_generada", "cerrado"}
-)
+_RUNNER_FORBIDDEN_STATUS_STATES: frozenset[str] = RUNNER_FORBIDDEN_STATES
 
 # Estados inactivos del tablero de leads: se pliegan al final y se abren con un
-# clic (CRM-UI-4-TABLERO-LECTURA, AC-3). Son exactamente los cinco ultimos estados
-# de CRM_STATE_CONTRACT.
-CRM_BOARD_INACTIVE_STATES: frozenset[str] = frozenset(
-    {"cerrado", "no_interesado", "datos_erroneos", "no_contactado", "perdido"}
-)
+# clic (CRM-UI-4-TABLERO-LECTURA, AC-3). Son exactamente los dos estados terminales
+# del embudo de 8 estados (AC-1).
+CRM_BOARD_INACTIVE_STATES: frozenset[str] = frozenset({"cerrado", "perdido"})
 
 
 class SolicitudService:
@@ -919,22 +922,19 @@ class SolicitudService:
     def get_crm_estado_lead_options_for_update(
         self, actor: AuthenticatedUser | None = None
     ) -> list[str]:
-        """Return lead states available for generic edits for the given actor.
+        """Return the states this actor could ever set, in contract order.
 
         ``asignado`` is always excluded (assignment-only flow). The Runner
-        (``advisor``) additionally cannot set ``reunion_realizada``,
-        ``ficha_generada`` nor ``cerrado``; the Coordinador and the Socios may set
-        every state except ``asignado``.
+        (``advisor``) may only set ``en_seguimiento``, ``reunion_agendada`` or
+        ``perdido``; the Coordinador may set every non-terminal state except
+        ``asignado`` and ``nuevo``; the Socios may set every state except
+        ``asignado``. The concrete transition is validated server-side against the
+        current state (``app.models.crm_transitions.validate_transition``).
         """
+        role = actor.role if actor is not None else ""
+        allowed = potential_target_states(role)
         return [
-            state
-            for state in self.repository.get_crm_estado_lead_options()
-            if state != "asignado"
-            and not (
-                actor is not None
-                and actor.role == "advisor"
-                and state in _RUNNER_FORBIDDEN_STATUS_STATES
-            )
+            state for state in self.repository.get_crm_estado_lead_options() if state in allowed
         ]
 
     def update_lead_status(
@@ -943,25 +943,32 @@ class SolicitudService:
         estado_lead: str,
         *,
         actor: AuthenticatedUser,
+        motivo_perdida: str | None = None,
+        detalle_perdida: str | None = None,
     ) -> bool:
-        """Update a lead status after validating role and allowed values.
+        """Update a lead status after validating role, allowed values and loss motive.
 
         The actor is the authenticated subject (never a client-supplied value); it is
-        propagated to the repository so the audit event records the real identity.
+        propagated to the repository so the audit event records the real identity. The
+        concrete transition (from the lead's current state) is validated again by the
+        repository inside the transaction under lock.
         """
         self._ensure_web_write_allowed()
         if not isinstance(actor, AuthenticatedUser):
             raise TypeError("actor must be an AuthenticatedUser")
         lead_id = self._normalize_uuid(id_lead, "lead")
         normalized_estado = normalize_crm_state_for_write(estado_lead)
-        if normalized_estado not in CRM_STATE_CONTRACT:
-            raise ValueError("Estado de lead invalido")
         if normalized_estado == "asignado":
             raise ValueError(
                 "El estado asignado solo puede establecerse mediante una asignacion valida"
             )
-        if actor.role == "advisor" and normalized_estado in _RUNNER_FORBIDDEN_STATUS_STATES:
+        if normalized_estado not in potential_target_states(actor.role):
             raise PermissionError("Este perfil no puede fijar el estado seleccionado")
+
+        normalized_motivo = normalize_motivo_perdida(motivo_perdida)
+        normalized_detalle = normalize_detalle_perdida(detalle_perdida)
+        if normalized_estado == "perdido":
+            validate_perdida_payload(normalized_motivo, normalized_detalle)
 
         advisor_scope = self._advisor_mutation_scope(actor)
         if advisor_scope is False:
@@ -971,6 +978,8 @@ class SolicitudService:
             normalized_estado,
             actor=actor,
             advisor_scope=cast(UUID | None, advisor_scope),
+            motivo_perdida=normalized_motivo,
+            detalle_perdida=normalized_detalle,
         )
 
     def assign_lead(

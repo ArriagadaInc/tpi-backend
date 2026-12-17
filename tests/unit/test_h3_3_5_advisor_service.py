@@ -79,6 +79,8 @@ class _AdvisorRepository:
         *,
         actor: AuthenticatedUser,
         advisor_scope: UUID | None = None,
+        motivo_perdida: str | None = None,
+        detalle_perdida: str | None = None,
     ) -> bool:
         self.status_calls.append(
             {"id_lead": id_lead, "estado_lead": estado_lead, "advisor_scope": advisor_scope}

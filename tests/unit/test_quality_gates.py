@@ -46,7 +46,6 @@ BASELINE: dict[str, int] = {
     "app/web/routes/agenda.py:agenda_page": 98,
     "app/web/routes/dashboard.py:executive_dashboard": 113,
     "app/web/routes/leads.py:lead_assign": 98,
-    "app/web/routes/leads.py:lead_status_update": 98,
     "app/web/routes/simulador.py:_familia_desde": 96,
 }
 

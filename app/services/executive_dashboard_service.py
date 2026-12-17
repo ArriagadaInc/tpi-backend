@@ -16,7 +16,7 @@ from typing import Any, TypeVar, cast
 
 from app.auth.models import AuthenticatedUser, is_superuser
 from app.config import Settings, get_settings
-from app.models.crm_states import crm_state_label, iter_crm_state_options
+from app.models.crm_states import crm_state_aggregate_key, crm_state_label, iter_crm_state_options
 from app.models.executive_dashboard import (
     GRUPO_COORDINADOR,
     GRUPO_RUNNER,
@@ -361,18 +361,34 @@ class ExecutiveDashboardService:
 
     def _build_funnel(self, filters: DashboardFilters) -> Funnel:
         raw = self.repository.get_funnel(filters, self.cutover)
-        bases: dict[str, int] = raw.get("bases") or {}
+        # Los códigos legacy del historial se suman a su equivalente del embudo de 8
+        # estados (AC-9): sin_contacto→asignado, ficha_generada→reunion_realizada y
+        # los tres códigos de perdido→perdido.
+        bases: dict[str, int] = {}
+        for origen, base in (raw.get("bases") or {}).items():
+            origen_key = crm_state_aggregate_key(origen) or str(origen)
+            bases[origen_key] = bases.get(origen_key, 0) + int(base)
+
+        aggregated: dict[tuple[str, str], dict[str, Any]] = {}
+        for step in raw.get("steps") or []:
+            origen = crm_state_aggregate_key(step["origen"]) or str(step["origen"])
+            destino = crm_state_aggregate_key(step["destino"]) or str(step["destino"])
+            step_key = (origen, destino)
+            if step_key not in aggregated:
+                aggregated[step_key] = {"origen": origen, "destino": destino, "n": 0}
+            aggregated[step_key]["n"] += int(step["n"])
+
         steps = [
             FunnelStep(
-                origen=str(step["origen"]),
-                destino=str(step["destino"]),
-                origen_label=crm_state_label(step["origen"]),
-                destino_label=crm_state_label(step["destino"]),
-                n=int(step["n"]),
-                base=int(bases.get(step["origen"], 0)),
-                rate=percentage(int(step["n"]), int(bases.get(step["origen"], 0))),
+                origen=item["origen"],
+                destino=item["destino"],
+                origen_label=crm_state_label(item["origen"]),
+                destino_label=crm_state_label(item["destino"]),
+                n=item["n"],
+                base=int(bases.get(item["origen"], 0)),
+                rate=percentage(item["n"], int(bases.get(item["origen"], 0))),
             )
-            for step in raw.get("steps") or []
+            for item in aggregated.values()
         ]
         return Funnel(
             scope="period_activity",
