@@ -144,7 +144,24 @@ def _constraint_existe(cur, name: str) -> bool:
     return bool(cur.fetchone()["existe"])
 
 
-def _make_lead(cur, estado_lead: str, motivo_perdida: str | None = None) -> str:
+def _make_lead(cur, estado_lead: str) -> str:
+    rut = uuid4().hex[:12]
+    cur.execute(
+        "INSERT INTO tpi.personas (rut, nombre_completo, email, telefono) "
+        "VALUES (%s, %s, %s, %s) RETURNING id_persona",
+        (rut, "Embudo Integration", f"{rut}@example.com", "+56912345678"),
+    )
+    persona_id = str(cur.fetchone()["id_persona"])
+    cur.execute(
+        "INSERT INTO tpi.leads (id_persona, fecha_ingreso, estado_lead, origen_lead, fuente_actual) "
+        "VALUES (%s, %s, %s, %s, %s) RETURNING id_lead",
+        (persona_id, datetime.now(UTC), estado_lead, "integration", _MARCA),
+    )
+    return str(cur.fetchone()["id_lead"])
+
+
+def _make_lead_perdido(cur, motivo_perdida: str) -> str:
+    """Inserta un lead en estado 'perdido' con el motivo dado (para probar el CHECK)."""
     rut = uuid4().hex[:12]
     cur.execute(
         "INSERT INTO tpi.personas (rut, nombre_completo, email, telefono) "
@@ -155,7 +172,7 @@ def _make_lead(cur, estado_lead: str, motivo_perdida: str | None = None) -> str:
     cur.execute(
         "INSERT INTO tpi.leads (id_persona, fecha_ingreso, estado_lead, motivo_perdida, origen_lead, fuente_actual) "
         "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id_lead",
-        (persona_id, datetime.now(UTC), estado_lead, motivo_perdida, "integration", _MARCA),
+        (persona_id, datetime.now(UTC), "perdido", motivo_perdida, "integration", _MARCA),
     )
     return str(cur.fetchone()["id_lead"])
 
@@ -405,20 +422,20 @@ def test_check_motivo_perdida_acepta_los_seis_y_rechaza_invalido() -> None:
         with get_db_connection(operation="integration.embudo.check.seis") as conn:
             with conn.cursor() as cur:
                 for motivo in _MOTIVOS_VALIDOS:
-                    _make_lead(cur, "perdido", motivo)
+                    _make_lead_perdido(cur, motivo)
             conn.commit()
 
         # NULL es aceptado (lead que no está perdido).
         with get_db_connection(operation="integration.embudo.check.null") as conn:
             with conn.cursor() as cur:
-                _make_lead(cur, "nuevo", None)
+                _make_lead(cur, "nuevo")
             conn.commit()
 
         # Un valor fuera de la lista se rechaza por el CHECK.
         with get_db_connection(operation="integration.embudo.check.invalido") as conn:
             with conn.cursor() as cur:
                 with pytest.raises(CheckViolation):
-                    _make_lead(cur, "perdido", "motivo inventado")
+                    _make_lead_perdido(cur, "motivo inventado")
 
         # La reversa elimina el CHECK (junto con las columnas).
         _apply_script(_ROLLBACK_SQL)
