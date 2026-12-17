@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-UI-8-CELULAR-Y-ADJUNTOS",
+  "created_at": "2026-12-17T00:23:30Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612162359-developer-sup140141",
+  "head_sha": "490b323e73bac8dd331294bcb2fa6e6612f4ea96",
+  "branch": "harness/CRM-UI-8-CELULAR-Y-ADJUNTOS-celular-adjuntos",
+  "pr_number": 213,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, Windows, sin PostgreSQL): python -m pytest tests/unit/test_crm_ui8_celular_adjuntos.py -q --no-cov -> 10 passed. Regresiones cercanas de UI/adjuntos: tests/unit/test_crm_ui7_adjuntos_fechas.py tests/unit/test_crm_ui6_barra_arreglos.py tests/unit/test_crm_ui3_static_cache.py tests/unit/test_ui_css_audit.py tests/unit/test_crm_ui2_presentacion_css.py tests/unit/test_crm_ui4_ajustes_css.py tests/unit/test_crm_ui5_ajustes_css.py -> 62 passed. Suite tests/unit local completa: 1640 passed / 12 failed (los 12 son del entorno: 11 de executive_dashboard necesitan PostgreSQL y 1 de font/woff2 por mimetype de Windows). python scripts/ui_css_audit.py --json tras el cambio: colores_sueltos_distintos=64, tamanos_de_letra_distintos=13, radios_distintos=11, sombras_distintas=6, espaciados_distintos=65 (sin cambios). CI PR #213 (ubuntu) sobre 490b323e: Lint & Format PASS, Tests PASS, Security Audit PASS, Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS (6/6 verdes).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pytest_coverage": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "app.css: .timeline-meta agrega flex-wrap: wrap y .timeline-author agrega overflow-wrap: anywhere, de modo que la linea de fecha, el separador, el badge «Automatico» y el autor bajan de linea cuando no caben (y el autor largo se rompe dentro de su linea) en pantallas de 375 a 430 px. Tests: test_nota_metadatos_bajan_de_linea_cuando_no_caben, test_autor_largo_se_rompe_dentro_de_su_linea. La verificacion visual en un iPhone real es del humano en DEV."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "app.css: .sim-head-link deja de pisar el centrado del componente .secondary (se retira display: inline-block), de modo que «Estudios guardados» hereda display: inline-flex + align-items: center + justify-content: center. Ningun otro boton cambia (solo se toca .sim-head-link). Test: test_boton_estudios_guardados_conserva_el_centrado. La verificacion visual en celular y computador es del humano en DEV."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Sin JavaScript la nota muestra el selector nativo del navegador: .dropzone-area queda oculta por defecto (display: none) y el input nativo name=\"files\" type=\"file\" multiple queda visible, por lo que se ven los archivos elegidos y no se invita a arrastrar. Con JavaScript, adjuntos.js marca la zona con .is-js y .dropzone.is-js .dropzone-area vuelve a mostrarse (display: grid) ocultando el input (position: absolute; opacity: 0), con el mismo arrastrar/soltar de hoy. Tests: test_sin_javascript_la_zona_de_arrastre_queda_oculta, test_sin_javascript_el_input_nativo_queda_visible, test_sin_javascript_ningun_texto_invita_a_arrastrar, test_con_javascript_la_zona_de_adjuntos_funciona_como_hoy, test_adjuntos_js_marca_la_zona_como_mejorada. La verificacion visual (con y sin JavaScript) es del humano en DEV."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Pruebas nuevas en tests/unit/test_crm_ui8_celular_adjuntos.py (10) que fallan sin cada regla; las existentes pasan (CI PR #213 verde). scripts/ui_css_audit.py no suma colores sueltos (64), tamanos (13), radios (11), sombras (6) ni espaciados (65). Entrada agregada en docs/BITACORA.md (CRM-UI-8-CELULAR-Y-ADJUNTOS)."
+    }
+  ],
+  "files_changed": [
+    "app/web/static/css/app.css",
+    "app/web/static/js/adjuntos.js",
+    "docs/BITACORA.md",
+    "tests/unit/test_crm_ui8_celular_adjuntos.py"
+  ],
+  "assumptions": [
+    "Clase A (aplicacion): sin migraciones, sin librerias nuevas ni cambios en deployment/. No cambian rutas, permisos ni las validaciones del servidor; no se tocan los estados del lead.",
+    "Los cambios reutilizan los componentes y tokens existentes (.timeline-meta, .timeline-author, .secondary, .dropzone): no se agregan colores, tamanos, radios, sombras ni espaciados sueltos (la auditoria no sube).",
+    "El input nativo visible sin JavaScript es el selector de archivos del navegador; la zona personalizada de arrastre solo se muestra cuando adjuntos.js marca la zona con .is-js (progressive enhancement).",
+    "La verificacion visual final (ficha de 375 a 430 px sin desborde, boton «Estudios guardados» centrado, adjuntos con y sin JavaScript) es del humano en el smoke de DEV, segun los criterios de la tarea.",
+    "Los 12 fallos de tests/unit en local son del entorno (Windows sin PostgreSQL y mimetype .woff2); el CI del PR #213 en ubuntu quedo verde sobre 490b323e, que es la autoridad de cobertura y gates.",
+    "Sin datos personales reales, claves ni secretos en pruebas, evidencia ni capturas."
+  ],
+  "migrations_included": false
+}

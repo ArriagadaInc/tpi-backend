@@ -6,16 +6,16 @@
 - Tarea: ninguna
 - Proximo paso: Humano elige tarea: python scripts/harness/approve.py activate --task <ID>
 - Ultima transicion: close (DONE -> IDLE)
-- Actualizado: 2026-12-16T23:46:39Z
+- Actualizado: 2026-12-17T02:05:21Z
 <!-- harness:projection:end -->
-- Ultima sesion archivada: progress/sessions/2026-12-16-CRM-UI-7-ADJUNTOS-Y-FECHAS-closure.md
+- Ultima sesion archivada: progress/sessions/2026-12-17-CRM-UI-8-CELULAR-Y-ADJUNTOS-closure.md
 
 ## Estado reciente
-- 2026-12-16 (deployer, claude-202612161818-deployer-supbef4e1): VERIFYING tecnico PASS. Smoke 7/7, conteos de logs en 0 (indicadores fuertes y Traceback), environment Ready/Green/Ok con la version aprobada. Evidencia: evidence/CRM-UI-6-BARRA-Y-ARREGLOS/deployment/verification-01.json.
-- 2026-12-16 (humano): acceptance-01 acepta AC-1 a AC-6; observacion: entre 641 y 790 px no se ve el rotulo del perfil (se corrige en la tarea siguiente).
-- 2026-12-16 (deployer, claude-202612162042-deployer-sup54fd16): environment re-observado con la version aprobada Ready/Green/Ok; smoke 6/6 y conteos de logs en 0 desde el cutover. Evidencia: evidence/CRM-UI-6-BARRA-Y-ARREGLOS/deployment/verification-02.json. Se registra `verified`.
-- 2026-12-16: Tarea CRM-UI-6-BARRA-Y-ARREGLOS cerrada; resumen en tasks/completed/CRM-UI-6-BARRA-Y-ARREGLOS.yaml
-- 2026-12-16: Tarea CRM-UI-7-ADJUNTOS-Y-FECHAS cerrada; resumen en tasks/completed/CRM-UI-7-ADJUNTOS-Y-FECHAS.yaml
+- 2026-12-17 (reviewer, claude-202612170041-reviewer-sup9e3c1e): DECISION: candidate APPROVED CRM-UI-8 para release_sha 9143ca91 (arbol d9bdc117 == revisado). Verificados: run de publish success, digests ACTIVE, scan sin HIGH/CRITICAL, bundle reconstruido sha256 3a50d0f9 identico, S3 checksum, AV y LKG (CRM-UI-7, Ready/Green/Ok, digests presentes), plan version-only. Evidencia: evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/reviewer/candidate_review-01.json. Sigue el Human Gate.
+- 2026-12-17 (deployer, claude-202612170052-deployer-sup8aed1c): cutover version-only a h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1 (1 intento, sin option settings). Preflight PASS; convergencia ~33 s; Ready/Green/Ok con VersionLabel exacta; cadena label -> AV -> checksum S3 OlDQ+S/7... verificada. Eventos solo INFO. Evidencia: evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/deployment/deployment-01.json. Se registra `deploy_succeeded`; sigue VERIFYING (smoke, logs, aceptacion humana AC-1 a AC-3 en iPhone real).
+- 2026-12-17 (deployer, claude-202612170052-deployer-sup8aed1c): VERIFYING tecnico PASS (smoke no autenticado 6/6, logs: 0 coincidencias en patrones y 0 Traceback, identidad de runtime completa). Evidencia: evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/deployment/verification-01.json. DECISION: no se registra `verified` hasta la aceptacion humana. Pendiente para el humano (`approve.py accept --decision accept --criteria AC-1,AC-2,AC-3`): AC-1 ficha del lead de 375 a 430 px sin desplazamiento lateral en iPhone real; AC-2 texto de Estudios guardados centrado en celular y computador; AC-3 sin JavaScript, selector de archivos con lo elegido y sin texto de arrastrar.
+- 2026-12-17 (deployer, claude-202612170203-deployer-supd92261): aceptacion humana AC-1 a AC-3 registrada (acceptance-01). Environment re-observado Ready/Green/Ok con la VersionLabel aprobada, DateUpdated sin cambio; smoke 6/6 PASS. Evidencia: evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/deployment/verification-02.json. Se registra `verified`.
+- 2026-12-17: Tarea CRM-UI-8-CELULAR-Y-ADJUNTOS cerrada; resumen en tasks/completed/CRM-UI-8-CELULAR-Y-ADJUNTOS.yaml
 
 ## Bloqueos
 - Ninguno.

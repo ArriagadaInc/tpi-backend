@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "approval",
+  "task_id": "CRM-UI-8-CELULAR-Y-ADJUNTOS",
+  "created_at": "2026-12-17T00:52:08Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "approved_commit": "9143ca91c5384ca947f82f1fb41ed130ebd1d55f",
+  "app_digest": "sha256:d887d20bca133d159240c6d2d62eeff520e1fe7f313062eb47df0605ce0d6ca8",
+  "caddy_digest": "sha256:adfa1e71a865384c8bedf82487006fbcf428ff74fff32400e0fd68a6039682fa",
+  "bundle_sha256": "3a50d0f92ffbe2943c9f0d8d497286cd50e26336593c053d24cd32ab43110ed7",
+  "s3_key": "tpi-backoffice/dev-releases/h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1/3a50d0f92ffbe2943c9f0d8d497286cd50e26336593c053d24cd32ab43110ed7.zip",
+  "application_version": "h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "lkg_version_label": "h3-crm-ui-7-adjuntos-y-fechas-605881f-domainlocked-r1",
+  "candidate_evidence": {
+    "path": "evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/deployment/candidate-01.json",
+    "sha256": "e9425170a8db64e58d3e50d722bd4c66329acc96461e7b792c7303e75f144dd1"
+  },
+  "rollback_authorization": {
+    "scope": "single_version_only_rollback_to_named_lkg",
+    "max_attempts": 1,
+    "lkg_version_label": "h3-crm-ui-7-adjuntos-y-fechas-605881f-domainlocked-r1",
+    "conditions": [
+      "update_environment_accepted",
+      "environment_degraded_inconsistent_or_not_expected_state",
+      "lkg_application_version_usable",
+      "lkg_images_present_in_ecr",
+      "no_option_settings_required",
+      "not_purely_functional_defect",
+      "no_previous_rollback_attempt"
+    ]
+  },
+  "decision": "approved"
+}

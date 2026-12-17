@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-UI-8-CELULAR-Y-ADJUNTOS",
+  "created_at": "2026-12-17T00:28:06Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612170026-deployer-sup0bd886",
+  "pr_number": 213,
+  "reviewed_sha": "490b323e73bac8dd331294bcb2fa6e6612f4ea96",
+  "reviewed_tree": "d9bdc1177143d057e1867b9fef7216dbffaaa81f",
+  "release_sha": "9143ca91c5384ca947f82f1fb41ed130ebd1d55f",
+  "release_tree": "d9bdc1177143d057e1867b9fef7216dbffaaa81f",
+  "main_parent_sha": "bea6284d346f0af5fe11f68f119d16705ba69c64",
+  "method": "squash",
+  "match_head_commit_used": true
+}
