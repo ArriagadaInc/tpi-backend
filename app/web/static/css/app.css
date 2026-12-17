@@ -826,6 +826,7 @@ select:focus {
 .timeline-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
@@ -835,6 +836,7 @@ select:focus {
 
 .timeline-author {
   color: var(--primary);
+  overflow-wrap: anywhere;
 }
 
 .timeline-badge-auto {
@@ -3767,7 +3769,6 @@ a.ev:focus-visible {
   margin: 2px 0 var(--space-3);
 }
 .sim-head-link {
-  display: inline-block;
   margin-bottom: var(--space-3);
 }
 .sim-client {
@@ -5098,14 +5099,21 @@ input[type="time"]::-webkit-date-and-time-value {
   gap: var(--space-2);
 }
 
-.note-form .dropzone-input {
+/* Sin JavaScript la zona de arrastre queda oculta y el input nativo de archivos
+   sigue visible (el selector del navegador muestra lo elegido). Con JavaScript,
+   adjuntos.js marca la zona con .is-js y vuelve a la zona personalizada. */
+.dropzone-area {
+  display: none;
+}
+
+.dropzone.is-js .dropzone-input {
   position: absolute;
   width: 1px;
   height: 1px;
   opacity: 0;
 }
 
-.dropzone-area {
+.dropzone.is-js .dropzone-area {
   display: grid;
   justify-items: center;
   gap: var(--space-1);
@@ -5121,13 +5129,13 @@ input[type="time"]::-webkit-date-and-time-value {
     background-color var(--dur-1) var(--ease);
 }
 
-.dropzone-area:hover,
-.dropzone.is-dragover .dropzone-area {
+.dropzone.is-js .dropzone-area:hover,
+.dropzone.is-js.is-dragover .dropzone-area {
   border-color: var(--accent);
   background: var(--tone-accent-bg);
 }
 
-.dropzone-input:focus-visible + .dropzone-area {
+.dropzone.is-js .dropzone-input:focus-visible + .dropzone-area {
   box-shadow: var(--ring);
 }
 
