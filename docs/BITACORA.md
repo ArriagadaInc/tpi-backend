@@ -22,6 +22,41 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-17 - CRM-EMBUDO-1-MIGRACION: migración 014 (motivo de pérdida y conversión al embudo de 8 estados)
+
+- Qué se hizo: se prepara la migración `scripts/sql/014_create_embudo_estados.sql` (clase D, sin cambios en la
+  aplicación) que agrega a `tpi.leads` el `motivo_perdida` (`VARCHAR(50)`, nullable) y su `detalle_perdida` (`TEXT`,
+  opcional), y convierte los estados actuales al embudo de 8 estados aprobado por los socios usando solo estados que
+  la aplicación ya conoce:
+  - `sin_contacto -> asignado`; `ficha_generada -> reunion_realizada`;
+  - `no_interesado -> perdido` (motivo `no le interesa`); `datos_erroneos -> perdido` (motivo `datos erróneos`);
+    `no_contactado -> perdido` (motivo `no contestó en 14 días`); `perdido -> perdido` (motivo `otro`).
+- Auditoría: cada conversión queda en `tpi.auditoria` con la acción propia `migracion_embudo_estados`
+  (`tabla_afectada = 'tpi.leads'`), distinta de `cambio_estado_lead`, de modo que ni el funnel ni «estancado» la
+  cuentan como un movimiento hecho por una persona (ambas leen `tpi.v_historial_estado_lead`, que solo expone
+  `cambio_estado_lead`).
+- DECISION sobre los motivos del embudo (resuelve R2): el humano confirmó que los seis motivos válidos son, con estos
+  valores exactos en `tpi.leads.motivo_perdida`: `no le interesa`, `no contestó en 14 días`, `datos erróneos`,
+  `se arrepintió en el trámite`, `pidió no ser contactado` y `otro`. La migración agrega un `CHECK` idempotente
+  (`leads_motivo_perdida_chk`) que acepta `NULL` (leads que no están perdidos) o uno de esos seis, con prueba que
+  acepta cada uno y rechaza un valor fuera de la lista; la reversa lo elimina. La conversión y la vista previa no
+  cambian.
+- Repetible e idempotente: solo convierte filas que todavía están en un estado legacy; una segunda corrida no cambia
+  nada. Reversible: `scripts/sql/014_drop_embudo_estados.sql` restaura el `estado_lead` desde la auditoría propia y
+  elimina las dos columnas. Vista previa de solo lectura: `scripts/sql/014_preview_embudo_estados.sql` funciona sobre
+  el esquema previo a 014 (la columna `motivo_perdida` aún no existe) y también después de aplicarla, detectando la
+  columna y ajustando solo la regla `perdido -> perdido`.
+- Sin privilegios nuevos: `tpi_app` conserva `SELECT`/`UPDATE` sobre `tpi.leads` (los grants de tabla de la migración
+  006 cubren las columnas nuevas).
+- Pruebas: `tests/unit/test_embudo_estados_migration_scripts.py` (contrato estático de los tres scripts, incluido el
+  CHECK `leads_motivo_perdida_chk` con los seis motivos y su eliminación en la reversa) y
+  `tests/integration/test_embudo_estados_migration.py` (forward, idempotencia, reversa, idempotencia de la reversa,
+  la vista previa sobre el esquema previo y posterior a 014, y el CHECK que acepta cada uno de los seis motivos y
+  rechaza un valor fuera de la lista, contra PostgreSQL). Documentación actualizada:
+  `docs/database/02_PHYSICAL_SCHEMA.md`, `docs/database/03_BUSINESS_RULES.md` y `docs/database/04_MIGRATIONS.md`.
+- Pendiente: la aplicación la ejecuta el humano en AWS DEV (change_class D, Human Gate); el Developer no se conecta a
+  AWS.
+
 ### 2026-12-17 - CRM-UI-8: pruebas en DEV y cierre
 
 - Cómo se probó: versión desplegada (`9143ca9`) en el navegador integrado de Claude (Chromium) como Coordinador de
