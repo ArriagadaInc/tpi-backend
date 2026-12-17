@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS tpi.leads (
     saldo_afp NUMERIC(14, 2),
     comentarios TEXT,
     estado_lead VARCHAR(50) NOT NULL DEFAULT 'nuevo',
+    motivo_perdida VARCHAR(50),
+    detalle_perdida TEXT,
     prioridad VARCHAR(30),
     origen_lead VARCHAR(100) NOT NULL DEFAULT 'formulario_web',
     fuente_actual VARCHAR(100) NOT NULL DEFAULT 'google_sheets',

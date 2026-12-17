@@ -182,6 +182,28 @@ Nota operativa:
   Socios los administran en la pantalla «Usuarios». `scripts/dev_usuarios.py` solo modifica el secreto y ya no cambia quien
   puede entrar.
 
+## Reglas del embudo de 8 estados y el motivo de pérdida (migracion 014)
+
+- El embudo de 8 estados aprobado por los socios es `nuevo`, `asignado`, `en_tramite`, `en_seguimiento`,
+  `reunion_agendada`, `reunion_realizada`, `cerrado` y `perdido`. La migracion 014 NO crea `en_tramite`
+  (aun no lo usa nadie); el resto ya existe en el vocabulario actual de la aplicacion.
+- `tpi.leads` gana `motivo_perdida` (`VARCHAR(50)`, nullable) y `detalle_perdida` (`TEXT`, nullable).
+  `motivo_perdida` solo aplica cuando `estado_lead = 'perdido'`; `detalle_perdida` es el detalle opcional.
+- Conversión de estados de la migracion (sin tocar la aplicacion ni el historial `cambio_estado_lead`):
+  `sin_contacto -> asignado`; `ficha_generada -> reunion_realizada`; `no_interesado`, `datos_erroneos`,
+  `no_contactado` y `perdido -> perdido`.
+- Motivo de pérdida asignado a los que quedan en `perdido`: `no_interesado = 'no le interesa'`;
+  `datos_erroneos = 'datos erróneos'`; `no_contactado = 'no contestó en 14 días'`; `perdido = 'otro'`.
+- Los motivos válidos del embudo son seis; la migracion solo usa los cuatro de arriba (los otros dos los
+  gobernará la tarea que introduce el embudo en la aplicacion). Por eso `motivo_perdida` queda sin `CHECK`,
+  como `estado_lead` (el vocabulario lo gobierna la aplicacion).
+- La conversión se audita con una accion propia (`migracion_embudo_estados`, `tabla_afectada = 'tpi.leads'`),
+  distinta de `cambio_estado_lead`, de modo que ni el funnel ni la métrica de «estancado» la cuentan como un
+  movimiento hecho por una persona (ambas leen `tpi.v_historial_estado_lead`, que solo expone
+  `cambio_estado_lead`).
+- La migracion es repetible (idempotente) y reversible: la reversa restaura el `estado_lead` desde la
+  auditoria propia y elimina las dos columnas.
+
 ## Trabajo futuro aun no implementado
 
 - `reassign_lead(...)`

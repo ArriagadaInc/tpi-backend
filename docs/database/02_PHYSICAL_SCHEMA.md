@@ -40,6 +40,8 @@ Contrato fuente para el layout completo de columnas:
 | `saldo_afp` | NUMERIC(14,2) | Yes | none | - | Balance shown as presentation later |
 | `comentarios` | TEXT | Yes | none | - | Lead notes |
 | `estado_lead` | VARCHAR(50) | No | `'nuevo'` | Indice observado en AWS DEV | Functional lead state |
+| `motivo_perdida` | VARCHAR(50) | Yes | none | - | Motivo de pérdida del lead (embudo de 8 estados); solo aplica a `estado_lead='perdido'` (migracion 014) |
+| `detalle_perdida` | TEXT | Yes | none | - | Detalle opcional del motivo de pérdida (migracion 014) |
 | `prioridad` | VARCHAR(30) | Yes | none | - | Priority label |
 | `origen_lead` | VARCHAR(100) | No | `'formulario_web'` | - | Source channel |
 | `fuente_actual` | VARCHAR(100) | No | `'google_sheets'` | - | Current origin/source |
