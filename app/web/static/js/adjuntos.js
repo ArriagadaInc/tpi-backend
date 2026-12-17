@@ -1,6 +1,13 @@
 // Adjuntos de una nota: arrastrar y soltar, lista de lo elegido y quitar antes de guardar.
 // El servidor sigue validando todo; estos avisos solo evitan el viaje de ida y vuelta.
 (() => {
+  // Marca la zona como mejorada por JavaScript: el CSS usa .dropzone.is-js para
+  // mostrar la zona personalizada de arrastre y ocultar el input nativo. Sin JS
+  // queda el input nativo visible (selector del navegador) y sin texto de arrastre.
+  document.querySelectorAll("[data-dropzone]").forEach((zona) => {
+    zona.classList.add("is-js");
+  });
+
   const EXTENSIONES = /\.(png|jpe?g|pdf)$/i;
   const MAXIMO_BYTES = 10 * 1024 * 1024;
   const MAXIMO_ARCHIVOS = 5;

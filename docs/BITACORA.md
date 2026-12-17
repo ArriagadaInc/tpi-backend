@@ -22,6 +22,22 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-16 - CRM-UI-8-CELULAR-Y-ADJUNTOS: ficha y botón de estudios en celular, y adjuntos sin JavaScript
+
+- Qué se hizo: se corrigen tres detalles observados en DEV (documentados en la entrada de cierre de CRM-UI-7):
+  - La línea de metadatos de las notas automáticas (fecha, «Automático» y autor) ya no desborda la ficha del lead en
+    pantallas angostas: `.timeline-meta` ahora envuelve (`flex-wrap: wrap`) y `.timeline-author` rompe autores largos
+    (`overflow-wrap: anywhere`), de modo que bajan de línea cuando no caben.
+  - «Estudios guardados» queda centrado en su botón: `.sim-head-link` dejó de pisar el centrado de `.secondary` con
+    `display: inline-block`.
+  - Sin JavaScript, la nota muestra el input nativo de archivos (selector del navegador con lo elegido) y no invita a
+    arrastrar: `.dropzone-area` queda oculta por defecto y `adjuntos.js` la muestra al marcar la zona con `.is-js`
+    (progressive enhancement). Con JavaScript la zona de arrastrar y soltar funciona como antes.
+- Pruebas: `tests/unit/test_crm_ui8_celular_adjuntos.py` (fallan sin cada regla); `scripts/ui_css_audit.py` no suma
+  colores sueltos, tamaños, radios, sombras ni espaciados.
+- Sin migración de base de datos, librerías nuevas ni cambios en `deployment/`; no cambian permisos ni validaciones del
+  servidor.
+
 ### 2026-12-16 - CRM-UI-7: pruebas en DEV, observaciones y cierre
 
 - Cómo se probó: versión desplegada (`605881f`) en el navegador integrado de Claude (Chromium) como Coordinador y Runner de
