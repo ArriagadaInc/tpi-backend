@@ -71,7 +71,7 @@ def _insert_advisor(cur: Any, nombre: str) -> Any:
     return cur.fetchone()["id_asesor"]
 
 
-def _insert_lead(cur: Any, rut: str, nombre: str) -> Any:
+def _insert_lead(cur: Any, rut: str, nombre: str, estado: str = "nuevo") -> Any:
     cur.execute(
         "INSERT INTO tpi.personas (rut, nombre_completo, created_at) "
         "VALUES (%s, %s, now()) RETURNING id_persona",
@@ -80,8 +80,8 @@ def _insert_lead(cur: Any, rut: str, nombre: str) -> Any:
     id_persona = cur.fetchone()["id_persona"]
     cur.execute(
         "INSERT INTO tpi.leads (id_persona, fecha_ingreso, estado_lead, created_at) "
-        "VALUES (%s, now(), 'nuevo', now()) RETURNING id_lead",
-        (str(id_persona),),
+        "VALUES (%s, now(), %s, now()) RETURNING id_lead",
+        (str(id_persona), estado),
     )
     return cur.fetchone()["id_lead"], id_persona
 
@@ -101,7 +101,9 @@ def world() -> _World:
         with conn.cursor() as cur:
             w.a1 = _insert_advisor(cur, w.a1_name)
             w.a2 = _insert_advisor(cur, w.a2_name)
-            w.lead_own, own_persona = _insert_lead(cur, "40111111-1", "HTTP Own")
+            # lead_own nace asignado (como tras assign_lead): el Runner solo mueve leads en
+            # asignado/en_seguimiento/reunion_agendada (AC-5).
+            w.lead_own, own_persona = _insert_lead(cur, "40111111-1", "HTTP Own", estado="asignado")
             w.lead_other, other_persona = _insert_lead(cur, "40222222-2", "HTTP Other")
             w.lead_unassigned, una_persona = _insert_lead(cur, "40333333-3", "HTTP Unassigned")
             _assign(cur, w.lead_own, w.a1)
