@@ -22,6 +22,25 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-17 - CRM-EMBUDO-2: reglas del embudo mergeadas (sin despliegue)
+
+- Qué quedó: los 8 estados del embudo, quién mueve a cuál según el perfil, motivo obligatorio al pasar a Perdido, reapertura
+  de perdidos, «pidió no ser contactado» definitivo y la agenda que mantiene «En trámite». Sin pantalla nueva.
+- La revisión necesitó dos vueltas. El Revisor halló que el motivo no se borraba al reabrir un perdido y que faltaban
+  pruebas de la limpieza, de la auditoría y de la agenda; el Developer lo corrigió. El humano confirmó que el Socio puede
+  marcar Perdido desde cualquier estado.
+- Incidentes del arnés: el CI del PR falló por el pin de `busybox` de Alpine (PR 218, quinta vez), el guard detuvo un
+  turno por una ruta `/c/...` mal formada y la API de Claude se quedó sin saldo en el Revisor. Ninguno dañó el trabajo.
+- Pendiente: aplicar la migración 014 en AWS DEV (humano) antes de desplegar la tarea del tablero, que trae la pantalla
+  del motivo y las 8 columnas.
+
+### 2026-12-17 - Harness: tarea CRM-EMBUDO-2-REGLAS cerrada (DONE)
+
+- Titulo: Embudo de 8 estados: reglas por perfil, motivo de pérdida y agenda (sin pantalla nueva)
+- Evidencia: `evidence/CRM-EMBUDO-2-REGLAS/` y `tasks/completed/CRM-EMBUDO-2-REGLAS.yaml`.
+- release_sha: `c8451bd8c0e2e6d56278ccbf8b53995b3e241cc1`
+- pr_number: `217`
+
 ### 2026-12-17 - Docker Build en rojo por quinta vez: el pin de busybox pasó a r35
 
 - Qué pasó: el `Docker Build` del PR 217 (CRM-EMBUDO-2-REGLAS, solo código de reglas) falló en `apk add busybox=1.37.0-r34`. Alpine 3.24 publicó `1.37.0-r35` un día después de la `r34`. No lo causa el PR 217.

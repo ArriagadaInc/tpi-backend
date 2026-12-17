@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-2-REGLAS",
+  "created_at": "2026-12-17T17:10:49Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612171556-developer-sup9785d2",
+  "head_sha": "0561451f4ad8c9e5b82759a83baeda0b721c3c8c",
+  "branch": "harness/CRM-EMBUDO-2-REGLAS-reglas",
+  "pr_number": 217,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, Windows, sin PostgreSQL): ruff check PASS; black --check PASS; mypy app/ --ignore-missing-imports PASS; bandit -r app/ PASS; python -m pytest tests/unit --no-cov -q -> 1733 passed y 10 fallos de entorno (7 test_executive_dashboard_service + 2 test_executive_dashboard_render por requerir PostgreSQL; 1 test_typography por MIME woff2 en Windows). CI PR #217 sobre 0561451f4ad8c9e5b82759a83baeda0b721c3c8c: Lint & Format PASS, Tests PASS (pytest tests/ --cov=app --cov-fail-under=85 con PostgreSQL), Security Audit PASS, Secret Scan PASS, Release Tooling Validation PASS. Docker Build FAIL por drift de paquetes Alpine (busybox), causa ajena a esta tarea.",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "pytest_coverage": "PASS",
+    "docker_build": "FAIL",
+    "ci": "FAIL"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "app/models/crm_states.py define CRM_STATE_CONTRACT con los 8 estados en orden (nuevo, asignado, en_seguimiento, reunion_agendada, reunion_realizada, en_tramite, cerrado, perdido). CRM_BOARD_INACTIVE_STATES = {cerrado, perdido}. Verificado por test_crm_state_contract_exposes_eight_canonical_values y test_get_crm_tablero_returns_columns_in_contract_order_with_inactive_flag."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "normalize_crm_state_for_write solo acepta los 8 códigos; los legacy se rechazan al escribir. Al mostrar/filtrar/leer historial, _STATE_DISPLAY_ALIASES y _STATE_FILTER_ALIASES mapean sin_contacto->asignado, ficha_generada->reunion_realizada, no_interesado/datos_erroneos/no_contactado->perdido y pendiente->nuevo. Verificado por test_crm_state_display_maps_legacy_codes_to_their_equivalent, test_crm_state_filter_terms_expand_approved_aliases y test_crm_state_write_validation_accepts_only_canonical_values."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "app/models/crm_transitions.py: COORDINATOR_TRANSITIONS fija asignado->{en_seguimiento,reunion_agendada}, en_seguimiento->{reunion_agendada}, reunion_agendada->{reunion_realizada,en_seguimiento}, reunion_realizada->{en_tramite,en_seguimiento}, en_tramite->{cerrado}; nuevo y cerrado no se mueven; cualquier otro cambio se rechaza. Verificado por test_coordinador_transiciones_permitidas/rechazadas."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "PERDIDO_SOURCE_STATES = {asignado,en_seguimiento,reunion_agendada,reunion_realizada,en_tramite}. validate_perdida_payload exige uno de los seis motivos (MOTIVOS_PERDIDA) y detalle opcional <=300. Un lead perdido con 'pidió no ser contactado' no se reabre (MOTIVO_NO_RECONTACTAR + _validate_reopen). Verificado por test_crm_transitions.py (perdida/reopen) y test_no_reabre_perdido_con_pidio_no_ser_contactado."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "RUNNER_SOURCE_STATES = {asignado,en_seguimiento,reunion_agendada}; RUNNER_TARGET_STATES = {en_seguimiento,reunion_agendada,perdido}; no puede fijar nuevo, asignado, reunion_realizada, en_tramite ni cerrado, ni reabrir un perdido. Verificado por test_runner_transiciones_permitidas, test_runner_no_puede_fijar_estados_reservados y test_runner_no_mueve_leads_fuera_de_su_alcance."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "Socio (ceo/cto) mueve a cualquier estado salvo asignado (asignacion) y el actual; al salir de perdido solo se reabre a en_seguimiento y se borran motivo/detalle (UPDATE tpi.leads SET motivo_perdida=NULL, detalle_perdida=NULL). Verificado por test_socio_mueve_cualquier_estado_salvo_asignado, test_socio_reabre_perdido_a_en_seguimiento y la limpieza en _update_lead_status_tx."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "SolicitudRepository._update_lead_status_tx sigue auditando accion 'cambio_estado_lead' (tabla tpi.leads) y, al pasar a perdido, el detalle JSON incluye motivo_perdida y detalle_perdida (_status_audit_detail). El historial se muestra con crm_state_label que normaliza los códigos legacy. Verificado por los tests de historial existentes (test_lead_state_history) y _status_audit_detail."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "evidence": "AgendaRepository._lead_estado_tras_agenda mantiene en_tramite cuando el lead está en en_tramite (agendar/reagendar/cancelar/realizada/no_asistio); el resto conserva su comportamiento; lead_admite_agenda bloquea cerrado/perdido. Verificado por test_agenda_embudo_ac8.py y test_lead_admite_agenda (con en_tramite activo)."
+    },
+    {
+      "id": "AC-9",
+      "status": "met",
+      "evidence": "Tablero/ficha/dashboard/exportación usan CRM_STATE_CONTRACT (8 estados) y crm_state_filter_terms expande cada código legacy a su equivalente; ExecutiveDashboardService._build_funnel agrega los códigos legacy a su equivalente del embudo (crm_state_aggregate_key). Pruebas que fallan sin cada regla: test_crm_transitions.py, test_crm_states.py, test_agenda_embudo_ac8.py, test_executive_dashboard_funnel_aggregation.py. El baseline de calidad no crece (test_quality_gates)."
+    }
+  ],
+  "files_changed": [
+    "app/models/crm_states.py (contrato de 8 estados + alias legacy)",
+    "app/models/crm_transitions.py (nuevo: reglas por perfil y payload de pérdida)",
+    "app/services/solicitud_service.py (validación de destino por perfil y motivo)",
+    "app/repositories/solicitud_repository.py (transición bajo candado, motivo/detalle y auditoría)",
+    "app/repositories/agenda_repository.py (AC-8: en_tramite conserva en_tramite)",
+    "app/models/agenda.py (en_tramite admite agenda)",
+    "app/services/executive_dashboard_service.py (funnel agrega códigos legacy)",
+    "app/web/routes/leads.py (lee motivo/detalle y error claro al pasar a Perdido)",
+    "app/web/static/css/app.css (badge en_tramite)",
+    "docs/BITACORA.md (entrada de la tarea)",
+    "tests/unit/test_crm_states.py, test_crm_transitions.py (nuevo), test_agenda_embudo_ac8.py (nuevo), test_executive_dashboard_funnel_aggregation.py (nuevo), test_crm_perfiles_rbac.py, test_crm_ui4_tablero_service.py, test_crm_ui5_tablero_mover_web.py, test_agenda_domain.py, test_quality_gates.py, test_web_app.py, test_h3_3_5_advisor_service.py, test_solicitud_assignment_service.py",
+    "tests/integration/test_h3_3_5_advisor_portfolio.py, test_h3_3_5_advisor_http.py (lead propio nace asignado, AC-5)"
+  ],
+  "assumptions": [
+    "Clase A sin deploy (deploy_required: false); esta tarea solo se mergea. El selector de motivo y las 8 columnas llegan en la tarea siguiente.",
+    "Al mover a Perdido sin motivo por la pantalla actual, la ruta responde un error claro (400) sin romper la página.",
+    "Socio (ceo/cto) y roles técnicos (tester/operations/admin) son permisivos: cualquier destino salvo asignado y el actual; al salir de perdido solo a en_seguimiento y nunca si el motivo es 'pidió no ser contactado'.",
+    "Docker Build del CI falla por drift de paquetes Alpine (busybox=1.37.0-r34 no resuelve contra busybox-binsh-1.37.0-r31 de la imagen base). Es causa ajena a esta tarea clase A: no toca app/ ni es corregible sin modificar Dockerfile/deployment (clase C). Se registra como BLOCKER."
+  ],
+  "migrations_included": false
+}

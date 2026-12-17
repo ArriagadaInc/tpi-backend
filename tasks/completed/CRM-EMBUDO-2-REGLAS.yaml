@@ -1,0 +1,82 @@
+schema_version: 1
+task:
+  id: CRM-EMBUDO-2-REGLAS
+  title: 'Embudo de 8 estados: reglas por perfil, motivo de pérdida y agenda (sin pantalla nueva)'
+  objective: 'Pasar el CRM a los 8 estados del embudo: Nuevo, Asignado, En seguimiento, Reunión agendada,
+    Reunión realizada, En trámite, Cerrado y Perdido. Define quién mueve un lead a qué estado, exige el
+    motivo al pasar a Perdido y ajusta la agenda. Usa las columnas de la migración 014, ya mergeada. Esta
+    tarea solo se mergea: no despliega; el selector de motivo y las columnas llegan en la tarea siguiente.'
+  source:
+    type: story
+    ref: Definida con el asistente de tareas el 2026-12-17
+  change_class: A
+  deploy_required: false
+  requires_human_acceptance: false
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Los estados válidos son, en este orden: nuevo, asignado, en_seguimiento, reunion_agendada,
+      reunion_realizada, en_tramite («En trámite»), cerrado y perdido. Los estados inactivos del tablero
+      son cerrado y perdido.'
+    verification: automated
+  - id: AC-2
+    description: 'Los códigos antiguos ya no se aceptan al escribir. Al mostrarlos, filtrarlos o leer
+      el historial equivalen a: sin_contacto a asignado; ficha_generada a reunion_realizada; no_interesado,
+      datos_erroneos y no_contactado a perdido; pendiente a nuevo.'
+    verification: automated
+  - id: AC-3
+    description: 'Coordinador, sin contar Perdido: asignado a en_seguimiento o reunion_agendada; en_seguimiento
+      a reunion_agendada; reunion_agendada a reunion_realizada o en_seguimiento; reunion_realizada a en_tramite
+      o en_seguimiento; en_tramite a cerrado. Nuevo y cerrado no se mueven; todo otro cambio se rechaza.'
+    verification: automated
+  - id: AC-4
+    description: Perdido se alcanza desde asignado, en_seguimiento, reunion_agendada, reunion_realizada
+      y en_tramite, y exige uno de los seis motivos (ver restricción); el detalle es opcional, hasta 300
+      caracteres. Un lead perdido con «pidió no ser contactado» no vuelve a ningún estado, ni con el Socio.
+    verification: automated
+  - id: AC-5
+    description: 'Runner: solo mueve leads suyos en asignado, en_seguimiento o reunion_agendada, y solo
+      a en_seguimiento, reunion_agendada o perdido (con motivo). No puede fijar nuevo, asignado, reunion_realizada,
+      en_tramite ni cerrado, ni reabrir un perdido.'
+    verification: automated
+  - id: AC-6
+    description: 'Socio: lleva un lead a cualquier estado salvo asignado (solo por asignación) y el actual.
+      Reabrir un perdido: Coordinador y Socio lo devuelven a en_seguimiento; al salir de perdido se borran
+      motivo y detalle del lead (quedan en la auditoría).'
+    verification: automated
+  - id: AC-7
+    description: Cada cambio de estado sigue auditándose como cambio_estado_lead; al pasar a perdido el
+      evento incluye motivo y detalle. El historial de estados sigue funcionando con los códigos antiguos
+      y los nuevos.
+    verification: automated
+  - id: AC-8
+    description: 'Agenda: un lead en en_tramite que agenda, reagenda, cancela o marca su reunión como
+      realizada o no asistida sigue en en_tramite. Los demás estados conservan su comportamiento. Cerrado
+      y perdido no admiten agendar.'
+    verification: automated
+  - id: AC-9
+    description: Tablero, ficha, dashboard ejecutivo y exportación siguen funcionando con los 8 estados
+      (el funnel actual suma cada código antiguo a su equivalente). Hay pruebas que fallan sin cada regla;
+      las existentes se actualizan y pasan; el baseline de calidad no crece.
+    verification: automated
+  constraints:
+  - 'Los seis motivos de pérdida, con estos valores exactos (los del CHECK de la migración 014): ''no
+    le interesa'', ''no contestó en 14 días'', ''datos erróneos'', ''se arrepintió en el trámite'', ''pidió
+    no ser contactado'', ''otro''.'
+  - 'Sin pantalla nueva ni librerías nuevas: el selector de motivo y las 8 columnas llegan en la tarea
+    siguiente. Mover a perdido sin motivo por la pantalla actual da un error claro, sin romper la página.'
+  - No tocar la asignación, lo que cada perfil ve, el historial ya registrado ni AWS. Las pruebas usan
+    la base de pruebas (ya con 014). Sin datos personales reales. Agregar la entrada en docs/BITACORA.md.
+  dependencies: []
+  risk:
+    level: medium
+    notes: 'Cambia las reglas que gobiernan todos los leads. Solo se mergea: no desplegar hasta aplicar
+      la migración 014 en DEV y tener la pantalla de la tarea siguiente.'
+  status: closed
+closure:
+  closed_at: '2026-12-17T19:27:52Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-EMBUDO-2-REGLAS
+  release:
+    release_sha: c8451bd8c0e2e6d56278ccbf8b53995b3e241cc1
+    pr_number: 217
+  rework_rounds: 1

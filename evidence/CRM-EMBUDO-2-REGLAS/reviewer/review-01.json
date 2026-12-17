@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-2-REGLAS",
+  "created_at": "2026-12-17T18:48:23Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612171843-reviewer-sup22cf7b",
+  "reviewed_sha": "8e043ec1bd16be64ba4cef5159ef71f3a1d4db72",
+  "reviewed_tree": "48f4636876aec7d08e208fe04fb2edc27bd568f4",
+  "pr_number": 217,
+  "ci": {
+    "run_id": "50127049161",
+    "conclusion": "success",
+    "head_sha": "8e043ec1bd16be64ba4cef5159ef71f3a1d4db72",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ],
+    "notes": "6/6 jobs PASS en el SHA exacto. PR al dia con origin/main (merge-base == origin/main). Local en el worktree de revision: 187 pruebas unitarias de los archivos tocados PASS."
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "major",
+      "file": "app/repositories/solicitud_repository.py:68-75,1327-1328,1359-1362; app/services/solicitud_service.py:968-982; app/web/routes/leads.py:932-933,1187-1188",
+      "summary": "AC-6 «al salir de perdido se borran motivo y detalle» solo se cumple si el cliente no envia esos campos. El UPDATE escribe motivo_perdida/detalle_perdida con lo que llegue del formulario para cualquier destino, y solo se validan cuando el destino es perdido. Reproducido con cursor falso: coordinator y ceo reabren perdido->en_seguimiento enviando motivo 'pidió no ser contactado' y un detalle de 500 caracteres; el UPDATE deja en_seguimiento con ese motivo y ese detalle (sin el limite de 300). Pasa lo mismo al mover cualquier lead no perdido con motivo en el formulario (POST /leads/{id}/estado o al mover en el tablero), lo que contradice el contrato de 014 (motivo solo aplica a perdido). Cuando la siguiente tarea agregue el selector de motivo, el formulario lo enviara siempre.",
+      "required_action": "En el servidor, forzar motivo_perdida = NULL y detalle_perdida = NULL cuando el destino no es perdido (en _update_lead_status_tx o en el servicio), sin importar lo que llegue del cliente. Agregar una prueba de la limpieza contra el repositorio real o un cursor que capture el UPDATE (reapertura con y sin motivo en el formulario, y un movimiento no perdido con motivo)."
+    },
+    {
+      "id": "R2",
+      "severity": "major",
+      "file": "tests/unit/test_crm_perfiles_rbac.py:195; tests/unit/test_crm_ui5_tablero_mover_web.py:140; tests/unit/test_agenda_embudo_ac8.py",
+      "summary": "AC-9 exige pruebas que fallen sin cada regla, y faltan para tres reglas. (a) AC-6, limpieza de motivo y detalle: los repositorios falsos de las pruebas borran el motivo por su cuenta (`motivo if estado == 'perdido' else None`), asi que la prueba no ejercita el codigo real; por eso R1 no se detecto. (b) AC-7, que el evento cambio_estado_lead hacia perdido lleve motivo y detalle: ninguna prueba revisa _status_audit_detail ni la fila de tpi.auditoria. (c) AC-8: test_agenda_embudo_ac8 solo prueba el helper _lead_estado_tras_agenda; si se quita la llamada en agendar, reagendar, cancelar o marcar, ninguna prueba falla.",
+      "required_action": "Agregar pruebas que fallen sin cada regla: limpieza al reabrir (con el SQL real o un cursor que capture el UPDATE), payload de auditoria con motivo y detalle al pasar a perdido (unitaria sobre _update_lead_status_tx o de integracion sobre tpi.auditoria), y al menos una operacion de agenda sobre un lead en_tramite que deje en_tramite a traves del repositorio (integracion con la base de pruebas o cursor falso)."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": "app/models/crm_transitions.py:239-242,271-277",
+      "summary": "El Socio (y los roles tecnicos tester/operations/admin) pueden pasar a perdido desde nuevo o cerrado. AC-4 enumera los origenes de Perdido y AC-6 da al Socio «cualquier estado»; el Developer interpreto que manda AC-6 (lo deja escrito en assumptions). Es una lectura razonable, pero conviene confirmarla.",
+      "required_action": "Ninguna obligatoria; si el humano entiende que AC-4 tambien aplica al Socio, restringir el origen de perdido a PERDIDO_SOURCE_STATES."
+    },
+    {
+      "id": "R4",
+      "severity": "minor",
+      "file": "app/services/executive_dashboard_service.py:362-392",
+      "summary": "Al agregar los codigos legacy en el funnel aparecen pasos con origen igual al destino (por ejemplo sin_contacto->asignado queda como asignado->asignado). Ademas, si las bases son conteos de leads distintos, la suma de asignado + sin_contacto puede contar dos veces al mismo lead.",
+      "required_action": "Descartar los pasos con origen igual al destino despues de agregar y documentar (o probar) que las bases se pueden sumar."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/models/crm_states.py:22-31 CRM_STATE_CONTRACT con los 8 estados en orden; app/services/solicitud_service.py:84 CRM_BOARD_INACTIVE_STATES={cerrado,perdido}; test_crm_states.py y test_crm_ui4_tablero_service.py PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: crm_states.py:58-79 alias de visualizacion y filtro (sin_contacto->asignado, ficha_generada->reunion_realizada, 3 legacy->perdido, pendiente->nuevo); normalize_crm_state_for_write solo acepta los 8; test_crm_states.py PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: crm_transitions.py:163-169 COORDINATOR_TRANSITIONS + _validate_coordinator:252-268 (nuevo y cerrado sin salida); test_crm_transitions.py permitidas/rechazadas PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: crm_transitions.py:172-174 PERDIDO_SOURCE_STATES, validate_perdida_payload:198-208 (seis motivos, detalle <=300), _validate_reopen:280-284 (no recontactar ni con Socio); test_crm_transitions.py PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: crm_transitions.py:148-160,245-249 origenes/destinos del Runner + advisor_scope (solo leads propios, bajo FOR UPDATE); test_crm_perfiles_rbac.py y test_crm_transitions.py PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: reglas del Socio y reapertura solo a en_seguimiento (crm_transitions.py:271-284) OK; limpieza de motivo/detalle al salir de perdido NO garantizada server-side (solicitud_repository.py UPDATE con valores del cliente) y sin prueba real -> R1, R2",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-7: solicitud_repository.py _status_audit_detail incluye motivo y detalle en cambio_estado_lead hacia perdido; historial con codigos legacy via crm_state_label. Codigo presente, pero sin prueba del payload de auditoria -> R2",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-8: agenda_repository.py:452,529,584,675 usa _lead_estado_tras_agenda (en_tramite se conserva); cerrado/perdido bloqueados por LEAD_INACTIVO_PARA_AGENDA (app/models/agenda.py:57-59). Codigo correcto; la prueba cubre solo el helper -> R2",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-9: tablero/ficha/export via contrato y crm_state_filter_terms; funnel agrega legacy (executive_dashboard_service.py:362-392, test_executive_dashboard_funnel_aggregation.py). Faltan pruebas que fallen sin las reglas de AC-6 (limpieza), AC-7 (motivo en auditoria) y AC-8 (cableado en el repositorio) -> R2; R4 minor",
+      "result": "FAIL"
+    },
+    {
+      "name": "Restricciones: sin pantalla ni librerias nuevas; perdido sin motivo -> 400 con mensaje claro (leads.py PerdidaValidationError antes de ValueError); sin migraciones; docs/BITACORA.md con entrada; sin AWS",
+      "result": "PASS"
+    },
+    {
+      "name": "Arquitectura/seguridad: rutas -> SolicitudService -> SolicitudRepository; CSRF intacto; validacion repetida bajo candado FOR UPDATE; sin cambios de PII ni asignacion",
+      "result": "PASS"
+    },
+    {
+      "name": "CI verde en el SHA exacto (run 50127049161, 6/6) y PR al dia con main",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Cambia las reglas de todos los leads; solo se mergea, sin deploy hasta aplicar 014 en DEV y tener la pantalla de la tarea siguiente.",
+    "R1 se volvera visible en cuanto la tarea siguiente agregue el selector de motivo al formulario."
+  ]
+}
