@@ -1324,8 +1324,15 @@ class SolicitudRepository:
         normalized_estado, assigned_by = SolicitudRepository._validate_status_write(
             estado_lead, actor
         )
-        normalized_motivo = normalize_motivo_perdida(motivo_perdida)
-        normalized_detalle = normalize_detalle_perdida(detalle_perdida)
+        # El motivo/detalle solo aplica a ``perdido`` (CHECK de la migración 014): al
+        # mover a cualquier otro estado se fuerzan a NULL sin importar lo que envíe el
+        # cliente (AC-6: al salir de perdido se borran; R1 del review).
+        normalized_motivo = (
+            normalize_motivo_perdida(motivo_perdida) if normalized_estado == "perdido" else None
+        )
+        normalized_detalle = (
+            normalize_detalle_perdida(detalle_perdida) if normalized_estado == "perdido" else None
+        )
 
         cur.execute(_LEAD_STATUS_LOCK_QUERY, (str(id_lead),))
         current_row = cur.fetchone()

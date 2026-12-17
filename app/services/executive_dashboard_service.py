@@ -373,6 +373,11 @@ class ExecutiveDashboardService:
         for step in raw.get("steps") or []:
             origen = crm_state_aggregate_key(step["origen"]) or str(step["origen"])
             destino = crm_state_aggregate_key(step["destino"]) or str(step["destino"])
+            # Al sumar los códigos legacy, un paso puede quedar con origen == destino
+            # (p. ej. sin_contacto→asignado se agrega como asignado→asignado); esos
+            # pasos no son transiciones del embudo y se descartan (R4 del review).
+            if origen == destino:
+                continue
             step_key = (origen, destino)
             if step_key not in aggregated:
                 aggregated[step_key] = {"origen": origen, "destino": destino, "n": 0}
