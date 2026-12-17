@@ -32,6 +32,7 @@ from app.attachments.validation import (
 from app.auth.models import AuthenticatedUser, UserRole, is_superuser
 from app.database.errors import DatabaseAppError
 from app.models.crm_states import normalize_crm_state_for_display
+from app.models.crm_transitions import PerdidaValidationError
 from app.models.lead_assignment import (
     LeadAssignmentConflictError,
     LeadAssignmentValidationError,
@@ -928,14 +929,25 @@ async def lead_tablero_move(request: Request, lead_id: str):
             status_code=400,
         )
 
+    motivo_perdida = str(form.get("motivo_perdida") or "").strip() or None
+    detalle_perdida = str(form.get("detalle_perdida") or "").strip() or None
+
     service = _resolve_service(request)
     try:
-        updated = service.update_lead_status(lead_id, estado_lead, actor=user)
+        updated = service.update_lead_status(
+            lead_id,
+            estado_lead,
+            actor=user,
+            motivo_perdida=motivo_perdida,
+            detalle_perdida=detalle_perdida,
+        )
     except PermissionError:
         return JSONResponse(
             {"ok": False, "error": "Este perfil no puede fijar el estado seleccionado."},
             status_code=403,
         )
+    except PerdidaValidationError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
     except ValueError:
         return JSONResponse(
             {"ok": False, "error": "No fue posible actualizar el estado."},
@@ -1155,91 +1167,47 @@ async def lead_status_update(request: Request, lead_id: str):
         return RedirectResponse(url="/login", status_code=307)
     user = _require_web_user(request)
     if not user or not _can_write(user):
-        context, _ = _resolve_detail_context(
-            request,
-            lead_id,
-            lead_not_found=False,
-            error_message="Esta accion no esta disponible para este usuario.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
-            status_code=403,
+        return _status_error_response(
+            request, lead_id, "Esta accion no esta disponible para este usuario.", 403
         )
 
     form = await request.form()
     if not _validate_csrf_token(request, str(form.get("csrf_token") or "")):
-        context, _ = _resolve_detail_context(
+        return _status_error_response(
             request,
             lead_id,
-            lead_not_found=False,
-            error_message="La sesion de seguridad ha expirado. Recarga la pagina e intenta nuevamente.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
-            status_code=403,
+            "La sesion de seguridad ha expirado. Recarga la pagina e intenta nuevamente.",
+            403,
         )
 
     estado_lead = str(form.get("estado_lead") or "").strip()
     if not estado_lead:
-        context, _ = _resolve_detail_context(
-            request,
-            lead_id,
-            lead_not_found=False,
-            error_message="Debes seleccionar un estado valido.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
-            status_code=400,
-        )
+        return _status_error_response(request, lead_id, "Debes seleccionar un estado valido.", 400)
+
+    motivo_perdida = str(form.get("motivo_perdida") or "").strip() or None
+    detalle_perdida = str(form.get("detalle_perdida") or "").strip() or None
 
     service = _resolve_service(request)
     try:
-        updated = service.update_lead_status(lead_id, estado_lead, actor=user)
+        updated = service.update_lead_status(
+            lead_id,
+            estado_lead,
+            actor=user,
+            motivo_perdida=motivo_perdida,
+            detalle_perdida=detalle_perdida,
+        )
     except PermissionError:
-        context, _ = _resolve_detail_context(
-            request,
-            lead_id,
-            lead_not_found=False,
-            error_message="Este perfil no puede fijar el estado seleccionado.",
+        return _status_error_response(
+            request, lead_id, "Este perfil no puede fijar el estado seleccionado.", 403
         )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
-            status_code=403,
-        )
+    except PerdidaValidationError as exc:
+        return _status_error_response(request, lead_id, str(exc), 400)
     except ValueError:
-        context, _ = _resolve_detail_context(
-            request,
-            lead_id,
-            lead_not_found=False,
-            error_message="No fue posible actualizar el estado.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
-            status_code=400,
-        )
+        return _status_error_response(request, lead_id, "No fue posible actualizar el estado.", 400)
 
     if not updated:
-        context, _ = _resolve_detail_context(
-            request,
-            lead_id,
-            lead_not_found=True,
-            error_message="No encontramos el lead solicitado.",
-        )
-        return request.app.state.templates.TemplateResponse(
-            request,
-            "lead_detail.html",
-            context,
-            status_code=404,
+        return _status_error_response(
+            request, lead_id, "No encontramos el lead solicitado.", 404, lead_not_found=True
         )
 
     return_to = str(form.get("return_to") or "")
@@ -1247,6 +1215,31 @@ async def lead_status_update(request: Request, lead_id: str):
     return RedirectResponse(
         url=_build_detail_redirect_url_from_value(lead_id, return_to),
         status_code=303,
+    )
+
+
+def _status_error_response(
+    request: Request,
+    lead_id: str,
+    error_message: str,
+    status_code: int,
+    *,
+    lead_not_found: bool = False,
+) -> Response:
+    context, _ = _resolve_detail_context(
+        request,
+        lead_id,
+        lead_not_found=lead_not_found,
+        error_message=error_message,
+    )
+    return cast(
+        Response,
+        request.app.state.templates.TemplateResponse(
+            request,
+            "lead_detail.html",
+            context,
+            status_code=status_code,
+        ),
     )
 
 

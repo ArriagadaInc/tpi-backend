@@ -120,30 +120,22 @@ class _FakeWebService:
         return [
             "nuevo",
             "asignado",
-            "sin_contacto",
             "en_seguimiento",
             "reunion_agendada",
             "reunion_realizada",
-            "ficha_generada",
+            "en_tramite",
             "cerrado",
-            "no_interesado",
-            "datos_erroneos",
-            "no_contactado",
             "perdido",
         ]
 
     def get_crm_estado_lead_options_for_update(self, actor=None):
         return [
             "nuevo",
-            "sin_contacto",
             "en_seguimiento",
             "reunion_agendada",
             "reunion_realizada",
-            "ficha_generada",
+            "en_tramite",
             "cerrado",
-            "no_interesado",
-            "datos_erroneos",
-            "no_contactado",
             "perdido",
         ]
 
@@ -190,20 +182,28 @@ class _FakeWebService:
     def get_lead_agenda_events(self, id_lead):
         return []
 
-    def update_lead_status(self, id_lead, estado_lead, *, actor=None):
+    def update_lead_status(
+        self,
+        id_lead,
+        estado_lead,
+        *,
+        actor=None,
+        motivo_perdida=None,
+        detalle_perdida=None,
+    ):
         if str(id_lead) != str(self._full_detail["id_lead"]):
             return False
+        if estado_lead == "asignado":
+            raise ValueError(
+                "El estado asignado solo puede establecerse mediante una asignacion valida"
+            )
         allowed = {
             "nuevo",
-            "sin_contacto",
             "en_seguimiento",
             "reunion_agendada",
             "reunion_realizada",
-            "ficha_generada",
+            "en_tramite",
             "cerrado",
-            "no_interesado",
-            "datos_erroneos",
-            "no_contactado",
             "perdido",
         }
         if estado_lead not in allowed:

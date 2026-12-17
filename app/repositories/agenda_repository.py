@@ -276,6 +276,18 @@ class AgendaRepository:
         return dict(row) if row else None
 
     @staticmethod
+    def _lead_estado_tras_agenda(current_estado: str | None, default_target: str) -> str:
+        """Estado del lead tras una operación de agenda (CRM-EMBUDO-2, AC-8).
+
+        Un lead en ``en_tramite`` conserva ``en_tramite`` al agendar, reagendar,
+        cancelar o marcar realizada/no asistida; los demás estados conservan el
+        comportamiento actual de la agenda.
+        """
+        if current_estado == "en_tramite":
+            return "en_tramite"
+        return default_target
+
+    @staticmethod
     def _lead_owned(cur: Any, id_lead: UUID, advisor_scope: UUID | None) -> bool:
         if advisor_scope is None:
             return True
@@ -437,8 +449,9 @@ class AgendaRepository:
             row = cur.fetchone()
             id_cita = UUID(str(row["id_cita"]))
 
+            estado_lead = self._lead_estado_tras_agenda(lead.get("estado_lead"), "reunion_agendada")
             ok, _ = SolicitudRepository._update_lead_status_tx(
-                cur, lead_id, "reunion_agendada", actor=actor, advisor_scope=advisor_scope
+                cur, lead_id, estado_lead, actor=actor, advisor_scope=advisor_scope
             )
             if not ok:
                 raise AgendaNotFoundError("No encontramos el lead solicitado")
@@ -513,8 +526,9 @@ class AgendaRepository:
             if cur.rowcount != 1:
                 raise AgendaNotFoundError("No encontramos la reunion solicitada")
 
+            estado_lead = self._lead_estado_tras_agenda(lead.get("estado_lead"), "reunion_agendada")
             ok, _ = SolicitudRepository._update_lead_status_tx(
-                cur, lead_id, "reunion_agendada", actor=actor, advisor_scope=advisor_scope
+                cur, lead_id, estado_lead, actor=actor, advisor_scope=advisor_scope
             )
             if not ok:
                 raise AgendaNotFoundError("No encontramos el lead solicitado")
@@ -567,8 +581,9 @@ class AgendaRepository:
             if cur.rowcount != 1:
                 raise AgendaNotFoundError("No encontramos la reunion solicitada")
 
+            estado_lead = self._lead_estado_tras_agenda(lead.get("estado_lead"), "en_seguimiento")
             ok, _ = SolicitudRepository._update_lead_status_tx(
-                cur, lead_id, "en_seguimiento", actor=actor, advisor_scope=advisor_scope
+                cur, lead_id, estado_lead, actor=actor, advisor_scope=advisor_scope
             )
             if not ok:
                 raise AgendaNotFoundError("No encontramos el lead solicitado")
@@ -657,8 +672,9 @@ class AgendaRepository:
             if cur.rowcount != 1:
                 raise AgendaNotFoundError("No encontramos la reunion solicitada")
 
+            estado_lead_obj = self._lead_estado_tras_agenda(lead.get("estado_lead"), estado_lead)
             ok, _ = SolicitudRepository._update_lead_status_tx(
-                cur, lead_id, estado_lead, actor=actor, advisor_scope=advisor_scope
+                cur, lead_id, estado_lead_obj, actor=actor, advisor_scope=advisor_scope
             )
             if not ok:
                 raise AgendaNotFoundError("No encontramos el lead solicitado")

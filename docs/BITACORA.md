@@ -29,6 +29,25 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Corrección: `busybox`, `busybox-binsh` y `ssl_client` pasan a `1.37.0-r35` en el `Dockerfile`, la prueba de contrato y el control del CI.
 - Pendiente de decidir: es la quinta vez que un pin exacto de Alpine deja de resolverse (PR 156, 199, 206, 210 y este); conviene cambiar la forma de fijar.
 
+### 2026-12-17 - CRM-EMBUDO-2-REGLAS: embudo de 8 estados (reglas por perfil, motivo y agenda)
+
+- Qué se hizo: se pasa el CRM a los 8 estados del embudo (`nuevo`, `asignado`, `en_seguimiento`,
+  `reunion_agendada`, `reunion_realizada`, `en_tramite`, `cerrado`, `perdido`) y se gobierna quién mueve un lead a qué
+  estado, sin pantalla nueva ni despliegue (solo merge; el selector de motivo y las columnas llegan en la tarea
+  siguiente).
+- Contrato de estados (`app/models/crm_states.py`): los códigos legacy ya no se aceptan al escribir, pero al mostrar,
+  filtrar o leer el historial equivalen a su estado nuevo: `sin_contacto -> asignado`, `ficha_generada ->
+  reunion_realizada`, `no_interesado`/`datos_erroneos`/`no_contactado -> perdido` y `pendiente -> nuevo`.
+- Reglas por perfil (`app/models/crm_transitions.py`): Coordinador sigue la máquina del embudo y pasa a Perdido desde
+  los cinco estados activos; Runner solo mueve leads suyos en `asignado`/`en_seguimiento`/`reunion_agendada` hacia
+  `en_seguimiento`/`reunion_agendada`/`perdido`; Socio mueve a cualquier estado salvo `asignado`. Reabrir un perdido
+  solo es posible hacia `en_seguimiento` y nunca si el motivo es `pidió no ser contactado`.
+- Motivo de pérdida: pasar a `perdido` exige uno de los seis motivos (los del CHECK de 014) y el detalle opcional
+  (máx. 300). Al salir de `perdido` se borran motivo y detalle del lead; quedan en la auditoría.
+- Agenda (AC-8): un lead en `en_tramite` que agenda, reagenda, cancela o marca realizada/no asistida sigue en
+  `en_tramite`; `cerrado` y `perdido` no admiten agendar.
+- El funnel ejecutivo suma cada código legacy a su equivalente (`app/services/executive_dashboard_service.py`).
+
 ### 2026-12-17 - CRM-EMBUDO-1: migración 014 revisada y cerrada, pendiente de aplicar en DEV
 
 - Qué quedó: `014_create_embudo_estados.sql` (motivo de pérdida con CHECK de los seis motivos y conversión de estados),
