@@ -2219,6 +2219,10 @@ a:focus-visible {
   --accent-strong: #0f766e;
   --accent-strong-hover: #115e59;
   --control-h: 40px;
+  /* Altura de chrome que el tablero Kanban descuenta del viewport para su
+     max-height (barra superior + cabecera de pagina + barra del tablero). Como
+     token para no dejar un tamano suelto en el componente (CRM-EMBUDO-3-AJUSTES, AC-1). */
+  --board-kanban-chrome: 220px;
   /* Tonos de chip: neutro, aviso, turquesa, informacion, pizarra, peligro */
   --tone-neutral-bg: var(--surface-muted);
   --tone-neutral-fg: var(--muted);
@@ -4341,7 +4345,7 @@ a.ev:focus-visible {
   /* Altura controlada (CRM-EMBUDO-3-AJUSTES, AC-1): el tablero no crece con la
      columna más larga, de modo que la barra horizontal queda siempre accesible
      sin bajar hasta el final del tablero. */
-  max-height: calc(100dvh - 220px);
+  max-height: calc(100dvh - var(--board-kanban-chrome));
   scrollbar-width: thin;
   /* position: relative contiene al .sr-only (position: absolute) de las tarjetas
      dentro de la zona con overflow-x: auto; sin esto, el .sr-only se posiciona

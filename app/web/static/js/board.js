@@ -546,9 +546,21 @@
 
   function closePerdidaDialog() {
     var dialog = perdidaDialog();
-    if (dialog && typeof dialog.close === "function") {
-      dialog.close();
+    if (!dialog) {
+      return;
     }
+    if (typeof dialog.close === "function") {
+      dialog.close();
+      return;
+    }
+    // Fallback para navegadores sin <dialog>.close(): cerrar quitando `open` y
+    // limpiar la referencia y el foco, igual que hace el evento 'close'
+    // (CRM-EMBUDO-3-AJUSTES, F-4).
+    dialog.removeAttribute("open");
+    var card = pendingPerdidaCard;
+    pendingPerdidaCard = null;
+    resetPerdidaDialog();
+    focusCard(card);
   }
 
   function confirmPerdida(card) {

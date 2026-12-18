@@ -68,6 +68,15 @@ def test_board_kanban_scroll_tiene_altura_controlada() -> None:
     assert "overflow-y: auto" in base[0]
 
 
+def test_board_kanban_scroll_max_height_usa_token_no_tamano_suelto() -> None:
+    """AC-1 (F-3): la altura del tablero se expresa con un token, no un px suelto."""
+    css = _css()
+    bloque = _bloque(css, ".board-kanban-scroll")
+    assert "max-height: calc(100dvh - var(--board-kanban-chrome))" in bloque
+    assert "--board-kanban-chrome: 220px" in css
+    assert "calc(100dvh - 220px)" not in css
+
+
 # --------------------------------------------------------------------------- #
 # AC-2: radios naturales y retorno del foco
 # --------------------------------------------------------------------------- #
@@ -88,6 +97,15 @@ def test_board_js_close_devuelve_foco_a_la_tarjeta() -> None:
     assert match is not None
     assert "pendingPerdidaCard" in match.group(0)
     assert "focusCard(card)" in match.group(0)
+
+
+def test_board_js_close_perdida_limpia_referencia_en_fallback_sin_close() -> None:
+    """AC-2 (F-4): sin <dialog>.close(), closePerdidaDialog limpia referencia y foco."""
+    body = _func_body(BOARD_JS.read_text(encoding="utf-8"), "closePerdidaDialog")
+    assert 'removeAttribute("open")' in body
+    assert "pendingPerdidaCard = null" in body
+    assert "resetPerdidaDialog()" in body
+    assert "focusCard(card)" in body
 
 
 # --------------------------------------------------------------------------- #

@@ -1524,6 +1524,11 @@ class SolicitudService:
         display_name = " ".join(str(author or "").strip().split()) or "Usuario"
         safe_comment = comment_text.replace("<", "&lt;").replace(">", "&gt;")
         safe_comment = neutralize_attachment_marks(safe_comment)
+        # Sin texto no se emite el salto de línea tras el encabezado: así una nota
+        # solo con adjuntos queda "[ts] autor\n[adjunto:...]" (un único bloque) y
+        # parse_lead_comments no parte el encabezado de sus marcas (CRM-EMBUDO-3-AJUSTES, AC-6).
+        if not safe_comment:
+            return f"[{timestamp}] {display_name}"
         return f"[{timestamp}] {display_name}\n{safe_comment}"
 
 
