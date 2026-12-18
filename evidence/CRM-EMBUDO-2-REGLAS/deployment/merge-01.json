@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-EMBUDO-2-REGLAS",
+  "created_at": "2026-12-17T19:27:31Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612171925-deployer-sup638ce8",
+  "pr_number": 217,
+  "reviewed_sha": "60ff5658a51670b07c144de1c41ac5b9fab5fc19",
+  "reviewed_tree": "0e6cb8f36833eb4524fa85aa6d9b456adb168be8",
+  "release_sha": "c8451bd8c0e2e6d56278ccbf8b53995b3e241cc1",
+  "release_tree": "0e6cb8f36833eb4524fa85aa6d9b456adb168be8",
+  "main_parent_sha": "886acfb7c7934401945aa70ae5688cc028b3ef4b",
+  "method": "squash",
+  "match_head_commit_used": true
+}

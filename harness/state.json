@@ -13,151 +13,19 @@
     "deployer": null
   },
   "worktrees": [],
-  "updated_at": "2026-12-17T14:36:03Z",
+  "updated_at": "2026-12-17T19:27:56Z",
   "last_transition": {
-    "at": "2026-12-17T14:36:03Z",
+    "at": "2026-12-17T19:27:56Z",
     "transition": "close",
     "event": "close",
     "from": "DONE",
     "to": "IDLE",
     "actor": "system",
     "runtime": "claude",
-    "session_id": "claude-202612171433-deployer-sup969962",
+    "session_id": "claude-202612171925-deployer-sup638ce8",
     "evidence": null
   },
   "history": [
-    {
-      "at": "2026-12-17T00:52:11Z",
-      "transition": "human_approve",
-      "event": "human_approve",
-      "from": "WAITING_HUMAN_APPROVAL",
-      "to": "DEPLOYING",
-      "actor": "human",
-      "runtime": null,
-      "session_id": null,
-      "evidence": "evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/approvals/approval-01.json"
-    },
-    {
-      "at": "2026-12-17T00:55:46Z",
-      "transition": "deploy_succeeded",
-      "event": "deploy_succeeded",
-      "from": "DEPLOYING",
-      "to": "VERIFYING",
-      "actor": "deployer",
-      "runtime": "claude",
-      "session_id": "claude-202612170052-deployer-sup8aed1c",
-      "evidence": "evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/deployment/deployment-01.json"
-    },
-    {
-      "at": "2026-12-17T02:05:19Z",
-      "transition": "verified",
-      "event": "verified",
-      "from": "VERIFYING",
-      "to": "DONE",
-      "actor": "deployer",
-      "runtime": "claude",
-      "session_id": "claude-202612170203-deployer-supd92261",
-      "evidence": "evidence/CRM-UI-8-CELULAR-Y-ADJUNTOS/deployment/verification-02.json"
-    },
-    {
-      "at": "2026-12-17T02:05:21Z",
-      "transition": "close",
-      "event": "close",
-      "from": "DONE",
-      "to": "IDLE",
-      "actor": "system",
-      "runtime": "claude",
-      "session_id": "claude-202612170203-deployer-supd92261",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-17T12:30:41Z",
-      "transition": "activate_task",
-      "event": "activate_task",
-      "from": "IDLE",
-      "to": "NEW",
-      "actor": "human",
-      "runtime": null,
-      "session_id": null,
-      "evidence": null
-    },
-    {
-      "at": "2026-12-17T12:55:09Z",
-      "transition": "start_development",
-      "event": "start_development",
-      "from": "NEW",
-      "to": "DEVELOPING",
-      "actor": "developer",
-      "runtime": "other",
-      "session_id": "other-202612171246-developer-supa6552a",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-17T13:18:29Z",
-      "transition": "submit_for_review",
-      "event": "submit_for_review",
-      "from": "DEVELOPING",
-      "to": "READY_FOR_REVIEW",
-      "actor": "developer",
-      "runtime": "other",
-      "session_id": "other-202612171246-developer-supa6552a",
-      "evidence": "evidence/CRM-EMBUDO-1-MIGRACION/developer/developer-01.json"
-    },
-    {
-      "at": "2026-12-17T13:19:37Z",
-      "transition": "start_review",
-      "event": "start_review",
-      "from": "READY_FOR_REVIEW",
-      "to": "REVIEWING",
-      "actor": "reviewer",
-      "runtime": "claude",
-      "session_id": "claude-202612171318-reviewer-supb16167",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-17T13:22:52Z",
-      "transition": "review_reject",
-      "event": "review_reject",
-      "from": "REVIEWING",
-      "to": "REVIEW_REJECTED",
-      "actor": "reviewer",
-      "runtime": "claude",
-      "session_id": "claude-202612171318-reviewer-supb16167",
-      "evidence": "evidence/CRM-EMBUDO-1-MIGRACION/reviewer/review-01.json"
-    },
-    {
-      "at": "2026-12-17T13:24:02Z",
-      "transition": "resume_development",
-      "event": "resume_development",
-      "from": "REVIEW_REJECTED",
-      "to": "DEVELOPING",
-      "actor": "developer",
-      "runtime": "other",
-      "session_id": "other-202612171323-developer-sup65da5b",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-17T13:45:08Z",
-      "transition": "submit_for_review",
-      "event": "submit_for_review",
-      "from": "DEVELOPING",
-      "to": "READY_FOR_REVIEW",
-      "actor": "developer",
-      "runtime": "other",
-      "session_id": "other-202612171323-developer-sup65da5b",
-      "evidence": "evidence/CRM-EMBUDO-1-MIGRACION/developer/developer-02.json"
-    },
-    {
-      "at": "2026-12-17T13:46:10Z",
-      "transition": "start_review",
-      "event": "start_review",
-      "from": "READY_FOR_REVIEW",
-      "to": "REVIEWING",
-      "actor": "reviewer",
-      "runtime": "claude",
-      "session_id": "claude-202612171345-reviewer-sup53f00d",
-      "evidence": null
-    },
     {
       "at": "2026-12-17T13:48:33Z",
       "transition": "review_reject",
@@ -244,6 +112,138 @@
       "actor": "system",
       "runtime": "claude",
       "session_id": "claude-202612171433-deployer-sup969962",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-17T15:55:34Z",
+      "transition": "activate_task",
+      "event": "activate_task",
+      "from": "IDLE",
+      "to": "NEW",
+      "actor": "human",
+      "runtime": null,
+      "session_id": null,
+      "evidence": null
+    },
+    {
+      "at": "2026-12-17T15:57:08Z",
+      "transition": "start_development",
+      "event": "start_development",
+      "from": "NEW",
+      "to": "DEVELOPING",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612171556-developer-sup9785d2",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-17T18:43:44Z",
+      "transition": "submit_for_review",
+      "event": "submit_for_review",
+      "from": "DEVELOPING",
+      "to": "READY_FOR_REVIEW",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612171828-developer-sup7ef89a",
+      "evidence": "evidence/CRM-EMBUDO-2-REGLAS/developer/developer-02.json"
+    },
+    {
+      "at": "2026-12-17T18:44:42Z",
+      "transition": "start_review",
+      "event": "start_review",
+      "from": "READY_FOR_REVIEW",
+      "to": "REVIEWING",
+      "actor": "reviewer",
+      "runtime": "claude",
+      "session_id": "claude-202612171843-reviewer-sup22cf7b",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-17T18:48:44Z",
+      "transition": "review_reject",
+      "event": "review_reject",
+      "from": "REVIEWING",
+      "to": "REVIEW_REJECTED",
+      "actor": "reviewer",
+      "runtime": "claude",
+      "session_id": "claude-202612171843-reviewer-sup22cf7b",
+      "evidence": "evidence/CRM-EMBUDO-2-REGLAS/reviewer/review-01.json"
+    },
+    {
+      "at": "2026-12-17T18:49:41Z",
+      "transition": "resume_development",
+      "event": "resume_development",
+      "from": "REVIEW_REJECTED",
+      "to": "DEVELOPING",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612171848-developer-sup96e23e",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-17T19:18:07Z",
+      "transition": "submit_for_review",
+      "event": "submit_for_review",
+      "from": "DEVELOPING",
+      "to": "READY_FOR_REVIEW",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612171911-developer-sup13bab6",
+      "evidence": "evidence/CRM-EMBUDO-2-REGLAS/developer/developer-03.json"
+    },
+    {
+      "at": "2026-12-17T19:18:54Z",
+      "transition": "start_review",
+      "event": "start_review",
+      "from": "READY_FOR_REVIEW",
+      "to": "REVIEWING",
+      "actor": "reviewer",
+      "runtime": "claude",
+      "session_id": "claude-202612171918-reviewer-sup31be5c",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-17T19:25:30Z",
+      "transition": "review_approve",
+      "event": "review_approve",
+      "from": "REVIEWING",
+      "to": "REVIEW_APPROVED",
+      "actor": "reviewer",
+      "runtime": "claude",
+      "session_id": "claude-202612171922-reviewer-sup1cf5bc",
+      "evidence": "evidence/CRM-EMBUDO-2-REGLAS/reviewer/review-02.json"
+    },
+    {
+      "at": "2026-12-17T19:26:44Z",
+      "transition": "start_merge",
+      "event": "start_merge",
+      "from": "REVIEW_APPROVED",
+      "to": "MERGING",
+      "actor": "deployer",
+      "runtime": "claude",
+      "session_id": "claude-202612171925-deployer-sup638ce8",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-17T19:27:52Z",
+      "transition": "merged_no_deploy",
+      "event": "merged",
+      "from": "MERGING",
+      "to": "DONE",
+      "actor": "deployer",
+      "runtime": "claude",
+      "session_id": "claude-202612171925-deployer-sup638ce8",
+      "evidence": "evidence/CRM-EMBUDO-2-REGLAS/deployment/merge-01.json"
+    },
+    {
+      "at": "2026-12-17T19:27:56Z",
+      "transition": "close",
+      "event": "close",
+      "from": "DONE",
+      "to": "IDLE",
+      "actor": "system",
+      "runtime": "claude",
+      "session_id": "claude-202612171925-deployer-sup638ce8",
       "evidence": null
     }
   ]

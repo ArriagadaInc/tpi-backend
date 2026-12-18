@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-2-REGLAS",
+  "created_at": "2026-12-17T19:25:16Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612171922-reviewer-sup1cf5bc",
+  "reviewed_sha": "60ff5658a51670b07c144de1c41ac5b9fab5fc19",
+  "reviewed_tree": "0e6cb8f36833eb4524fa85aa6d9b456adb168be8",
+  "pr_number": 217,
+  "ci": {
+    "run_id": "50132390967",
+    "conclusion": "success",
+    "head_sha": "60ff5658a51670b07c144de1c41ac5b9fab5fc19",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ],
+    "notes": "6/6 jobs PASS en el SHA exacto. PR OPEN y MERGEABLE; merge-base == origin/main 886acfb (al dia). Local en el worktree de revision: 194 pruebas unitarias de los archivos tocados PASS; ruff y black PASS."
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R4b",
+      "severity": "minor",
+      "file": "app/services/executive_dashboard_service.py:367-371; app/repositories/executive_dashboard_repository.py:724-735",
+      "summary": "R4 resuelto en su parte principal (los pasos origen==destino se descartan, con prueba). Queda la suma de bases: cada base es COUNT(DISTINCT id_lead) por estado_anterior, asi que un lead con historial que pase por sin_contacto y por asignado se cuenta dos veces al sumar en asignado (y la tasa podria pasar de 100%). La afirmacion de que cada lead aparece una sola vez solo esta en las assumptions de la evidencia, sin prueba ni comentario en el codigo. Afecta solo al historial legacy del dashboard ejecutivo.",
+      "required_action": "No bloqueante. En una tarea posterior, contar las bases por codigo agregado en la consulta (COUNT DISTINCT sobre el estado agregado) o documentar el limite en el codigo."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "file": "app/models/crm_transitions.py",
+      "summary": "Socio a perdido desde nuevo o cerrado: resuelto por decision humana registrada en progress/current.md (el Socio puede marcar perdido desde cualquier estado, con motivo). Sin cambios requeridos.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/models/crm_states.py:22-31 CRM_STATE_CONTRACT con los 8 estados en orden; app/services/solicitud_service.py:84 CRM_BOARD_INACTIVE_STATES={cerrado,perdido}; test_crm_states.py y test_crm_ui4_tablero_service.py PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/models/crm_states.py:58-79 alias de visualizacion/filtro (sin_contacto->asignado, ficha_generada->reunion_realizada, 3 legacy->perdido, pendiente->nuevo) y normalize_crm_state_for_write:149 solo acepta los 8; test_crm_states.py PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: app/models/crm_transitions.py:47-53 COORDINATOR_TRANSITIONS y validacion:150 (nuevo y cerrado sin salida, resto rechazado); test_crm_transitions.py permitidas/rechazadas PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: app/models/crm_transitions.py:17-29 seis motivos y detalle <=300, :56 PERDIDO_SOURCE_STATES, validate_perdida_payload:82, _validate_reopen:164 (pidio no ser contactado no vuelve, ni con Socio); test_crm_transitions.py y test_embudo_estado_tx.py::test_pasar_a_perdido_guarda_motivo_y_detalle_en_el_update PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: app/models/crm_transitions.py:32-46 origenes/destinos/prohibidos del Runner + advisor_scope bajo FOR UPDATE (solicitud_repository.py:1342-1348); test_crm_perfiles_rbac.py y test_crm_transitions.py PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: app/repositories/solicitud_repository.py:1327-1335 fuerza motivo/detalle a NULL si el destino no es perdido (R1 corregido server-side); reapertura solo a en_seguimiento (crm_transitions.py:164); test_embudo_estado_tx.py::test_reabrir_perdido_limpia_motivo_y_detalle_del_cliente y ::test_mover_no_perdido_con_motivo_en_formulario_lo_descarta capturan el UPDATE real y fallan sin la limpieza",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: solicitud_repository.py:1373-1392 audita cambio_estado_lead con _status_audit_detail:1420 (motivo y detalle solo hacia perdido); historial via crm_state_label; test_embudo_estado_tx.py::test_auditoria_hacia_perdido_incluye_motivo_y_detalle y ::test_auditoria_fuera_de_perdido_no_lleva_motivo_ni_detalle PASS",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-8: app/repositories/agenda_repository.py:279 _lead_estado_tras_agenda usado en :452,:529,:584,:675 (agendar, reagendar, cancelar, marcar); cerrado/perdido bloqueados (LEAD_INACTIVO_PARA_AGENDA); test_agenda_embudo_ac8.py::test_create_cita_en_tramite_conserva_en_tramite_en_el_repositorio ejercita create_cita y falla sin el cableado",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-9: tablero/ficha/export via CRM_STATE_CONTRACT y crm_state_filter_terms; funnel agrega legacy y descarta origen==destino (executive_dashboard_service.py:362-392, test_executive_dashboard_funnel_aggregation.py PASS); pruebas que fallan sin cada regla presentes (R2 resuelto); test_quality_gates sin crecimiento del baseline. Suma de bases legacy -> R4b minor",
+      "result": "PASS"
+    },
+    {
+      "name": "Restricciones: sin pantalla ni librerias nuevas; perdido sin motivo -> error claro (leads.py:949,1203 PerdidaValidationError); sin migraciones; docs/BITACORA.md:32 entrada de la tarea; sin AWS; no toca asignacion ni visibilidad por perfil",
+      "result": "PASS"
+    },
+    {
+      "name": "functional_compliance",
+      "result": "PASS"
+    },
+    {
+      "name": "layering (rutas -> SolicitudService -> SolicitudRepository; validacion repetida bajo candado FOR UPDATE)",
+      "result": "PASS"
+    },
+    {
+      "name": "maintainability",
+      "result": "PASS"
+    },
+    {
+      "name": "compatibility (codigos legacy legibles en visualizacion, filtro e historial)",
+      "result": "PASS"
+    },
+    {
+      "name": "scope_no_unrelated_changes (24 archivos vs origin/main, todos de la tarea; clase A sin mezcla)",
+      "result": "PASS"
+    },
+    {
+      "name": "documentation",
+      "result": "PASS"
+    },
+    {
+      "name": "pii_server_side / no_pii_in_html_for_restricted_roles (sin cambios de masking ni de visibilidad)",
+      "result": "PASS"
+    },
+    {
+      "name": "csrf_and_session (rutas POST existentes con CSRF intacto)",
+      "result": "PASS"
+    },
+    {
+      "name": "no_secrets_in_diff / safe_logging / authz_fail_closed",
+      "result": "PASS"
+    },
+    {
+      "name": "ci_green_exact_sha (run 50132390967, 6/6)",
+      "result": "PASS"
+    },
+    {
+      "name": "coverage_85 (job Tests del CI con --cov-fail-under=85)",
+      "result": "PASS"
+    },
+    {
+      "name": "tests_cover_acceptance_criteria / tests_validate_behavior_not_coverage / no_skipped_without_cause",
+      "result": "PASS"
+    },
+    {
+      "name": "migrations: no incluidas (usa columnas de 014 ya mergeada); no_rerun_005_006",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Cambia las reglas de todos los leads; solo se mergea (deploy_required=false): no desplegar hasta aplicar 014 en DEV y tener la pantalla de la tarea siguiente.",
+    "R4b: bases del funnel con historial legacy pueden contar dos veces un mismo lead (solo dashboard ejecutivo)."
+  ]
+}
