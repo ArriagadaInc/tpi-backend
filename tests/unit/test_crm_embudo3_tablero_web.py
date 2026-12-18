@@ -326,6 +326,9 @@ def test_ficha_ofrece_solo_los_destinos_del_lead() -> None:
     assert 'value="en_tramite"' not in body
     # Perdido es un destino posible: la ficha pide el motivo sin JavaScript.
     assert 'name="motivo_perdida"' in body
+    # El motivo y el detalle se agrupan para la mejora progresiva (AC-3).
+    assert "data-state-perdida-fields" in body
+    assert 'id="detalle_perdida"' in body
     # La opción por defecto es un placeholder sin valor (el estado actual), no un
     # destino real: guardar sin elegir no mueve el lead (R1).
     assert 'value="" selected' in body
@@ -391,9 +394,8 @@ def test_move_route_returns_new_move_targets() -> None:
     payload = response.json()
     assert payload["ok"] is True
     assert payload["estado_lead"] == "en_tramite"
-    # Desde «en_tramite» el socio puede fijar todo salvo asignado y el actual.
+    # Desde «en_tramite» el socio puede fijar todo salvo asignado, nuevo y el actual.
     assert payload["move_targets"] == [
-        "nuevo",
         "en_seguimiento",
         "reunion_agendada",
         "reunion_realizada",

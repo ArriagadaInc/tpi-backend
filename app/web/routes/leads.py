@@ -1602,20 +1602,22 @@ async def lead_comment_append(request: Request, lead_id: str):
         return response
 
     comment_text = str(form.get("new_comment") or "").strip()
-    if not comment_text:
-        return _comment_error_response(
-            request,
-            lead_id,
-            error_message="Debes ingresar una nota de seguimiento.",
-            status_code=400,
-        )
-
     files = _comment_extract_files(form, attachments_enabled)
     if len(files) > MAX_FILES_PER_NOTE:
         return _comment_error_response(
             request,
             lead_id,
             error_message="Superaste el maximo de 5 archivos.",
+            status_code=400,
+        )
+
+    # Un adjunto sin nota es válido (CRM-EMBUDO-3-AJUSTES, AC-6); solo se rechaza
+    # cuando faltan tanto la nota como los archivos.
+    if not comment_text and not files:
+        return _comment_error_response(
+            request,
+            lead_id,
+            error_message="Debes ingresar una nota de seguimiento.",
             status_code=400,
         )
 

@@ -216,6 +216,22 @@ def test_upload_success_appends_note_with_mark_and_audits() -> None:
     assert any(event["accion"] == "adjunto_subido" for event in audit)
 
 
+def test_upload_with_empty_note_is_allowed() -> None:
+    """Un adjunto sin nota es válido (CRM-EMBUDO-3-AJUSTES, AC-6)."""
+    client, repo, storage, audit = _client("ceo")
+    csrf = _csrf(client)
+    response = client.post(
+        f"/leads/{LEAD_ID}/comments",
+        data={"csrf_token": csrf, "new_comment": "", "return_to": "/leads"},
+        files=[("files", ("foto.png", _png(), "image/png"))],
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert len(storage.put_calls) == 1
+    assert "[adjunto:png:" in repo.comments[-1]
+    assert any(event["accion"] == "adjunto_subido" for event in audit)
+
+
 def test_upload_without_csrf_makes_no_s3_call() -> None:
     client, _, storage, audit = _client("ceo")
     response = client.post(

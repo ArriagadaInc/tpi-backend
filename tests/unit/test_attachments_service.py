@@ -169,6 +169,32 @@ def test_append_with_attachments_uploads_appends_and_audits() -> None:
     assert audit[0]["archivos_incrustados"] is False
 
 
+def test_append_with_attachments_and_empty_note_is_allowed() -> None:
+    """Un adjunto sin nota es válido (CRM-EMBUDO-3-AJUSTES, AC-6)."""
+    service, repo, storage, audit = _service()
+    updated = service.append_lead_comment_with_attachments(
+        LEAD_ID,
+        "",
+        [_pdf_attachment()],
+        actor=_user("ceo"),
+    )
+    assert updated is True
+    assert len(storage.put_calls) == 1
+    assert len(repo.comments) == 1
+    fragment = repo.comments[0][1]
+    assert "[adjunto:pdf:" in fragment
+    assert len(audit) == 1
+    assert audit[0]["accion"] == "adjunto_subido"
+
+
+def test_append_with_attachments_without_note_nor_files_is_rejected() -> None:
+    """Sin nota y sin archivos sigue rechazando (CRM-EMBUDO-3-AJUSTES, AC-6)."""
+    service, _repo, storage, _audit = _service()
+    with pytest.raises(ValueError):
+        service.append_lead_comment_with_attachments(LEAD_ID, "", [], actor=_user("ceo"))
+    assert storage.put_calls == []
+
+
 def test_append_with_embedded_files_pdf_marks_pdfe_and_audits_flag() -> None:
     service, repo, storage, audit = _service()
     embedded = ValidatedAttachment(

@@ -22,6 +22,23 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-18 - CRM-EMBUDO-3-AJUSTES: ajustes QA del tablero, ficha, regla Nuevo y adjuntos sin nota
+
+- Qué se hizo: correcciones de QA sobre el tablero del embudo (CRM-EMBUDO-3-TABLERO). El tablero pasa a tener altura
+  controlada (`max-height` + scroll interno) para que la barra horizontal quede siempre accesible sin bajar hasta el
+  final de la columna más larga; los radios del diálogo «Motivo de pérdida» conservan su tamaño natural y al cerrar con
+  Cancelar/Esc el foco vuelve a la tarjeta que abrió el diálogo; la columna de origen ya no se marca como no disponible
+  al arrastrar.
+- Regla Nuevo: ningún perfil (incluido ceo/cto y roles técnicos de escritura) puede mover un lead a `nuevo`; las tres
+  fuentes (`validate_transition`, `allowed_transition_targets` y `potential_target_states` en
+  `app/models/crm_transitions.py`) lo rechazan, conservando el no-op si el lead ya está en `nuevo`. La columna «Nuevo»
+  muestra «No disponible como destino» y no aparece en «Mover a…» ni en el selector de la ficha.
+- Ficha: `#motivo_perdida` y `#detalle_perdida` se muestran con JavaScript solo al elegir Perdido (mejora progresiva,
+  sin JavaScript siguen visibles) y la tarjeta `.perdida-summary` comparte padding con el resto de las tarjetas.
+- Adjuntos: en `/leads/{id}/comments` se aceptan adjuntos (PDF/PNG/JPEG) aunque la nota esté vacía; sigue rechazando si
+  faltan tanto nota como archivos. Sin cambios en validaciones, escaneo ni vista/descarga de adjuntos.
+- Sin migraciones de base de datos ni cambios de infraestructura/Docker/CI.
+
 ### 2026-12-18 - CRM-EMBUDO-3-TABLERO: pantalla del embudo (tablero, motivo y ficha)
 
 - Qué se hizo: el tablero muestra las 8 columnas del embudo (Cerrado y Perdido plegadas) y el movimiento de tarjetas

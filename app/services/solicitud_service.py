@@ -928,8 +928,10 @@ class SolicitudService:
         (``advisor``) may only set ``en_seguimiento``, ``reunion_agendada`` or
         ``perdido``; the Coordinador may set every non-terminal state except
         ``asignado`` and ``nuevo``; the Socios may set every state except
-        ``asignado``. The concrete transition is validated server-side against the
-        current state (``app.models.crm_transitions.validate_transition``).
+        ``asignado`` and ``nuevo`` (``nuevo`` is the initial state, never a
+        destination — CRM-EMBUDO-3-AJUSTES, AC-4). The concrete transition is
+        validated server-side against the current state
+        (``app.models.crm_transitions.validate_transition``).
         """
         role = actor.role if actor is not None else ""
         allowed = potential_target_states(role)
@@ -1116,7 +1118,7 @@ class SolicitudService:
             raise TypeError("actor must be an AuthenticatedUser")
         lead_id = self._normalize_uuid(id_lead, "lead")
         normalized_comment = self._normalize_follow_up_comment(comment_text)
-        if not normalized_comment:
+        if not normalized_comment and not attachments:
             raise ValueError("El comentario no puede estar vacio")
         if len(normalized_comment) > 1000:
             raise ValueError("El comentario excede la longitud permitida")
