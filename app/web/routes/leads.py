@@ -31,8 +31,14 @@ from app.attachments.validation import (
 )
 from app.auth.models import AuthenticatedUser, UserRole, is_superuser
 from app.database.errors import DatabaseAppError
-from app.models.crm_states import normalize_crm_state_for_display
-from app.models.crm_transitions import PerdidaValidationError
+from app.models.crm_states import CRM_STATE_CONTRACT, normalize_crm_state_for_display
+from app.models.crm_transitions import (
+    MOTIVO_NO_RECONTACTAR,
+    MOTIVOS_PERDIDA,
+    PerdidaValidationError,
+    allowed_transition_targets,
+    normalize_motivo_perdida,
+)
 from app.models.lead_assignment import (
     LeadAssignmentConflictError,
     LeadAssignmentValidationError,
@@ -544,6 +550,72 @@ def _attach_active_meeting_flags(cards: list[Any], request: Request) -> None:
             card["tiene_reunion_vigente"] = True
 
 
+def _move_targets_for_lead(
+    user: AuthenticatedUser | None, estado_lead: Any, motivo_perdida: Any
+) -> list[str]:
+    """Destinos permitidos para este perfil y lead, en el orden del embudo.
+
+    Sale de ``allowed_transition_targets`` (unica fuente de las reglas); ni las
+    plantillas ni el JavaScript duplican las transiciones (CRM-EMBUDO-3-TABLERO).
+    """
+    role = user.role if user is not None else ""
+    estado = normalize_crm_state_for_display(estado_lead)
+    motivo = normalize_motivo_perdida(motivo_perdida)
+    allowed = allowed_transition_targets(role, estado, motivo)
+    return [estado for estado in CRM_STATE_CONTRACT if estado in allowed]
+
+
+def _attach_card_move_targets(cards: list[Any], user: AuthenticatedUser | None) -> list[Any]:
+    """Enriquece cada tarjeta con sus destinos, estado canonico y motivo normalizado."""
+    for card in cards:
+        if not isinstance(card, dict):
+            continue
+        estado_canonical = normalize_crm_state_for_display(card.get("estado_lead"))
+        motivo = normalize_motivo_perdida(card.get("motivo_perdida"))
+        card["estado_canonical"] = estado_canonical
+        card["motivo_perdida"] = motivo
+        card["is_no_recontact"] = motivo == MOTIVO_NO_RECONTACTAR
+        card["move_targets"] = _move_targets_for_lead(user, estado_canonical, motivo)
+    return cards
+
+
+def _detail_transition_context(
+    user: AuthenticatedUser | None, selected_lead: Any
+) -> dict[str, Any]:
+    """Contexto de transicion de la ficha: estado canonico, motivo/detalle y destinos."""
+    estado = normalize_crm_state_for_display(
+        (selected_lead or {}).get("estado_lead") if selected_lead else None
+    )
+    motivo = normalize_motivo_perdida(
+        (selected_lead or {}).get("motivo_perdida") if selected_lead else None
+    )
+    detalle = normalize_motivo_perdida(
+        (selected_lead or {}).get("detalle_perdida") if selected_lead else None
+    )
+    return {
+        "selected_lead_state_canonical": estado,
+        "selected_lead_motivo_perdida": motivo,
+        "selected_lead_detalle_perdida": detalle,
+        "selected_lead_is_no_recontact": motivo == MOTIVO_NO_RECONTACTAR,
+        "lead_transition_options": _move_targets_for_lead(user, estado, motivo),
+        "motivos_perdida": list(MOTIVOS_PERDIDA),
+    }
+
+
+def _tablero_move_success_payload(
+    user: AuthenticatedUser, estado_lead: str, motivo_perdida: str | None
+) -> dict[str, Any]:
+    """Respuesta de exito de ``/leads/tablero/{id}/mover`` con los nuevos destinos."""
+    new_state = normalize_crm_state_for_display(estado_lead)
+    new_motivo = normalize_motivo_perdida(motivo_perdida) if new_state == "perdido" else None
+    return {
+        "ok": True,
+        "estado_lead": new_state,
+        "motivo_perdida": new_motivo,
+        "move_targets": _move_targets_for_lead(user, new_state, new_motivo),
+    }
+
+
 def _resolve_tablero_data(request: Request) -> dict[str, Any]:
     """Resolve the read-only Kanban board context from the same filters as the list."""
     service = _resolve_service(request)
@@ -571,13 +643,14 @@ def _resolve_tablero_data(request: Request) -> dict[str, Any]:
     columns: list[dict[str, Any]] = []
     for column in result["columns"]:
         cards = _attach_card_detail_urls(column["cards"], return_to_url)
+        _attach_active_meeting_flags(cards, request)
+        cards = _attach_card_move_targets(cards, user)
         item = {**column, "cards": cards}
         if column["has_more"]:
             item["more_url"] = _build_query_url(
                 "/leads/tablero/columna",
                 {**current_query, "estado": column["estado"], "offset": len(cards)},
             )
-        _attach_active_meeting_flags(cards, request)
         columns.append(item)
     return {
         "columns": columns,
@@ -586,6 +659,7 @@ def _resolve_tablero_data(request: Request) -> dict[str, Any]:
         # refleja exactamente lo que el servicio permite y nunca inventa reglas.
         "can_move": _can_write(user),
         "move_states": service.get_crm_estado_lead_options_for_update(actor=user),
+        "motivos_perdida": list(MOTIVOS_PERDIDA),
         "csrf_token": _get_csrf_token(request),
     }
 
@@ -625,6 +699,7 @@ def _resolve_tablero_columna_data(request: Request) -> dict[str, Any]:
     return_to_url = _board_return_url(current_query)
     cards = _attach_card_detail_urls(result["cards"], return_to_url)
     _attach_active_meeting_flags(cards, request)
+    cards = _attach_card_move_targets(cards, user)
     return {
         "estado": result["estado"],
         "cards": cards,
@@ -776,7 +851,7 @@ def _resolve_detail_context(
     if selected_lead is None:
         selected_lead = service.get_solicitud_detalle_masked(lead_id, user=user)
 
-    state_options = service.get_crm_estado_lead_options_for_update(actor=user)
+    transition_context = _detail_transition_context(user, selected_lead)
     can_assign = bool(user and service.can_assign_lead(user))
     parsed_comments = parse_lead_comments(
         (selected_lead or {}).get("comentarios") if selected_lead else None
@@ -814,10 +889,7 @@ def _resolve_detail_context(
         "can_delete_attachments": user is not None and service.can_view_full_pii(user),
         "selected_lead": selected_lead,
         "selected_lead_id": lead_id,
-        "selected_lead_state_canonical": normalize_crm_state_for_display(
-            (selected_lead or {}).get("estado_lead") if selected_lead else None
-        ),
-        "lead_status_options": state_options,
+        **transition_context,
         "assignment_asesores": (
             service.get_asesores_disponibles_para_asignacion() if can_assign else []
         ),
@@ -960,7 +1032,10 @@ async def lead_tablero_move(request: Request, lead_id: str):
             status_code=404,
         )
 
-    return JSONResponse({"ok": True})
+    # El cliente actualiza el menu y el arrastre sin recargar con los destinos que
+    # quedan permitidos desde el nuevo estado; el servidor sigue siendo la unica
+    # fuente de las reglas (CRM-EMBUDO-3-TABLERO, AC-2/AC-3).
+    return JSONResponse(_tablero_move_success_payload(user, estado_lead, motivo_perdida))
 
 
 @router.get("/leads/clear", response_class=HTMLResponse)

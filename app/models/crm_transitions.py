@@ -178,3 +178,44 @@ def potential_target_states(role: str) -> frozenset[str]:
         )
     # Socio y roles técnicos: todo salvo asignado (que es solo por asignación).
     return frozenset(state for state in CRM_STATE_CONTRACT if state != "asignado")
+
+
+def allowed_transition_targets(
+    role: str,
+    current_state: str | None,
+    current_motivo_perdida: str | None = None,
+) -> frozenset[str]:
+    """Destination states the server would accept for this role and current state.
+
+    Espeja exactamente :func:`validate_transition` y es la unica fuente que usan las
+    vistas (tablero y ficha) para ofrecer solo los destinos validos por perfil,
+    estado y motivo; ni las plantillas ni el JavaScript reimplementan las reglas.
+    ``asignado`` (solo por asignacion) y el estado actual (no-op) nunca se incluyen.
+    """
+    if current_state is None:
+        return frozenset()
+
+    if role == "advisor":
+        if current_state in RUNNER_SOURCE_STATES:
+            return RUNNER_TARGET_STATES - {current_state}
+        return frozenset()
+
+    if role == "coordinator":
+        if current_state == "perdido":
+            if current_motivo_perdida == MOTIVO_NO_RECONTACTAR:
+                return frozenset()
+            return frozenset({"en_seguimiento"})
+        targets = set(COORDINATOR_TRANSITIONS.get(current_state, frozenset()))
+        if current_state in PERDIDO_SOURCE_STATES:
+            targets.add("perdido")
+        targets.discard(current_state)
+        return frozenset(targets)
+
+    # Socio (ceo/cto) y roles técnicos de escritura: cualquier destino salvo asignado
+    # y el actual; al salir de perdido solo se reabre a en_seguimiento y nunca si
+    # pidió no ser contactado (AC-6/AC-4).
+    if current_state == "perdido":
+        if current_motivo_perdida == MOTIVO_NO_RECONTACTAR:
+            return frozenset()
+        return frozenset({"en_seguimiento"})
+    return frozenset(CRM_STATE_CONTRACT) - {"asignado", current_state}

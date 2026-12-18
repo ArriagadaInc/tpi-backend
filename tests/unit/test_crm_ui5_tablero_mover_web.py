@@ -273,7 +273,7 @@ def test_move_runner_allowed_state_is_200() -> None:
     csrf = _csrf_from_detail(client, LEAD_ID)
     response = _move(client, LEAD_ID, estado="en_seguimiento", csrf=csrf)
     assert response.status_code == 200
-    assert response.json() == {"ok": True}
+    assert response.json()["ok"] is True
     assert repo.status_calls[-1]["advisor_scope"] == ADVISOR_ID
 
 
@@ -356,7 +356,7 @@ def test_move_coordinator_targets_are_role_aware() -> None:
         follow_redirects=False,
     )
     assert con_motivo.status_code == 200
-    assert con_motivo.json() == {"ok": True}
+    assert con_motivo.json()["ok"] is True
 
     # El resto de destinos válidos del Coordinador responde 200.
     for state in (
@@ -368,7 +368,7 @@ def test_move_coordinator_targets_are_role_aware() -> None:
     ):
         response = _move(client, LEAD_ID, estado=state, csrf=csrf)
         assert response.status_code == 200, state
-        assert response.json() == {"ok": True}
+        assert response.json()["ok"] is True
 
 
 def test_move_socio_targets_are_role_aware() -> None:
@@ -392,7 +392,7 @@ def test_move_socio_targets_are_role_aware() -> None:
             continue
         response = _move(client, LEAD_ID, estado=state, csrf=csrf)
         assert response.status_code == 200, state
-        assert response.json() == {"ok": True}
+        assert response.json()["ok"] is True
 
 
 # ---------------------------------------------------------------------------
@@ -416,7 +416,16 @@ def _board_card() -> dict[str, Any]:
 
 class _FakeBoardService:
     def __init__(self, move_states: list[str] | None = None) -> None:
-        self.move_states = move_states or ["nuevo", "cerrado"]
+        # Rol socio por defecto: todo salvo «asignado» (solo por asignación).
+        self.move_states = move_states or [
+            "nuevo",
+            "en_seguimiento",
+            "reunion_agendada",
+            "reunion_realizada",
+            "en_tramite",
+            "cerrado",
+            "perdido",
+        ]
 
     def get_crm_tablero(self, **kwargs: Any) -> dict[str, Any]:
         columns = []
@@ -470,16 +479,22 @@ def test_tablero_writer_renders_move_controls() -> None:
     assert 'data-csrf="' in body
     assert "Mover a…" in body
     assert 'draggable="true"' in body
-    # La columna «en_seguimiento» (estado permitido por el fake) recibe tarjetas.
-    assert 'data-estado="nuevo" data-can-drop="true"' in body
+    # La tarjeta (socio, «en_seguimiento») lleva sus destinos permitidos renderizados
+    # por el servidor; nunca incluye «asignado» ni el estado actual.
+    assert (
+        'data-move-targets="nuevo,reunion_agendada,reunion_realizada,en_tramite,cerrado,perdido"'
+        in body
+    )
 
 
 def test_tablero_asignado_column_is_not_droppable() -> None:
     client = _board_client(_FakeBoardService())
     body = client.get("/leads/tablero").text
 
-    # «asignado» nunca está en move_states, así que su columna no habilita el drop.
-    assert 'data-estado="asignado" data-can-drop="true"' not in body
+    # «asignado» nunca es destino: su columna se marca como bloqueada y la tarjeta
+    # no lo lleva entre sus destinos.
+    assert re.search(r'<div class="[^"]*board-col-blocked[^"]*" data-estado="asignado"', body)
+    assert 'data-move-to="asignado"' not in body
 
 
 def test_tablero_readonly_has_no_move_controls() -> None:
@@ -489,7 +504,7 @@ def test_tablero_readonly_has_no_move_controls() -> None:
     assert 'data-can-move="false"' in body
     assert "Mover a…" not in body
     assert 'draggable="true"' not in body
-    assert 'data-can-drop="true"' not in body
+    assert "data-move-targets=" not in body
 
 
 # ---------------------------------------------------------------------------

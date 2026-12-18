@@ -88,25 +88,55 @@
 
     {% include "reunion_card.html" %}
 
+    {% if selected_lead_state_canonical == 'perdido' %}
+      <section class="card perdida-summary" aria-label="Motivo de pérdida">
+        <div class="card-head-row">
+          <h3>Motivo de pérdida</h3>
+        </div>
+        <p class="perdida-summary-motivo"><strong>{{ selected_lead_motivo_perdida or '—' }}</strong></p>
+        {% if selected_lead_detalle_perdida %}
+          <p class="perdida-summary-detalle">{{ selected_lead_detalle_perdida }}</p>
+        {% endif %}
+        {% if selected_lead_is_no_recontact %}
+          <p class="perdida-summary-alerta">No se vuelve a abrir</p>
+        {% endif %}
+      </section>
+    {% endif %}
+
     {% if can_write %}
       <section class="state-control-bar card" aria-label="Cambio de estado">
         <div class="state-info">
           <span class="state-label">Estado actual</span>
           <strong>{{ selected_lead.estado_lead|crm_state_label }}</strong>
         </div>
-        <form class="state-action-group" method="post" action="/leads/{{ selected_lead_id }}/status">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="return_to" value="{{ return_to_url or '/leads' }}">
-          <label class="sr-only" for="estado_lead">Cambiar estado</label>
-          <select id="estado_lead" name="estado_lead" class="select-compact">
-            {% for estado in lead_status_options %}
-              <option value="{{ estado }}" {% if selected_lead_state_canonical == estado %}selected{% endif %}>
-                {{ estado|crm_state_label }}
-              </option>
-            {% endfor %}
-          </select>
-          <button class="btn-save-state" type="submit">Guardar estado</button>
-        </form>
+        {# Sin destinos permitidos (p. ej. «pidió no ser contactado») no hay formulario
+           de cambio (CRM-EMBUDO-3-TABLERO, AC-7). Los destinos salen del servidor. #}
+        {% if lead_transition_options %}
+          <form class="state-action-group" method="post" action="/leads/{{ selected_lead_id }}/status">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="return_to" value="{{ return_to_url or '/leads' }}">
+            <label class="sr-only" for="estado_lead">Cambiar estado</label>
+            <select id="estado_lead" name="estado_lead" class="select-compact">
+              {% for estado in lead_transition_options %}
+                <option value="{{ estado }}">{{ estado|crm_state_label }}</option>
+              {% endfor %}
+            </select>
+            {# Sin JavaScript: el motivo se pide siempre que Perdido sea un destino
+               posible; el servidor lo exige solo al pasar a Perdido (AC-7). #}
+            {% if 'perdido' in lead_transition_options %}
+              <label class="sr-only" for="motivo_perdida">Motivo de pérdida</label>
+              <select id="motivo_perdida" name="motivo_perdida" class="select-compact">
+                <option value="">Motivo de pérdida…</option>
+                {% for motivo in motivos_perdida %}
+                  <option value="{{ motivo }}">{{ motivo }}</option>
+                {% endfor %}
+              </select>
+              <label class="sr-only" for="detalle_perdida">Detalle (opcional)</label>
+              <input id="detalle_perdida" name="detalle_perdida" maxlength="300" placeholder="Detalle (opcional)">
+            {% endif %}
+            <button class="btn-save-state" type="submit">Guardar estado</button>
+          </form>
+        {% endif %}
       </section>
     {% endif %}
 

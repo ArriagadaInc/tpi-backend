@@ -22,6 +22,22 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-18 - CRM-EMBUDO-3-TABLERO: pantalla del embudo (tablero, motivo y ficha)
+
+- Qué se hizo: el tablero muestra las 8 columnas del embudo (Cerrado y Perdido plegadas) y el movimiento de tarjetas
+  usa las mismas reglas del servidor: «Mover a…» y el arrastre solo aceptan destinos permitidos para el perfil, el
+  estado y el motivo de cada tarjeta. Pasar a Perdido abre un diálogo nativo con los seis motivos (detalle opcional de
+  hasta 300 con «otro»); confirmar sin motivo está deshabilitado, y Cancelar/Esc no llaman al servidor. La ficha
+  ofrece solo los destinos del lead, pide el motivo sin JavaScript y un lead perdido muestra motivo y detalle.
+- Un lead perdido con «pidió no ser contactado» muestra «No se vuelve a abrir» y no se puede mover ni desde el tablero
+  ni desde la ficha.
+- Reglas: los destinos salen de `app/models/crm_transitions.py` (`allowed_transition_targets`), única fuente; ni las
+  plantillas ni `board.js` reimplementan las transiciones. El movimiento devuelve los nuevos destinos para actualizar
+  la tarjeta sin recargar.
+- La agenda ya usa los estados nuevos: `cerrado` y `perdido` no agendan.
+- Pendiente del humano: aplicar la migración 014 en AWS DEV antes de desplegar (esta tarea publica también las reglas
+  de CRM-EMBUDO-2).
+
 ### 2026-12-17 - CRM-EMBUDO-2: reglas del embudo mergeadas (sin despliegue)
 
 - Qué quedó: los 8 estados del embudo, quién mueve a cuál según el perfil, motivo obligatorio al pasar a Perdido, reapertura

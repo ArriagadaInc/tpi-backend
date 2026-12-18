@@ -52,7 +52,16 @@ def _board_card() -> dict[str, Any]:
 
 class _FakeBoardService:
     def __init__(self, move_states: list[str] | None = None) -> None:
-        self.move_states = move_states or ["nuevo", "cerrado"]
+        # Rol socio por defecto: todo salvo «asignado» (solo por asignación).
+        self.move_states = move_states or [
+            "nuevo",
+            "en_seguimiento",
+            "reunion_agendada",
+            "reunion_realizada",
+            "en_tramite",
+            "cerrado",
+            "perdido",
+        ]
 
     def get_crm_tablero(self, **kwargs: Any) -> dict[str, Any]:
         columns = []
@@ -160,8 +169,8 @@ def test_tablero_columnas_bloqueadas_tienen_marca_y_nota() -> None:
     assert re.search(
         r'<div class="[^"]*board-col-blocked[^"]*" data-estado="asignado"', body
     ), "la columna asignado debe renderizarse como bloqueada"
-    # «nuevo» sí es destino: no lleva la marca de bloqueada.
-    assert 'data-estado="nuevo" data-can-drop="true"' in body
+    # «nuevo» sí es destino de la tarjeta (socio desde «en_seguimiento»).
+    assert 'data-move-to="nuevo"' in body
 
 
 def test_tablero_solo_lectura_no_marca_columnas_bloqueadas() -> None:
@@ -238,11 +247,12 @@ def _func_named(name: str) -> str:
     return _func_body(BOARD_JS.read_text(encoding="utf-8"), name)
 
 
-def test_board_js_sync_card_move_menu_no_reagrega_estado_sin_drop() -> None:
-    """F-2: el estado de origen solo vuelve al menú si su columna admite drop."""
-    body = _func_named("syncCardMoveMenu")
-    assert 'getAttribute("data-can-drop") === "true"' in body
-    assert "findColumn(previousEstado)" in body
+def test_board_js_rebuild_card_move_menu_usa_los_destinos_del_servidor() -> None:
+    """El menú se reconstruye con los destinos que devuelve el servidor tras mover."""
+    body = _func_named("rebuildCardMoveMenu")
+    assert 'setAttribute("data-move-targets"' in body
+    assert "lead-board-card-move-option" in body
+    assert "columnTitle(column)" in body
 
 
 def test_board_js_handle_move_avisa_si_hay_reunion_vigente() -> None:

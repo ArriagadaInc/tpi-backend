@@ -8,6 +8,7 @@ from app.models.crm_transitions import (
     MOTIVO_NO_RECONTACTAR,
     MOTIVOS_PERDIDA,
     PerdidaValidationError,
+    allowed_transition_targets,
     potential_target_states,
     validate_perdida_payload,
     validate_transition,
@@ -223,3 +224,65 @@ def test_potential_target_states_por_perfil() -> None:
     assert "perdido" in potential_target_states("coordinator")
     assert "nuevo" in potential_target_states("ceo")
     assert "asignado" not in potential_target_states("ceo")
+
+
+# --------------------------------------------------------------------------- #
+# Destinos permitidos por estado (espejo de validate_transition) para la UI
+# --------------------------------------------------------------------------- #
+
+
+def test_allowed_transition_targets_runner() -> None:
+    assert allowed_transition_targets("advisor", "asignado") == {
+        "en_seguimiento",
+        "reunion_agendada",
+        "perdido",
+    }
+    assert allowed_transition_targets("advisor", "en_seguimiento") == {
+        "reunion_agendada",
+        "perdido",
+    }
+    # Fuera del alcance del runner no hay destinos.
+    assert allowed_transition_targets("advisor", "nuevo") == frozenset()
+    assert allowed_transition_targets("advisor", "cerrado") == frozenset()
+    assert allowed_transition_targets("advisor", "perdido") == frozenset()
+
+
+def test_allowed_transition_targets_coordinator() -> None:
+    assert allowed_transition_targets("coordinator", "asignado") == {
+        "en_seguimiento",
+        "reunion_agendada",
+        "perdido",
+    }
+    assert allowed_transition_targets("coordinator", "en_tramite") == {"cerrado", "perdido"}
+    assert allowed_transition_targets("coordinator", "cerrado") == frozenset()
+    assert allowed_transition_targets("coordinator", "nuevo") == frozenset()
+    # Reapertura de un lead perdido.
+    assert allowed_transition_targets("coordinator", "perdido", "otro") == {"en_seguimiento"}
+    assert (
+        allowed_transition_targets("coordinator", "perdido", MOTIVO_NO_RECONTACTAR) == frozenset()
+    )
+
+
+def test_allowed_transition_targets_socio() -> None:
+    # El socio puede fijar todo salvo asignado y el estado actual.
+    all_states = {
+        "nuevo",
+        "asignado",
+        "en_seguimiento",
+        "reunion_agendada",
+        "reunion_realizada",
+        "en_tramite",
+        "cerrado",
+        "perdido",
+    }
+    assert allowed_transition_targets("ceo", "nuevo") == all_states - {"asignado", "nuevo"}
+    # Reapertura de un lead perdido.
+    assert allowed_transition_targets("ceo", "perdido", "otro") == {"en_seguimiento"}
+    assert allowed_transition_targets("cto", "perdido", MOTIVO_NO_RECONTACTAR) == frozenset()
+
+
+def test_allowed_transition_targets_nunca_incluye_asignado_ni_actual() -> None:
+    for role in ("advisor", "coordinator", "ceo", "cto", "tester", "operations", "admin"):
+        targets = allowed_transition_targets(role, "en_seguimiento", None)
+        assert "asignado" not in targets, role
+        assert "en_seguimiento" not in targets, role
