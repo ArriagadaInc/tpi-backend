@@ -546,10 +546,21 @@
 
   function closePerdidaDialog() {
     var dialog = perdidaDialog();
-    if (dialog && typeof dialog.close === "function") {
-      dialog.close();
+    if (!dialog) {
+      return;
     }
+    if (typeof dialog.close === "function") {
+      dialog.close();
+      return;
+    }
+    // Fallback para navegadores sin <dialog>.close(): cerrar quitando `open` y
+    // limpiar la referencia y el foco, igual que hace el evento 'close'
+    // (CRM-EMBUDO-3-AJUSTES, F-4).
+    dialog.removeAttribute("open");
+    var card = pendingPerdidaCard;
     pendingPerdidaCard = null;
+    resetPerdidaDialog();
+    focusCard(card);
   }
 
   function confirmPerdida(card) {
@@ -666,10 +677,17 @@
 
   // Marca durante el arrastre las columnas que no son destino válido para esta
   // tarjeta (CRM-EMBUDO-3-TABLERO, AC-3): se ven no disponibles y no aceptan.
+  // La columna de origen nunca se marca como no disponible (CRM-EMBUDO-3-AJUSTES,
+  // AC-5): soltar en la propia columna es un no-op, no un destino rechazado.
   function markDropTargetsForCard(card) {
     var columns = boardRoot() ? boardRoot().querySelectorAll(".board-col") : [];
+    var source = card.closest(".board-col");
     for (var index = 0; index < columns.length; index += 1) {
       var column = columns[index];
+      if (column === source) {
+        column.classList.remove("board-col-no-drop");
+        continue;
+      }
       if (columnAccepts(card, column)) {
         column.classList.remove("board-col-no-drop");
       } else {
@@ -802,19 +820,27 @@
   });
 
   // ``cancel`` y ``close`` de <dialog> no burbujean: se escuchan en fase de captura
-  // para que Esc cierre el diálogo y limpie ``pendingPerdidaCard`` (AC-5).
+  // para que Esc cierre el diálogo y limpie ``pendingPerdidaCard`` (AC-5). El cierre
+  // y el retorno del foco se resuelven en 'close', que el navegador dispara justo
+  // después de 'cancel' al cerrar con Esc.
   global.document.addEventListener("cancel", function (event) {
     var target = event.target;
     if (target && target.id === "perdida-dialog") {
-      pendingPerdidaCard = null;
+      // Nada que limpiar aquí: 'close' se encarga del cleanup y del foco.
     }
   }, true);
 
   global.document.addEventListener("close", function (event) {
     var target = event.target;
     if (target && target.id === "perdida-dialog") {
+      var card = pendingPerdidaCard;
       pendingPerdidaCard = null;
       resetPerdidaDialog();
+      // AC-2 (CRM-EMBUDO-3-AJUSTES): al cerrar con Cancelar o Esc sin confirmar,
+      // el foco vuelve a la tarjeta que abrió el diálogo; el <dialog> nativo no
+      // puede devolverlo al botón «Mover a…» porque ese menú quedó cerrado
+      // (display: none).
+      focusCard(card);
     }
   }, true);
 

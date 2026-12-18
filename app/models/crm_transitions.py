@@ -102,8 +102,9 @@ def validate_transition(
     """Validate a lead state transition for the acting role.
 
     Raises ``ValueError`` (domain rule) or ``PermissionError`` (role limitation).
-    ``asignado`` is rejected here as well as upstream (assignment-only). A no-op
-    (target == current) is always accepted.
+    ``asignado`` is rejected here as well as upstream (assignment-only); ``nuevo``
+    is the initial state, never a destination (CRM-EMBUDO-3-AJUSTES, AC-4). A no-op
+    (target == current) is always accepted, so a lead already in ``nuevo`` stays.
     """
     if target_state == "asignado":
         raise ValueError(
@@ -159,6 +160,9 @@ def _validate_permissive(
 ) -> None:
     if current_state == "perdido":
         _validate_reopen(target_state, current_motivo_perdida)
+        return
+    if target_state == "nuevo":
+        raise ValueError("El estado nuevo no es un destino valido")
 
 
 def _validate_reopen(target_state: str, current_motivo_perdida: str | None) -> None:
@@ -176,8 +180,9 @@ def potential_target_states(role: str) -> frozenset[str]:
         return frozenset(
             state for state in CRM_STATE_CONTRACT if state not in {"asignado", "nuevo"}
         )
-    # Socio y roles técnicos: todo salvo asignado (que es solo por asignación).
-    return frozenset(state for state in CRM_STATE_CONTRACT if state != "asignado")
+    # Socio y roles técnicos: todo salvo asignado (solo por asignación) y nuevo
+    # (estado inicial, nunca destino) — CRM-EMBUDO-3-AJUSTES, AC-4.
+    return frozenset(state for state in CRM_STATE_CONTRACT if state not in {"asignado", "nuevo"})
 
 
 def allowed_transition_targets(
@@ -190,7 +195,8 @@ def allowed_transition_targets(
     Espeja exactamente :func:`validate_transition` y es la unica fuente que usan las
     vistas (tablero y ficha) para ofrecer solo los destinos validos por perfil,
     estado y motivo; ni las plantillas ni el JavaScript reimplementan las reglas.
-    ``asignado`` (solo por asignacion) y el estado actual (no-op) nunca se incluyen.
+    ``asignado`` (solo por asignacion), ``nuevo`` (estado inicial, nunca destino) y
+    el estado actual (no-op) nunca se incluyen.
     """
     if current_state is None:
         return frozenset()
@@ -212,10 +218,10 @@ def allowed_transition_targets(
         return frozenset(targets)
 
     # Socio (ceo/cto) y roles técnicos de escritura: cualquier destino salvo asignado
-    # y el actual; al salir de perdido solo se reabre a en_seguimiento y nunca si
-    # pidió no ser contactado (AC-6/AC-4).
+    # y el actual; ``nuevo`` tampoco es destino (estado inicial). Al salir de perdido
+    # solo se reabre a en_seguimiento y nunca si pidió no ser contactado (AC-6/AC-4).
     if current_state == "perdido":
         if current_motivo_perdida == MOTIVO_NO_RECONTACTAR:
             return frozenset()
         return frozenset({"en_seguimiento"})
-    return frozenset(CRM_STATE_CONTRACT) - {"asignado", current_state}
+    return frozenset(CRM_STATE_CONTRACT) - {"asignado", "nuevo", current_state}

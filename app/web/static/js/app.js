@@ -46,6 +46,25 @@ document.addEventListener("htmx:responseError", () => {
   showToast("No se pudo actualizar la vista de leads");
 });
 
+// Ficha del lead (mejora progresiva, CRM-EMBUDO-3-AJUSTES AC-3): el motivo y el
+// detalle de pérdida solo se muestran con JavaScript cuando el selector de estado
+// apunta a Perdido. Sin JavaScript el contenedor no recibe .is-js y ambos campos
+// quedan visibles y funcionan.
+function setupEstadoLeadPerdidaFields() {
+  const select = document.getElementById("estado_lead");
+  const fields = document.querySelector("[data-state-perdida-fields]");
+  if (!select || !fields) {
+    return;
+  }
+  fields.classList.add("is-js");
+  const sync = () => {
+    fields.classList.toggle("is-visible", select.value === "perdido");
+  };
+  select.addEventListener("change", sync);
+  sync();
+}
+setupEstadoLeadPerdidaFields();
+
 // Fallback del adjunto en imagen (antes un onerror inline, bloqueado por la CSP
 // script-src 'self'): si la imagen no carga, se oculta y se muestra el aviso.
 document.addEventListener(

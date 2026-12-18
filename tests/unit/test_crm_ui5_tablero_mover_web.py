@@ -377,6 +377,8 @@ def test_move_socio_targets_are_role_aware() -> None:
     csrf = _csrf_from_detail(client, LEAD_ID)
 
     assert _move(client, LEAD_ID, estado="asignado", csrf=csrf).status_code == 400
+    # «nuevo» no es destino para ningún perfil, tampoco para el Socio (AC-4).
+    assert _move(client, LEAD_ID, estado="nuevo", csrf=csrf).status_code == 403
 
     # Pasar a perdido sin motivo da un error claro (400).
     sin_motivo = client.post(
@@ -386,9 +388,9 @@ def test_move_socio_targets_are_role_aware() -> None:
     )
     assert sin_motivo.status_code == 400
 
-    # El resto de destinos (incluido nuevo) responde 200.
+    # El resto de destinos responde 200.
     for state in CRM_STATE_CONTRACT:
-        if state in ("asignado", "perdido"):
+        if state in ("asignado", "nuevo", "perdido"):
             continue
         response = _move(client, LEAD_ID, estado=state, csrf=csrf)
         assert response.status_code == 200, state
@@ -480,10 +482,9 @@ def test_tablero_writer_renders_move_controls() -> None:
     assert "Mover a…" in body
     assert 'draggable="true"' in body
     # La tarjeta (socio, «en_seguimiento») lleva sus destinos permitidos renderizados
-    # por el servidor; nunca incluye «asignado» ni el estado actual.
+    # por el servidor; nunca incluye «asignado», «nuevo» ni el estado actual.
     assert (
-        'data-move-targets="nuevo,reunion_agendada,reunion_realizada,en_tramite,cerrado,perdido"'
-        in body
+        'data-move-targets="reunion_agendada,reunion_realizada,en_tramite,cerrado,perdido"' in body
     )
 
 

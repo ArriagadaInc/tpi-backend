@@ -127,17 +127,21 @@
               {% endfor %}
             </select>
             {# Sin JavaScript: el motivo se pide siempre que Perdido sea un destino
-               posible; el servidor lo exige solo al pasar a Perdido (AC-7). #}
+               posible; el servidor lo exige solo al pasar a Perdido (AC-7). Con
+               JavaScript, ambos campos se muestran solo al elegir Perdido
+               (CRM-EMBUDO-3-AJUSTES, AC-3). #}
             {% if 'perdido' in lead_transition_options %}
-              <label class="sr-only" for="motivo_perdida">Motivo de pérdida</label>
-              <select id="motivo_perdida" name="motivo_perdida" class="select-compact">
-                <option value="">Motivo de pérdida…</option>
-                {% for motivo in motivos_perdida %}
-                  <option value="{{ motivo }}">{{ motivo }}</option>
-                {% endfor %}
-              </select>
-              <label class="sr-only" for="detalle_perdida">Detalle (opcional)</label>
-              <input id="detalle_perdida" name="detalle_perdida" maxlength="300" placeholder="Detalle (opcional)">
+              <div class="state-perdida-fields" data-state-perdida-fields>
+                <label class="sr-only" for="motivo_perdida">Motivo de pérdida</label>
+                <select id="motivo_perdida" name="motivo_perdida" class="select-compact">
+                  <option value="">Motivo de pérdida…</option>
+                  {% for motivo in motivos_perdida %}
+                    <option value="{{ motivo }}">{{ motivo }}</option>
+                  {% endfor %}
+                </select>
+                <label class="sr-only" for="detalle_perdida">Detalle (opcional)</label>
+                <input id="detalle_perdida" name="detalle_perdida" maxlength="300" placeholder="Detalle (opcional)">
+              </div>
             {% endif %}
             <button class="btn-save-state" type="submit">Guardar estado</button>
           </form>

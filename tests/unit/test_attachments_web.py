@@ -216,6 +216,47 @@ def test_upload_success_appends_note_with_mark_and_audits() -> None:
     assert any(event["accion"] == "adjunto_subido" for event in audit)
 
 
+def test_upload_with_empty_note_is_allowed() -> None:
+    """Un adjunto sin nota es válido (CRM-EMBUDO-3-AJUSTES, AC-6)."""
+    client, repo, storage, audit = _client("ceo")
+    csrf = _csrf(client)
+    response = client.post(
+        f"/leads/{LEAD_ID}/comments",
+        data={"csrf_token": csrf, "new_comment": "", "return_to": "/leads"},
+        files=[("files", ("foto.png", _png(), "image/png"))],
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert len(storage.put_calls) == 1
+    assert "[adjunto:png:" in repo.comments[-1]
+    assert any(event["accion"] == "adjunto_subido" for event in audit)
+
+
+def test_upload_empty_note_then_ficha_renders_attachment_and_prior_notes() -> None:
+    """AC-6 (F-1): el adjunto sin nota no rompe la línea de tiempo ni la ficha."""
+    repo = _FakeRepo()
+    repo.lead["comentarios"] = "Solicitud original.\n\n[18/12/2026 10:00] Ana\nnota previa"
+    client, repo, storage, audit = _client("ceo", repo=repo)
+    csrf = _csrf(client)
+    response = client.post(
+        f"/leads/{LEAD_ID}/comments",
+        data={"csrf_token": csrf, "new_comment": "", "return_to": "/leads"},
+        files=[("files", ("foto.png", _png(), "image/png"))],
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert len(storage.put_calls) == 1
+
+    body = client.get(f"/leads/{LEAD_ID}").text
+    # La marca cruda no se filtra al HTML: el parser no cae en fallback.
+    assert "[adjunto:png:" not in body
+    # La nota previa sigue visible en el timeline.
+    assert "nota previa" in body
+    # El adjunto se renderiza como imagen en la línea de tiempo.
+    assert "/adjuntos/" in body
+    assert any(event["accion"] == "adjunto_subido" for event in audit)
+
+
 def test_upload_without_csrf_makes_no_s3_call() -> None:
     client, _, storage, audit = _client("ceo")
     response = client.post(

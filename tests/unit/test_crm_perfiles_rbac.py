@@ -544,8 +544,8 @@ def test_coordinator_and_socio_state_matrix() -> None:
             if state == "asignado":
                 with pytest.raises(ValueError):
                     service.update_lead_status(LEAD_ID, state, actor=actor)
-            elif state == "nuevo" and role == "coordinator":
-                # El Coordinador nunca fija nuevo (AC-3).
+            elif state == "nuevo":
+                # Ni el Coordinador ni el Socio fijan «nuevo» (AC-3/AC-4).
                 with pytest.raises(PermissionError):
                     service.update_lead_status(LEAD_ID, state, actor=actor)
             elif state == "perdido":
@@ -579,7 +579,8 @@ def test_state_options_are_role_aware() -> None:
     for role in ("ceo", "cto"):
         options = service.get_crm_estado_lead_options_for_update(actor=_user(role))
         assert "asignado" not in options
-        assert set(options) == set(CRM_STATE_CONTRACT) - {"asignado"}
+        assert "nuevo" not in options
+        assert set(options) == set(CRM_STATE_CONTRACT) - {"asignado", "nuevo"}
 
 
 def test_runner_status_selector_does_not_offer_forbidden_states() -> None:

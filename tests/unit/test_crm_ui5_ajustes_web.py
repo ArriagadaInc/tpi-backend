@@ -144,12 +144,12 @@ def _board_client(
 
 def test_tablero_move_menu_no_ofrece_el_estado_actual() -> None:
     # move_states incluye «en_seguimiento», que es el estado actual de la tarjeta.
-    service = _FakeBoardService(move_states=["en_seguimiento", "nuevo", "cerrado"])
+    service = _FakeBoardService(move_states=["en_seguimiento", "cerrado"])
     client = _board_client(service)
     body = client.get("/leads/tablero").text
 
     assert 'data-move-to="en_seguimiento"' not in body
-    assert 'data-move-to="nuevo"' in body
+    assert 'data-move-to="nuevo"' not in body
     assert 'data-move-to="cerrado"' in body
 
 
@@ -169,8 +169,10 @@ def test_tablero_columnas_bloqueadas_tienen_marca_y_nota() -> None:
     assert re.search(
         r'<div class="[^"]*board-col-blocked[^"]*" data-estado="asignado"', body
     ), "la columna asignado debe renderizarse como bloqueada"
-    # «nuevo» sí es destino de la tarjeta (socio desde «en_seguimiento»).
-    assert 'data-move-to="nuevo"' in body
+    # «nuevo» y «asignado» nunca son destino de la tarjeta; un destino válido sí
+    # aparece en el menú (socio desde «en_seguimiento»).
+    assert 'data-move-to="nuevo"' not in body
+    assert 'data-move-to="cerrado"' in body
 
 
 def test_tablero_solo_lectura_no_marca_columnas_bloqueadas() -> None:

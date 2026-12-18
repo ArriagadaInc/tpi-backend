@@ -169,6 +169,18 @@ def test_socio_no_puede_fijar_asignado() -> None:
         validate_transition("ceo", "en_seguimiento", "asignado")
 
 
+@pytest.mark.parametrize("role", ["ceo", "cto"])
+@pytest.mark.parametrize("origen", CRM_STATE_CONTRACT)
+def test_socio_no_puede_fijar_nuevo(role: str, origen: str) -> None:
+    """Ningún perfil —incluido el Socio— mueve un lead hacia «nuevo» (AC-4)."""
+    if origen == "nuevo":
+        # El no-op hacia el estado actual sigue aceptado.
+        validate_transition(role, origen, "nuevo")
+        return
+    with pytest.raises(ValueError):
+        validate_transition(role, origen, "nuevo")
+
+
 def test_socio_reabre_perdido_a_en_seguimiento() -> None:
     validate_transition("ceo", "perdido", "en_seguimiento", current_motivo_perdida="otro")
 
@@ -223,7 +235,9 @@ def test_potential_target_states_por_perfil() -> None:
     assert "nuevo" not in potential_target_states("coordinator")
     assert "asignado" not in potential_target_states("coordinator")
     assert "perdido" in potential_target_states("coordinator")
-    assert "nuevo" in potential_target_states("ceo")
+    # Ningún perfil —incluido el Socio— puede fijar «nuevo» (CRM-EMBUDO-3-AJUSTES, AC-4).
+    assert "nuevo" not in potential_target_states("ceo")
+    assert "nuevo" not in potential_target_states("cto")
     assert "asignado" not in potential_target_states("ceo")
 
 
@@ -265,7 +279,7 @@ def test_allowed_transition_targets_coordinator() -> None:
 
 
 def test_allowed_transition_targets_socio() -> None:
-    # El socio puede fijar todo salvo asignado y el estado actual.
+    # El socio puede fijar todo salvo asignado, nuevo y el estado actual.
     all_states = {
         "nuevo",
         "asignado",
@@ -277,6 +291,9 @@ def test_allowed_transition_targets_socio() -> None:
         "perdido",
     }
     assert allowed_transition_targets("ceo", "nuevo") == all_states - {"asignado", "nuevo"}
+    # Desde cualquier otro estado «nuevo» tampoco es destino (AC-4).
+    assert "nuevo" not in allowed_transition_targets("ceo", "en_seguimiento")
+    assert "nuevo" not in allowed_transition_targets("cto", "cerrado")
     # Reapertura de un lead perdido.
     assert allowed_transition_targets("ceo", "perdido", "otro") == {"en_seguimiento"}
     assert allowed_transition_targets("cto", "perdido", MOTIVO_NO_RECONTACTAR) == frozenset()

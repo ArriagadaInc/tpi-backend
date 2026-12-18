@@ -12,6 +12,7 @@ from app.attachments.validation import ValidatedAttachment
 from app.auth.models import AuthenticatedUser
 from app.config import Settings
 from app.services.solicitud_service import SolicitudService
+from app.web.presentation import parse_lead_comments
 
 LEAD_ID = UUID("11111111-1111-1111-1111-111111111111")
 ADVISOR_ID = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
@@ -91,6 +92,9 @@ class _FakeRepo:
         self, id_lead: UUID, fragment: str, *, advisor_scope: UUID | None = None
     ) -> bool:
         self.comments.append((id_lead, fragment, advisor_scope))
+        if self.append_result:
+            # Refleja el JOIN del repositorio real: la nota se concatena con "\n\n".
+            self.lead["comentarios"] = f"{self.lead['comentarios']}\n\n{fragment}"
         return self.append_result
 
     def replace_attachment_mark(self, id_lead: UUID, old_mark: str, new_mark: str) -> bool:
@@ -167,6 +171,56 @@ def test_append_with_attachments_uploads_appends_and_audits() -> None:
     assert audit[0]["accion"] == "adjunto_subido"
     assert audit[0]["attachment_type"] == "pdf"
     assert audit[0]["archivos_incrustados"] is False
+
+
+def test_append_with_attachments_and_empty_note_is_allowed() -> None:
+    """Un adjunto sin nota es válido (CRM-EMBUDO-3-AJUSTES, AC-6)."""
+    service, repo, storage, audit = _service()
+    updated = service.append_lead_comment_with_attachments(
+        LEAD_ID,
+        "",
+        [_pdf_attachment()],
+        actor=_user("ceo"),
+    )
+    assert updated is True
+    assert len(storage.put_calls) == 1
+    assert len(repo.comments) == 1
+    fragment = repo.comments[0][1]
+    assert "[adjunto:pdf:" in fragment
+    assert len(audit) == 1
+    assert audit[0]["accion"] == "adjunto_subido"
+
+
+def test_empty_note_with_attachment_round_trips_through_parser() -> None:
+    """AC-6 (F-1/F-2): una nota sin texto con adjunto sigue siendo legible.
+
+    El fragmento debe quedar como un único bloque ("[ts] autor\\n[adjunto:...]")
+    para que ``parse_lead_comments`` no caiga en fallback y conserve las notas
+    previas y el adjunto de la nueva nota.
+    """
+    repo = _FakeRepo()
+    repo.lead["comentarios"] = "Solicitud original.\n\n[18/12/2026 10:00] Ana\nnota previa"
+    service, repo, _storage, _audit = _service(repo)
+    updated = service.append_lead_comment_with_attachments(
+        LEAD_ID, "", [_pdf_attachment()], actor=_user("ceo")
+    )
+    assert updated is True
+
+    parsed = parse_lead_comments(repo.lead["comentarios"])
+    assert parsed.is_fallback is False
+    assert parsed.original_request == "Solicitud original."
+    assert len(parsed.notes) == 2
+    assert parsed.notes[0].text == "nota previa"
+    assert parsed.notes[1].text == ""
+    assert [mark.attachment_type for mark in parsed.notes[1].attachments] == ["pdf"]
+
+
+def test_append_with_attachments_without_note_nor_files_is_rejected() -> None:
+    """Sin nota y sin archivos sigue rechazando (CRM-EMBUDO-3-AJUSTES, AC-6)."""
+    service, _repo, storage, _audit = _service()
+    with pytest.raises(ValueError):
+        service.append_lead_comment_with_attachments(LEAD_ID, "", [], actor=_user("ceo"))
+    assert storage.put_calls == []
 
 
 def test_append_with_embedded_files_pdf_marks_pdfe_and_audits_flag() -> None:

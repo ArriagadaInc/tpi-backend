@@ -2219,6 +2219,10 @@ a:focus-visible {
   --accent-strong: #0f766e;
   --accent-strong-hover: #115e59;
   --control-h: 40px;
+  /* Altura de chrome que el tablero Kanban descuenta del viewport para su
+     max-height (barra superior + cabecera de pagina + barra del tablero). Como
+     token para no dejar un tamano suelto en el componente (CRM-EMBUDO-3-AJUSTES, AC-1). */
+  --board-kanban-chrome: 220px;
   /* Tonos de chip: neutro, aviso, turquesa, informacion, pizarra, peligro */
   --tone-neutral-bg: var(--surface-muted);
   --tone-neutral-fg: var(--muted);
@@ -2837,6 +2841,21 @@ textarea:focus {
 .select-compact {
   width: auto;
   min-width: 220px;
+}
+/* Motivo y detalle de pérdida en la ficha (CRM-EMBUDO-3-AJUSTES, AC-3): sin
+   JavaScript quedan visibles como hasta ahora; con JavaScript (.is-js) se ocultan
+   salvo cuando el selector de estado apunta a Perdido (.is-visible). */
+.state-perdida-fields {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.state-perdida-fields.is-js {
+  display: none;
+}
+.state-perdida-fields.is-js.is-visible {
+  display: flex;
 }
 .timeline-coverage-note {
   margin: 0 0 var(--space-4);
@@ -4320,8 +4339,13 @@ a.ev:focus-visible {
   align-items: flex-start;
   gap: var(--space-3);
   overflow-x: auto;
+  overflow-y: auto;
   padding-bottom: var(--space-3);
   max-width: 100%;
+  /* Altura controlada (CRM-EMBUDO-3-AJUSTES, AC-1): el tablero no crece con la
+     columna más larga, de modo que la barra horizontal queda siempre accesible
+     sin bajar hasta el final del tablero. */
+  max-height: calc(100dvh - var(--board-kanban-chrome));
   scrollbar-width: thin;
   /* position: relative contiene al .sr-only (position: absolute) de las tarjetas
      dentro de la zona con overflow-x: auto; sin esto, el .sr-only se posiciona
@@ -4684,6 +4708,18 @@ a.ev:focus-visible {
 .perdida-motivo-option:focus-within {
   box-shadow: var(--ring);
 }
+/* El radio conserva su tamaño natural (CRM-EMBUDO-3-AJUSTES, AC-2): la regla
+   genérica de `input` le aplica min-height, padding y background de control de
+   texto; aquí se revierten para que la opción quede alineada dentro del diálogo. */
+.perdida-motivo-option input[type="radio"] {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  flex: none;
+}
 .perdida-detalle {
   display: flex;
   flex-direction: column;
@@ -4714,7 +4750,21 @@ a.ev:focus-visible {
   gap: var(--space-2);
 }
 
-/* Motivo de pérdida en la ficha (CRM-EMBUDO-3-TABLERO, AC-7). */
+/* Motivo de pérdida en la ficha (CRM-EMBUDO-3-TABLERO, AC-7). La tarjeta comparte
+   el padding y la alineación de las demás tarjetas de la ficha
+   (CRM-EMBUDO-3-AJUSTES, AC-3). */
+.card.perdida-summary {
+  padding: var(--space-5);
+}
+.card.perdida-summary .card-head-row {
+  margin-bottom: var(--space-4);
+}
+.card.perdida-summary .card-head-row h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+}
 .perdida-summary-motivo {
   margin: 0;
   font-size: var(--text-md);

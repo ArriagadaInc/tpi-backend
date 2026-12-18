@@ -928,8 +928,10 @@ class SolicitudService:
         (``advisor``) may only set ``en_seguimiento``, ``reunion_agendada`` or
         ``perdido``; the Coordinador may set every non-terminal state except
         ``asignado`` and ``nuevo``; the Socios may set every state except
-        ``asignado``. The concrete transition is validated server-side against the
-        current state (``app.models.crm_transitions.validate_transition``).
+        ``asignado`` and ``nuevo`` (``nuevo`` is the initial state, never a
+        destination — CRM-EMBUDO-3-AJUSTES, AC-4). The concrete transition is
+        validated server-side against the current state
+        (``app.models.crm_transitions.validate_transition``).
         """
         role = actor.role if actor is not None else ""
         allowed = potential_target_states(role)
@@ -1116,7 +1118,7 @@ class SolicitudService:
             raise TypeError("actor must be an AuthenticatedUser")
         lead_id = self._normalize_uuid(id_lead, "lead")
         normalized_comment = self._normalize_follow_up_comment(comment_text)
-        if not normalized_comment:
+        if not normalized_comment and not attachments:
             raise ValueError("El comentario no puede estar vacio")
         if len(normalized_comment) > 1000:
             raise ValueError("El comentario excede la longitud permitida")
@@ -1522,6 +1524,11 @@ class SolicitudService:
         display_name = " ".join(str(author or "").strip().split()) or "Usuario"
         safe_comment = comment_text.replace("<", "&lt;").replace(">", "&gt;")
         safe_comment = neutralize_attachment_marks(safe_comment)
+        # Sin texto no se emite el salto de línea tras el encabezado: así una nota
+        # solo con adjuntos queda "[ts] autor\n[adjunto:...]" (un único bloque) y
+        # parse_lead_comments no parte el encabezado de sus marcas (CRM-EMBUDO-3-AJUSTES, AC-6).
+        if not safe_comment:
+            return f"[{timestamp}] {display_name}"
         return f"[{timestamp}] {display_name}\n{safe_comment}"
 
 
