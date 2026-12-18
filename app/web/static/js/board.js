@@ -14,6 +14,8 @@
   var BOARD = "board";
   var AGENDA_STATE = "reunion_agendada";
   var PERDIDO_STATE = "perdido";
+  // Motivo de pérdida que impide reabrir el lead (mismo valor del servidor).
+  var NO_RECONTACTAR_MOTIVO = "pidió no ser contactado";
   // Estados en los que la ficha no muestra el formulario de agendar (reunion_card.html):
   // «cerrado» y «perdido» no agendan (CRM-EMBUDO-3-TABLERO, AC-3).
   var NO_AGENDA_STATES = ["cerrado", "perdido"];
@@ -266,6 +268,53 @@
     card.appendChild(details);
   }
 
+  // Tras mover sin recargar, el bloque de motivo se actualiza con lo que devuelve
+  // el servidor (``motivo_perdida``): aparece al pasar a Perdido y desaparece al
+  // reabrir, incluido el aviso «No se vuelve a abrir» (CRM-EMBUDO-3-TABLERO, AC-6).
+  function updateCardPerdida(card, motivoPerdida) {
+    var existing = card.querySelector(".lead-board-card-perdida");
+    if (existing) {
+      existing.remove();
+    }
+    if (!motivoPerdida) {
+      return;
+    }
+    var block = global.document.createElement("p");
+    block.className = "lead-board-card-perdida";
+    var label = global.document.createElement("span");
+    label.className = "lead-board-card-perdida-label";
+    label.textContent = "Motivo de pérdida:";
+    block.appendChild(label);
+    var motivo = global.document.createElement("span");
+    motivo.textContent = motivoPerdida;
+    block.appendChild(motivo);
+    if (motivoPerdida === NO_RECONTACTAR_MOTIVO) {
+      var alerta = global.document.createElement("span");
+      alerta.className = "lead-board-card-perdida-alerta";
+      alerta.textContent = "No se vuelve a abrir";
+      block.appendChild(alerta);
+    }
+    var mover = card.querySelector(".lead-board-card-mover");
+    if (mover) {
+      card.insertBefore(block, mover);
+    } else {
+      card.appendChild(block);
+    }
+  }
+
+  // Tras confirmar un movimiento con diálogo, el botón «Mover a…» de origen ya no
+  // existe (se reconstruyó); el foco se lleva a la tarjeta movida para no caer en
+  // el body (CRM-EMBUDO-3-TABLERO, AC-5).
+  function focusCard(card) {
+    if (!card) {
+      return;
+    }
+    card.setAttribute("tabindex", "-1");
+    if (typeof card.focus === "function") {
+      card.focus();
+    }
+  }
+
   function openAgendaForm(card) {
     var link = card.querySelector(".lead-board-card-link");
     var url = link ? link.getAttribute("data-detail-url") || link.getAttribute("href") : null;
@@ -409,6 +458,7 @@
         // que devuelve el servidor para el nuevo estado (F-4).
         notify("Lead movido correctamente.");
         rebuildCardMoveMenu(card, (data && data.move_targets) || []);
+        updateCardPerdida(card, (data && data.motivo_perdida) || null);
         setColumnMoreOffset(source);
         setColumnMoreOffset(target);
       },
@@ -528,9 +578,11 @@
       function (data) {
         notify("Lead movido correctamente.");
         rebuildCardMoveMenu(card, (data && data.move_targets) || []);
+        updateCardPerdida(card, (data && data.motivo_perdida) || null);
         setColumnMoreOffset(source);
         setColumnMoreOffset(target);
         closePerdidaDialog();
+        focusCard(card);
       },
       function (message) {
         // Si el servidor rechaza, la tarjeta vuelve y el mensaje se ve en el
@@ -749,12 +801,14 @@
     }
   });
 
+  // ``cancel`` y ``close`` de <dialog> no burbujean: se escuchan en fase de captura
+  // para que Esc cierre el diálogo y limpie ``pendingPerdidaCard`` (AC-5).
   global.document.addEventListener("cancel", function (event) {
     var target = event.target;
     if (target && target.id === "perdida-dialog") {
       pendingPerdidaCard = null;
     }
-  });
+  }, true);
 
   global.document.addEventListener("close", function (event) {
     var target = event.target;
@@ -762,7 +816,7 @@
       pendingPerdidaCard = null;
       resetPerdidaDialog();
     }
-  });
+  }, true);
 
   // Cuando cambian los filtros de la Lista (HTMX recarga #board-fragment), si el
   // tablero está activo lo recargamos con los nuevos parámetros de la URL (AC-6).

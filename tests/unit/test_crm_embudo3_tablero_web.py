@@ -326,6 +326,10 @@ def test_ficha_ofrece_solo_los_destinos_del_lead() -> None:
     assert 'value="en_tramite"' not in body
     # Perdido es un destino posible: la ficha pide el motivo sin JavaScript.
     assert 'name="motivo_perdida"' in body
+    # La opción por defecto es un placeholder sin valor (el estado actual), no un
+    # destino real: guardar sin elegir no mueve el lead (R1).
+    assert 'value="" selected' in body
+    assert "Estado actual: En trámite" in body
 
 
 def test_ficha_perdido_muestra_motivo_y_detalle() -> None:

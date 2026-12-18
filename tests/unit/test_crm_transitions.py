@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.models.crm_states import CRM_STATE_CONTRACT
 from app.models.crm_transitions import (
     MOTIVO_NO_RECONTACTAR,
     MOTIVOS_PERDIDA,
@@ -286,3 +287,36 @@ def test_allowed_transition_targets_nunca_incluye_asignado_ni_actual() -> None:
         targets = allowed_transition_targets(role, "en_seguimiento", None)
         assert "asignado" not in targets, role
         assert "en_seguimiento" not in targets, role
+
+
+# --------------------------------------------------------------------------- #
+# Espejo exhaustivo con validate_transition y potential_target_states (R5)
+# --------------------------------------------------------------------------- #
+
+
+def test_allowed_transition_targets_espeja_validate_transition_exhaustivo() -> None:
+    """R5: para todo rol x estado x motivo, los destinos ofrecidos coinciden con
+    los que ``validate_transition`` acepta (excluyendo el no-op al estado actual)
+    y caen dentro de ``potential_target_states`` del perfil."""
+    roles = ("advisor", "coordinator", "ceo", "cto", "tester", "operations", "admin")
+    motivos = (None,) + MOTIVOS_PERDIDA
+    for role in roles:
+        allowed_universe = potential_target_states(role)
+        for current in CRM_STATE_CONTRACT:
+            for motivo in motivos:
+                allowed = allowed_transition_targets(role, current, motivo)
+                assert allowed <= allowed_universe, (role, current, motivo, allowed)
+
+                accepted = set()
+                for target in CRM_STATE_CONTRACT:
+                    if target == current:
+                        # ``validate_transition`` acepta el no-op, pero la UI nunca
+                        # lo ofrece como destino (AC-2).
+                        continue
+                    try:
+                        validate_transition(role, current, target, current_motivo_perdida=motivo)
+                    except (ValueError, PermissionError):
+                        continue
+                    accepted.add(target)
+
+                assert allowed == accepted, (role, current, motivo, allowed, accepted)

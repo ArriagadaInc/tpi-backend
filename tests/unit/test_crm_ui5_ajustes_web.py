@@ -301,3 +301,44 @@ def test_tablero_no_marca_tarjeta_sin_reunion_vigente() -> None:
     client = _board_client(service, agenda_repo=_FakeAgendaRepo())
     body = client.get("/leads/tablero").text
     assert 'data-tiene-reunion-vigente="true"' not in body
+
+
+# ---------------------------------------------------------------------------
+# Retrabajo tras el rechazo del reviewer (R2, R3 y R4)
+# ---------------------------------------------------------------------------
+
+
+def test_board_js_handle_move_actualiza_motivo_de_perdida() -> None:
+    """R2: al mover sin recargar se actualiza o retira el bloque de motivo."""
+    body = _handle_move_body()
+    assert "updateCardPerdida(card" in body
+
+
+def test_board_js_confirm_perdida_actualiza_motivo_y_devuelve_el_foco() -> None:
+    """R2/R3: al confirmar se actualiza el motivo y el foco va a la tarjeta movida."""
+    body = _func_named("confirmPerdida")
+    assert "updateCardPerdida(card" in body
+    assert "focusCard(card)" in body
+
+
+def test_board_js_update_card_perdida_muestra_aviso_de_no_recontactar() -> None:
+    """R2: el bloque recreado incluye «No se vuelve a abrir» con ese motivo."""
+    body = _func_named("updateCardPerdida")
+    assert "lead-board-card-perdida" in body
+    assert "lead-board-card-perdida-alerta" in body
+    assert "No se vuelve a abrir" in body
+    assert "NO_RECONTACTAR_MOTIVO" in body
+
+
+def test_board_js_focus_card_hace_enfocable_la_tarjeta() -> None:
+    """R3: la tarjeta movida recibe tabindex=-1 y focus()."""
+    body = _func_named("focusCard")
+    assert 'setAttribute("tabindex", "-1")' in body
+    assert "focus()" in body
+
+
+def test_board_js_dialog_cancel_y_close_se_escuchan_en_captura() -> None:
+    """R4: cancel/close de <dialog> no burbujean, deben escucharse en captura."""
+    js = BOARD_JS.read_text(encoding="utf-8")
+    assert re.search(r'addEventListener\("cancel", function \(event\)[\s\S]*?\}, true\);', js)
+    assert re.search(r'addEventListener\("close", function \(event\)[\s\S]*?\}, true\);', js)
