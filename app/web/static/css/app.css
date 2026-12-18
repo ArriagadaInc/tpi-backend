@@ -2207,6 +2207,7 @@ a:focus-visible {
   --shadow-2: 0 12px 32px rgba(15, 23, 42, 0.14);
   --shadow: var(--shadow-1);
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --overlay: rgba(15, 23, 42, 0.45);
   --ring: 0 0 0 3px rgba(13, 148, 136, 0.25);
   /* Movimiento */
   --dur-1: 120ms;
@@ -2272,6 +2273,7 @@ a:focus-visible {
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 20px rgba(0, 0, 0, 0.3);
   --shadow-2: 0 16px 40px rgba(0, 0, 0, 0.55);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --overlay: rgba(0, 0, 0, 0.6);
   --ring: 0 0 0 3px rgba(45, 212, 191, 0.3);
   --danger: #f87171;
   --tone-warning-fg: #fbbf24;
@@ -4599,6 +4601,135 @@ a.ev:focus-visible {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+
+/* Columna que no es destino válido para la tarjeta que se arrastra
+   (CRM-EMBUDO-3-TABLERO, AC-3): se ve no disponible y no acepta el drop. */
+.board-col-no-drop {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
+/* Motivo de pérdida en la tarjeta del tablero (CRM-EMBUDO-3-TABLERO, AC-6). */
+.lead-board-card-perdida {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+.lead-board-card-perdida-label {
+  color: var(--muted);
+  font-weight: var(--weight-semibold);
+}
+.lead-board-card-perdida-alerta {
+  display: block;
+  margin-top: var(--space-1);
+  font-weight: var(--weight-semibold);
+  color: var(--danger);
+}
+
+/* Diálogo del motivo de pérdida (CRM-EMBUDO-3-TABLERO, AC-4/AC-5). */
+.perdida-dialog {
+  width: min(100% - (2 * var(--space-4)), 420px);
+  max-height: calc(100dvh - (2 * var(--space-6)));
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
+}
+.perdida-dialog::backdrop {
+  background: var(--overlay);
+}
+.perdida-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.perdida-dialog-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.perdida-dialog-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+.perdida-dialog-lead {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.perdida-motivos {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.perdida-motivo-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-size: var(--text-md);
+}
+.perdida-motivo-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.perdida-motivo-option:focus-within {
+  box-shadow: var(--ring);
+}
+.perdida-detalle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.perdida-detalle[hidden] {
+  display: none;
+}
+.perdida-detalle label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.perdida-detalle-count {
+  margin: 0;
+  align-self: flex-end;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.perdida-dialog-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.perdida-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Motivo de pérdida en la ficha (CRM-EMBUDO-3-TABLERO, AC-7). */
+.perdida-summary-motivo {
+  margin: 0;
+  font-size: var(--text-md);
+}
+.perdida-summary-detalle {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.perdida-summary-alerta {
+  margin: var(--space-2) 0 0;
+  font-weight: var(--weight-semibold);
+  color: var(--danger);
+}
+
 /* Mantencion de usuarios (CRM-USUARIOS-3): alta plegada, tabla, ficha y claves. Solo tokens. */
 .user-new {
   padding: var(--space-4) var(--space-5);

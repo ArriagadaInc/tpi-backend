@@ -52,7 +52,16 @@ def _board_card() -> dict[str, Any]:
 
 class _FakeBoardService:
     def __init__(self, move_states: list[str] | None = None) -> None:
-        self.move_states = move_states or ["nuevo", "cerrado"]
+        # Rol socio por defecto: todo salvo «asignado» (solo por asignación).
+        self.move_states = move_states or [
+            "nuevo",
+            "en_seguimiento",
+            "reunion_agendada",
+            "reunion_realizada",
+            "en_tramite",
+            "cerrado",
+            "perdido",
+        ]
 
     def get_crm_tablero(self, **kwargs: Any) -> dict[str, Any]:
         columns = []
@@ -160,8 +169,8 @@ def test_tablero_columnas_bloqueadas_tienen_marca_y_nota() -> None:
     assert re.search(
         r'<div class="[^"]*board-col-blocked[^"]*" data-estado="asignado"', body
     ), "la columna asignado debe renderizarse como bloqueada"
-    # «nuevo» sí es destino: no lleva la marca de bloqueada.
-    assert 'data-estado="nuevo" data-can-drop="true"' in body
+    # «nuevo» sí es destino de la tarjeta (socio desde «en_seguimiento»).
+    assert 'data-move-to="nuevo"' in body
 
 
 def test_tablero_solo_lectura_no_marca_columnas_bloqueadas() -> None:
@@ -238,11 +247,12 @@ def _func_named(name: str) -> str:
     return _func_body(BOARD_JS.read_text(encoding="utf-8"), name)
 
 
-def test_board_js_sync_card_move_menu_no_reagrega_estado_sin_drop() -> None:
-    """F-2: el estado de origen solo vuelve al menú si su columna admite drop."""
-    body = _func_named("syncCardMoveMenu")
-    assert 'getAttribute("data-can-drop") === "true"' in body
-    assert "findColumn(previousEstado)" in body
+def test_board_js_rebuild_card_move_menu_usa_los_destinos_del_servidor() -> None:
+    """El menú se reconstruye con los destinos que devuelve el servidor tras mover."""
+    body = _func_named("rebuildCardMoveMenu")
+    assert 'setAttribute("data-move-targets"' in body
+    assert "lead-board-card-move-option" in body
+    assert "columnTitle(column)" in body
 
 
 def test_board_js_handle_move_avisa_si_hay_reunion_vigente() -> None:
@@ -291,3 +301,44 @@ def test_tablero_no_marca_tarjeta_sin_reunion_vigente() -> None:
     client = _board_client(service, agenda_repo=_FakeAgendaRepo())
     body = client.get("/leads/tablero").text
     assert 'data-tiene-reunion-vigente="true"' not in body
+
+
+# ---------------------------------------------------------------------------
+# Retrabajo tras el rechazo del reviewer (R2, R3 y R4)
+# ---------------------------------------------------------------------------
+
+
+def test_board_js_handle_move_actualiza_motivo_de_perdida() -> None:
+    """R2: al mover sin recargar se actualiza o retira el bloque de motivo."""
+    body = _handle_move_body()
+    assert "updateCardPerdida(card" in body
+
+
+def test_board_js_confirm_perdida_actualiza_motivo_y_devuelve_el_foco() -> None:
+    """R2/R3: al confirmar se actualiza el motivo y el foco va a la tarjeta movida."""
+    body = _func_named("confirmPerdida")
+    assert "updateCardPerdida(card" in body
+    assert "focusCard(card)" in body
+
+
+def test_board_js_update_card_perdida_muestra_aviso_de_no_recontactar() -> None:
+    """R2: el bloque recreado incluye «No se vuelve a abrir» con ese motivo."""
+    body = _func_named("updateCardPerdida")
+    assert "lead-board-card-perdida" in body
+    assert "lead-board-card-perdida-alerta" in body
+    assert "No se vuelve a abrir" in body
+    assert "NO_RECONTACTAR_MOTIVO" in body
+
+
+def test_board_js_focus_card_hace_enfocable_la_tarjeta() -> None:
+    """R3: la tarjeta movida recibe tabindex=-1 y focus()."""
+    body = _func_named("focusCard")
+    assert 'setAttribute("tabindex", "-1")' in body
+    assert "focus()" in body
+
+
+def test_board_js_dialog_cancel_y_close_se_escuchan_en_captura() -> None:
+    """R4: cancel/close de <dialog> no burbujean, deben escucharse en captura."""
+    js = BOARD_JS.read_text(encoding="utf-8")
+    assert re.search(r'addEventListener\("cancel", function \(event\)[\s\S]*?\}, true\);', js)
+    assert re.search(r'addEventListener\("close", function \(event\)[\s\S]*?\}, true\);', js)

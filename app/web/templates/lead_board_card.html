@@ -1,4 +1,4 @@
-<article class="lead-board-card" data-id-lead="{{ card.id_lead }}"{% if card.tiene_reunion_vigente %} data-tiene-reunion-vigente="true"{% endif %}{% if can_move %} draggable="true"{% endif %}>
+<article class="lead-board-card" data-id-lead="{{ card.id_lead }}"{% if card.tiene_reunion_vigente %} data-tiene-reunion-vigente="true"{% endif %}{% if can_move and card.move_targets %} draggable="true" data-move-targets="{{ card.move_targets|join(',') }}"{% endif %}>
   <a class="lead-board-card-link" draggable="false" href="{{ card.detail_url or '/leads/' ~ card.id_lead }}" data-detail-url="{{ card.detail_url or '/leads/' ~ card.id_lead }}">
     <div class="lead-board-card-top">
       <span class="lead-board-card-name">{{ card.nombre_completo }}</span>
@@ -28,15 +28,22 @@
       </div>
     </dl>
   </a>
-  {% if can_move %}
+  {% if card.motivo_perdida %}
+    <p class="lead-board-card-perdida">
+      <span class="lead-board-card-perdida-label">Motivo de pérdida:</span>
+      <span>{{ card.motivo_perdida }}</span>
+      {% if card.is_no_recontact %}
+        <span class="lead-board-card-perdida-alerta">No se vuelve a abrir</span>
+      {% endif %}
+    </p>
+  {% endif %}
+  {% if can_move and card.move_targets %}
     <details class="lead-board-card-mover">
       <summary class="lead-board-card-move-toggle" aria-haspopup="menu">
         <span>Mover a…</span>
       </summary>
       <div class="lead-board-card-move-menu" role="menu" aria-label="Mover a…">
-        {# «Mover a…» no ofrece el estado que la tarjeta ya tiene (CRM-UI-5-AJUSTES, AC-4).
-           card.estado_lead coincide con la columna en la que se renderiza la tarjeta. #}
-        {% for estado in move_states if estado != card.estado_lead %}
+        {% for estado in card.move_targets %}
           <button type="button" role="menuitem" class="lead-board-card-move-option" data-move-to="{{ estado }}">
             {{ estado|crm_state_label }}
           </button>

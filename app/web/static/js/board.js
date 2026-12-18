@@ -13,9 +13,12 @@
   var LIST = "list";
   var BOARD = "board";
   var AGENDA_STATE = "reunion_agendada";
+  var PERDIDO_STATE = "perdido";
+  // Motivo de pérdida que impide reabrir el lead (mismo valor del servidor).
+  var NO_RECONTACTAR_MOTIVO = "pidió no ser contactado";
   // Estados en los que la ficha no muestra el formulario de agendar (reunion_card.html):
-  // «Reunión agendada» no debe navegar a una ficha sin formulario (CRM-UI-5-AJUSTES, AC-3).
-  var NO_AGENDA_STATES = ["cerrado", "perdido", "no_interesado", "datos_erroneos", "no_contactado"];
+  // «cerrado» y «perdido» no agendan (CRM-EMBUDO-3-TABLERO, AC-3).
+  var NO_AGENDA_STATES = ["cerrado", "perdido"];
   var NO_AGENDA_WARNING =
     "No se puede agendar una reunión para un lead en este estado. Ábrelo desde su ficha para revisarlo.";
   var ACTIVE_MEETING_WARNING =
@@ -126,6 +129,28 @@
     return el ? el.getAttribute("data-agenda-state") || AGENDA_STATE : AGENDA_STATE;
   }
 
+  // Destinos permitidos de una tarjeta: los renderiza el servidor en
+  // ``data-move-targets`` (única fuente de las reglas); el cliente nunca los
+  // recalcula (CRM-EMBUDO-3-TABLERO).
+  function cardMoveTargets(card) {
+    var raw = card ? card.getAttribute("data-move-targets") || "" : "";
+    if (!raw) {
+      return [];
+    }
+    return raw.split(",").filter(function (value) {
+      return value.length > 0;
+    });
+  }
+
+  function columnAccepts(card, column) {
+    if (!card || !column) {
+      return false;
+    }
+    var targets = cardMoveTargets(card);
+    var estado = column.getAttribute("data-estado");
+    return targets.indexOf(estado) !== -1;
+  }
+
   function notify(message) {
     if (typeof global.showToast === "function") {
       global.showToast(message);
@@ -198,39 +223,95 @@
     }
   }
 
-  // Tras mover una tarjeta sin recargar, su menú «Mover a…» deja de ofrecer el
-  // estado actual y vuelve a ofrecer el de origen (CRM-UI-5-AJUSTES, AC-4).
-  function syncCardMoveMenu(card, previousEstado, previousLabel) {
-    var menu = card.querySelector(".lead-board-card-move-menu");
-    if (!menu) {
+  // Tras mover una tarjeta sin recargar, el menú «Mover a…» se reconstruye con los
+  // destinos que el servidor devuelve para el nuevo estado (CRM-EMBUDO-3-TABLERO).
+  function rebuildCardMoveMenu(card, moveTargets) {
+    card.setAttribute("data-move-targets", (moveTargets || []).join(","));
+    if (moveTargets && moveTargets.length > 0) {
+      card.setAttribute("draggable", "true");
+    } else {
+      card.removeAttribute("draggable");
+    }
+    var existing = card.querySelector(".lead-board-card-mover");
+    if (existing) {
+      existing.remove();
+    }
+    if (!moveTargets || !moveTargets.length) {
       return;
     }
-    var current = cardEstado(card);
-    var options = menu.querySelectorAll(".lead-board-card-move-option");
-    for (var index = 0; index < options.length; index += 1) {
-      if (options[index].getAttribute("data-move-to") === current) {
-        options[index].remove();
-      }
-    }
-    // El estado de origen solo vuelve al menú si su columna es un destino válido
-    // (data-can-drop); un estado prohibido (p. ej. «asignado») no se reofrece
-    // (CRM-UI-5-AJUSTES, F-2).
-    var previousColumn = previousEstado ? findColumn(previousEstado) : null;
-    var canDrop =
-      !!previousColumn && previousColumn.getAttribute("data-can-drop") === "true";
-    if (
-      previousEstado &&
-      previousLabel &&
-      canDrop &&
-      !menu.querySelector('[data-move-to="' + previousEstado + '"]')
-    ) {
+    var details = global.document.createElement("details");
+    details.className = "lead-board-card-mover";
+    var summary = global.document.createElement("summary");
+    summary.className = "lead-board-card-move-toggle";
+    summary.setAttribute("aria-haspopup", "menu");
+    var summaryLabel = global.document.createElement("span");
+    summaryLabel.textContent = "Mover a…";
+    summary.appendChild(summaryLabel);
+    details.appendChild(summary);
+
+    var menu = global.document.createElement("div");
+    menu.className = "lead-board-card-move-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Mover a…");
+    for (var index = 0; index < moveTargets.length; index += 1) {
+      var estado = moveTargets[index];
+      var column = findColumn(estado);
       var button = global.document.createElement("button");
       button.type = "button";
       button.setAttribute("role", "menuitem");
       button.className = "lead-board-card-move-option";
-      button.setAttribute("data-move-to", previousEstado);
-      button.textContent = previousLabel;
+      button.setAttribute("data-move-to", estado);
+      button.textContent = column ? columnTitle(column) : estado;
       menu.appendChild(button);
+    }
+    details.appendChild(menu);
+    card.appendChild(details);
+  }
+
+  // Tras mover sin recargar, el bloque de motivo se actualiza con lo que devuelve
+  // el servidor (``motivo_perdida``): aparece al pasar a Perdido y desaparece al
+  // reabrir, incluido el aviso «No se vuelve a abrir» (CRM-EMBUDO-3-TABLERO, AC-6).
+  function updateCardPerdida(card, motivoPerdida) {
+    var existing = card.querySelector(".lead-board-card-perdida");
+    if (existing) {
+      existing.remove();
+    }
+    if (!motivoPerdida) {
+      return;
+    }
+    var block = global.document.createElement("p");
+    block.className = "lead-board-card-perdida";
+    var label = global.document.createElement("span");
+    label.className = "lead-board-card-perdida-label";
+    label.textContent = "Motivo de pérdida:";
+    block.appendChild(label);
+    var motivo = global.document.createElement("span");
+    motivo.textContent = motivoPerdida;
+    block.appendChild(motivo);
+    if (motivoPerdida === NO_RECONTACTAR_MOTIVO) {
+      var alerta = global.document.createElement("span");
+      alerta.className = "lead-board-card-perdida-alerta";
+      alerta.textContent = "No se vuelve a abrir";
+      block.appendChild(alerta);
+    }
+    var mover = card.querySelector(".lead-board-card-mover");
+    if (mover) {
+      card.insertBefore(block, mover);
+    } else {
+      card.appendChild(block);
+    }
+  }
+
+  // Tras confirmar un movimiento con diálogo, el botón «Mover a…» de origen ya no
+  // existe (se reconstruyó); el foco se lleva a la tarjeta movida para no caer en
+  // el body (CRM-EMBUDO-3-TABLERO, AC-5).
+  function focusCard(card) {
+    if (!card) {
+      return;
+    }
+    card.setAttribute("tabindex", "-1");
+    if (typeof card.focus === "function") {
+      card.focus();
     }
   }
 
@@ -245,9 +326,15 @@
     global.location.href = url + separator + "agendar=1#agendar-form";
   }
 
-  function moveLead(leadId, estado, onSuccess, onError) {
+  function moveLead(leadId, estado, onSuccess, onError, motivoPerdida, detallePerdida) {
     var body = "csrf_token=" + encodeURIComponent(boardCsrf());
     body += "&estado_lead=" + encodeURIComponent(estado);
+    if (motivoPerdida) {
+      body += "&motivo_perdida=" + encodeURIComponent(motivoPerdida);
+    }
+    if (detallePerdida) {
+      body += "&detalle_perdida=" + encodeURIComponent(detallePerdida);
+    }
     var request;
     try {
       request = global.fetch("/leads/tablero/" + encodeURIComponent(leadId) + "/mover", {
@@ -268,7 +355,7 @@
       })
       .then(function (result) {
         if (result.status === 200 && result.data && result.data.ok) {
-          onSuccess();
+          onSuccess(result.data);
         } else {
           onError((result.data && result.data.error) || "No fue posible mover el lead.");
         }
@@ -332,8 +419,8 @@
     }
     if (estado === boardAgendaState()) {
       // «Reunión agendada» abre el formulario de la ficha; si el lead no permite
-      // agendar (estados cerrados o ficha sin formulario), avisa en lugar de
-      // navegar y dejar al usuario sin formulario (AC-3).
+      // agendar (cerrado o perdido), avisa en lugar de navegar y dejar al usuario
+      // sin formulario (AC-3).
       if (NO_AGENDA_STATES.indexOf(sourceEstado) !== -1) {
         notify(NO_AGENDA_WARNING);
         return;
@@ -349,11 +436,15 @@
       openAgendaForm(card);
       return;
     }
-    var target = findColumn(estado);
-    if (!target || target.getAttribute("data-can-drop") !== "true") {
+    // Pasar a Perdido siempre pide el motivo (diálogo) antes de llamar al servidor.
+    if (estado === PERDIDO_STATE) {
+      openPerdidaDialog(card);
       return;
     }
-    var sourceLabel = columnTitle(source);
+    var target = findColumn(estado);
+    if (!target || !columnAccepts(card, target)) {
+      return;
+    }
     moveCardInto(card, target);
     ensureColumnEmptyState(source);
     updateColumnTotal(source, -1);
@@ -361,12 +452,13 @@
     moveLead(
       leadId,
       estado,
-      function () {
+      function (data) {
         // Sin recargar: se conservan la posición, las columnas abiertas y lo
-        // cargado con «Ver más» (AC-1). Solo se actualiza el menú de la tarjeta
-        // y el offset de «Ver más» de las dos columnas afectadas (F-4).
+        // cargado con «Ver más» (AC-1). El menú se reconstruye con los destinos
+        // que devuelve el servidor para el nuevo estado (F-4).
         notify("Lead movido correctamente.");
-        syncCardMoveMenu(card, sourceEstado, sourceLabel);
+        rebuildCardMoveMenu(card, (data && data.move_targets) || []);
+        updateCardPerdida(card, (data && data.motivo_perdida) || null);
         setColumnMoreOffset(source);
         setColumnMoreOffset(target);
       },
@@ -380,6 +472,137 @@
         setColumnMoreOffset(source);
         setColumnMoreOffset(target);
       }
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Diálogo del motivo de pérdida (CRM-EMBUDO-3-TABLERO, AC-4/AC-5). El <dialog>
+  // nativo atrapa el foco y lo devuelve al cerrar; Esc dispara `cancel` y cierra
+  // sin llamar al servidor.
+  // ---------------------------------------------------------------------------
+
+  var pendingPerdidaCard = null;
+
+  function perdidaDialog() {
+    return global.document.getElementById("perdida-dialog");
+  }
+
+  function perdidaDialogError() {
+    var dialog = perdidaDialog();
+    return dialog ? dialog.querySelector("#perdida-dialog-error") : null;
+  }
+
+  function updatePerdidaDetailCount() {
+    var input = global.document.getElementById("perdida-detalle-input");
+    var count = global.document.getElementById("perdida-detalle-count");
+    if (input && count) {
+      count.textContent = String(input.value.length);
+    }
+  }
+
+  function resetPerdidaDialog() {
+    var dialog = perdidaDialog();
+    if (!dialog) {
+      return;
+    }
+    var form = dialog.querySelector("form");
+    if (form) {
+      form.reset();
+    }
+    var detail = dialog.querySelector(".perdida-detalle");
+    if (detail) {
+      detail.setAttribute("hidden", "");
+    }
+    var confirm = dialog.querySelector("#perdida-confirm");
+    if (confirm) {
+      confirm.disabled = true;
+    }
+    var error = dialog.querySelector("#perdida-dialog-error");
+    if (error) {
+      error.setAttribute("hidden", "");
+      error.textContent = "";
+    }
+    updatePerdidaDetailCount();
+  }
+
+  function selectedPerdidaMotivo(dialog) {
+    var checked = dialog.querySelector('input[name="motivo_perdida"]:checked');
+    return checked ? checked.value : "";
+  }
+
+  function openPerdidaDialog(card) {
+    var dialog = perdidaDialog();
+    if (!dialog || !card) {
+      return;
+    }
+    pendingPerdidaCard = card;
+    resetPerdidaDialog();
+    if (typeof dialog.showModal === "function") {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+  }
+
+  function closePerdidaDialog() {
+    var dialog = perdidaDialog();
+    if (dialog && typeof dialog.close === "function") {
+      dialog.close();
+    }
+    pendingPerdidaCard = null;
+  }
+
+  function confirmPerdida(card) {
+    var dialog = perdidaDialog();
+    if (!dialog || !card) {
+      return;
+    }
+    var motivo = selectedPerdidaMotivo(dialog);
+    if (!motivo) {
+      return;
+    }
+    var detalleInput = dialog.querySelector("#perdida-detalle-input");
+    var detalle = detalleInput ? detalleInput.value.trim() : "";
+    var target = findColumn(PERDIDO_STATE);
+    var source = card.closest(".board-col");
+    if (!target || !source) {
+      return;
+    }
+    moveCardInto(card, target);
+    ensureColumnEmptyState(source);
+    updateColumnTotal(source, -1);
+    updateColumnTotal(target, 1);
+    moveLead(
+      card.getAttribute("data-id-lead"),
+      PERDIDO_STATE,
+      function (data) {
+        notify("Lead movido correctamente.");
+        rebuildCardMoveMenu(card, (data && data.move_targets) || []);
+        updateCardPerdida(card, (data && data.motivo_perdida) || null);
+        setColumnMoreOffset(source);
+        setColumnMoreOffset(target);
+        closePerdidaDialog();
+        focusCard(card);
+      },
+      function (message) {
+        // Si el servidor rechaza, la tarjeta vuelve y el mensaje se ve en el
+        // propio diálogo, que permanece abierto para corregir (AC-3).
+        moveCardInto(card, source);
+        ensureColumnEmptyState(target);
+        updateColumnTotal(source, 1);
+        updateColumnTotal(target, -1);
+        setColumnMoreOffset(source);
+        setColumnMoreOffset(target);
+        var error = perdidaDialogError();
+        if (error) {
+          error.textContent = message;
+          error.removeAttribute("hidden");
+        } else {
+          notify(message);
+        }
+      },
+      motivo,
+      detalle
     );
   }
 
@@ -441,6 +664,28 @@
   // forma: «Mover a…» cubre teclado y táctil (AC-3).
   var draggedCard = null;
 
+  // Marca durante el arrastre las columnas que no son destino válido para esta
+  // tarjeta (CRM-EMBUDO-3-TABLERO, AC-3): se ven no disponibles y no aceptan.
+  function markDropTargetsForCard(card) {
+    var columns = boardRoot() ? boardRoot().querySelectorAll(".board-col") : [];
+    for (var index = 0; index < columns.length; index += 1) {
+      var column = columns[index];
+      if (columnAccepts(card, column)) {
+        column.classList.remove("board-col-no-drop");
+      } else {
+        column.classList.add("board-col-no-drop");
+      }
+    }
+  }
+
+  function clearDropTargets() {
+    var columns = global.document.querySelectorAll(".board-col-drop-target, .board-col-no-drop");
+    for (var index = 0; index < columns.length; index += 1) {
+      columns[index].classList.remove("board-col-drop-target");
+      columns[index].classList.remove("board-col-no-drop");
+    }
+  }
+
   global.document.addEventListener("dragstart", function (event) {
     var target = event.target;
     if (!target || typeof target.closest !== "function" || !boardCanMove()) {
@@ -461,6 +706,7 @@
       event.dataTransfer.effectAllowed = "move";
     }
     card.classList.add("lead-board-card-dragging");
+    markDropTargetsForCard(card);
   });
 
   global.document.addEventListener("dragend", function () {
@@ -468,10 +714,7 @@
     for (var index = 0; index < cards.length; index += 1) {
       cards[index].classList.remove("lead-board-card-dragging");
     }
-    var columns = global.document.querySelectorAll(".board-col-drop-target");
-    for (var colIndex = 0; colIndex < columns.length; colIndex += 1) {
-      columns[colIndex].classList.remove("board-col-drop-target");
-    }
+    clearDropTargets();
     draggedCard = null;
   });
 
@@ -481,7 +724,7 @@
     }
     var target = event.target;
     var column = target && typeof target.closest === "function" ? target.closest(".board-col") : null;
-    if (!column || column.getAttribute("data-can-drop") !== "true") {
+    if (!column || !columnAccepts(draggedCard, column)) {
       return;
     }
     event.preventDefault();
@@ -498,7 +741,7 @@
   global.document.addEventListener("drop", function (event) {
     var target = event.target;
     var column = target && typeof target.closest === "function" ? target.closest(".board-col") : null;
-    if (!draggedCard || !column || column.getAttribute("data-can-drop") !== "true") {
+    if (!draggedCard || !column || !columnAccepts(draggedCard, column)) {
       return;
     }
     event.preventDefault();
@@ -507,6 +750,73 @@
     draggedCard = null;
     handleMove(card, column.getAttribute("data-estado"));
   });
+
+  // Diálogo del motivo de pérdida: confirmar habilita solo con un motivo elegido;
+  // «otro» muestra el detalle opcional; cancelar y Esc cierran sin enviar nada.
+  global.document.addEventListener("submit", function (event) {
+    var target = event.target;
+    if (!target || target.id !== "perdida-dialog-form") {
+      return;
+    }
+    event.preventDefault();
+    if (pendingPerdidaCard) {
+      confirmPerdida(pendingPerdidaCard);
+    }
+  });
+
+  global.document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest || target.id !== "perdida-cancel") {
+      return;
+    }
+    closePerdidaDialog();
+  });
+
+  global.document.addEventListener("change", function (event) {
+    var target = event.target;
+    if (!target) {
+      return;
+    }
+    if (target.name === "motivo_perdida") {
+      var dialog = perdidaDialog();
+      var confirm = dialog ? dialog.querySelector("#perdida-confirm") : null;
+      if (confirm) {
+        confirm.disabled = selectedPerdidaMotivo(dialog) === "";
+      }
+      var detalle = dialog ? dialog.querySelector(".perdida-detalle") : null;
+      if (detalle) {
+        if (target.value === "otro") {
+          detalle.removeAttribute("hidden");
+        } else {
+          detalle.setAttribute("hidden", "");
+        }
+      }
+    }
+  });
+
+  global.document.addEventListener("input", function (event) {
+    var target = event.target;
+    if (target && target.id === "perdida-detalle-input") {
+      updatePerdidaDetailCount();
+    }
+  });
+
+  // ``cancel`` y ``close`` de <dialog> no burbujean: se escuchan en fase de captura
+  // para que Esc cierre el diálogo y limpie ``pendingPerdidaCard`` (AC-5).
+  global.document.addEventListener("cancel", function (event) {
+    var target = event.target;
+    if (target && target.id === "perdida-dialog") {
+      pendingPerdidaCard = null;
+    }
+  }, true);
+
+  global.document.addEventListener("close", function (event) {
+    var target = event.target;
+    if (target && target.id === "perdida-dialog") {
+      pendingPerdidaCard = null;
+      resetPerdidaDialog();
+    }
+  }, true);
 
   // Cuando cambian los filtros de la Lista (HTMX recarga #board-fragment), si el
   // tablero está activo lo recargamos con los nuevos parámetros de la URL (AC-6).

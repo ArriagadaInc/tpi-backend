@@ -587,7 +587,9 @@ def test_runner_status_selector_does_not_offer_forbidden_states() -> None:
     html = client.get(f"/leads/{LEAD_ID}").text
     for state in RUNNER_FORBIDDEN_STATES:
         assert f'value="{state}"' not in html
-    for state in ("en_seguimiento", "perdido"):
+    # Desde «en_seguimiento» el Runner solo puede pasar a «Reunión agendada» o
+    # «Perdido» (el estado actual no se ofrece como destino).
+    for state in ("reunion_agendada", "perdido"):
         assert f'value="{state}"' in html
 
 

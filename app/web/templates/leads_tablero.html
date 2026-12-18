@@ -5,7 +5,7 @@
   data-agenda-state="reunion_agendada">
   <div class="board-kanban-scroll">
     {% for column in columns %}
-      <div class="board-col{% if column.inactive %} board-col-collapsed{% endif %}{% if can_move and column.estado not in move_states %} board-col-blocked{% endif %}" data-estado="{{ column.estado }}"{% if can_move and column.estado in move_states %} data-can-drop="true"{% endif %}>
+      <div class="board-col{% if column.inactive %} board-col-collapsed{% endif %}{% if can_move and column.estado not in move_states %} board-col-blocked{% endif %}" data-estado="{{ column.estado }}">
         <button
           type="button"
           class="board-col-head"
@@ -42,4 +42,47 @@
       </div>
     {% endfor %}
   </div>
+
+  {% if can_move %}
+    {# Diálogo del motivo de pérdida (CRM-EMBUDO-3-TABLERO, AC-4/AC-5). Es un
+       <dialog> nativo: modal, atrapa el foco, se cierra con Esc y devuelve el foco
+       a donde estaba. El JavaScript solo lee los valores y decide si lo muestra;
+       las reglas y los motivos salen del servidor, nunca del cliente. #}
+    <dialog class="perdida-dialog" id="perdida-dialog" aria-labelledby="perdida-dialog-title">
+      <form class="perdida-dialog-form" id="perdida-dialog-form" novalidate>
+        <div class="perdida-dialog-head">
+          <p class="section-kicker">Cambio de estado</p>
+          <h2 id="perdida-dialog-title">Motivo de pérdida</h2>
+          <p class="perdida-dialog-lead">Indica el motivo por el que este lead pasa a Perdido.</p>
+        </div>
+        <fieldset class="perdida-motivos">
+          <legend class="sr-only">Motivo de pérdida</legend>
+          {% for motivo in motivos_perdida %}
+            <label class="perdida-motivo-option">
+              <input type="radio" name="motivo_perdida" value="{{ motivo }}">
+              <span>{{ motivo }}</span>
+            </label>
+          {% endfor %}
+        </fieldset>
+        <div class="perdida-detalle" id="perdida-detalle" hidden>
+          <label for="perdida-detalle-input">Detalle (opcional)</label>
+          <textarea
+            id="perdida-detalle-input"
+            name="detalle_perdida"
+            maxlength="300"
+            rows="3"
+            placeholder="Agrega contexto si lo necesitas"
+          ></textarea>
+          <p class="perdida-detalle-count" aria-live="polite">
+            <span id="perdida-detalle-count">0</span>/300
+          </p>
+        </div>
+        <p class="perdida-dialog-error" id="perdida-dialog-error" role="alert" hidden></p>
+        <div class="perdida-dialog-actions">
+          <button type="button" class="secondary" id="perdida-cancel">Cancelar</button>
+          <button type="submit" class="primary" id="perdida-confirm" disabled>Pasar a Perdido</button>
+        </div>
+      </form>
+    </dialog>
+  {% endif %}
 </section>
