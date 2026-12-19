@@ -374,6 +374,11 @@ def test_build_funnel_stages_sequential_and_perdido_no_double_count() -> None:
             {"id_lead": "l2", "raw_state": "sin_contacto"},  # legacy -> asignado
             {"id_lead": "l3", "raw_state": "nuevo"},
             {"id_lead": "l3", "raw_state": "perdido"},
+            # El mismo lead con código legacy y canónico de la misma etapa no se
+            # cuenta dos veces (F-3): sin_contacto + asignado = 1 lead.
+            {"id_lead": "l4", "raw_state": "nuevo"},
+            {"id_lead": "l4", "raw_state": "sin_contacto"},
+            {"id_lead": "l4", "raw_state": "asignado"},
         ],
     }
     service = ExecutiveDashboardService(repository=object(), settings=_settings())  # type: ignore[arg-type]
@@ -381,12 +386,69 @@ def test_build_funnel_stages_sequential_and_perdido_no_double_count() -> None:
 
     assert [stage.estado for stage in stages] == list(CRM_STATE_CONTRACT[:-1])
     assert stages[0].estado == "nuevo"
-    assert stages[0].n == 3  # l1, l2, l3
+    assert stages[0].n == 4  # l1, l2, l3, l4
     assert stages[1].estado == "asignado"
-    assert stages[1].n == 2  # l1 + l2 (sin_contacto collapsed, no double count)
+    assert stages[1].n == 3  # l1 + l2 + l4 (sin_contacto collapsed, no double count)
     assert stages[0].cumulative_rate == 1.0
-    assert stages[1].step_rate == round(2 / 3, 4)
+    assert stages[1].step_rate == round(3 / 4, 4)
 
     assert perdido is not None
     assert perdido.n == 1
     assert perdido.cumulative_rate == 0.25
+
+
+def test_build_funnel_stages_skipped_stage_is_monotonic() -> None:
+    """Un lead que salta etapas sigue contando para las que se saltó (F-1).
+
+    Runner/Coordinador mueven ``asignado -> reunion_agendada`` sin pasar por
+    ``en_seguimiento``, y el Socio puede fijar ``nuevo -> cerrado``: el embudo debe
+    ser monótono, con ``step_rate <= 100 %`` y ``cumulative_rate`` no decreciente.
+    """
+    raw = {
+        "denominador": 2,
+        "reach": [
+            # Salto asignado -> reunion_agendada (sin en_seguimiento).
+            {"id_lead": "l1", "raw_state": "asignado"},
+            {"id_lead": "l1", "raw_state": "reunion_agendada"},
+            # Salto nuevo -> cerrado (Socio fija un destino directo).
+            {"id_lead": "l2", "raw_state": "nuevo"},
+            {"id_lead": "l2", "raw_state": "cerrado"},
+        ],
+    }
+    service = ExecutiveDashboardService(repository=object(), settings=_settings())  # type: ignore[arg-type]
+    stages, perdido = service._build_funnel_stages(raw, 2)
+
+    by_estado = {stage.estado: stage for stage in stages}
+    assert by_estado["nuevo"].n == 2
+    # l1 saltó en_seguimiento pero sigue contando para esa etapa y para asignado.
+    assert by_estado["asignado"].n == 2
+    assert by_estado["en_seguimiento"].n == 2
+    assert by_estado["reunion_agendada"].n == 2
+    # l2 saltó todo hasta cerrado, por lo que las etapas intermedias lo incluyen.
+    assert by_estado["reunion_realizada"].n == 1
+    assert by_estado["en_tramite"].n == 1
+    assert by_estado["cerrado"].n == 1
+
+    # Monotonía: n no creciente y tasas nunca superiores al 100 %.
+    ns = [stage.n for stage in stages]
+    assert ns == sorted(ns, reverse=True)
+    for i, stage in enumerate(stages):
+        assert stage.cumulative_rate is not None and stage.cumulative_rate <= 1.0
+        if stage.step_rate is not None:
+            assert stage.step_rate <= 1.0
+        if i > 0:
+            assert ns[i] <= ns[i - 1]
+
+    assert perdido is not None
+    assert perdido.n == 0
+
+
+def test_motivos_perdida_empty_when_no_lost_leads() -> None:
+    """Sin leads perdidos el servicio devuelve la lista vacía, no 6 filas 0/0 (F-2)."""
+
+    class _SinPerdidos:
+        def get_motivos_perdida(self, filters):
+            return []
+
+    service = ExecutiveDashboardService(repository=_SinPerdidos(), settings=_settings())
+    assert service._build_motivos_perdida(DashboardFilters.from_raw()) == []

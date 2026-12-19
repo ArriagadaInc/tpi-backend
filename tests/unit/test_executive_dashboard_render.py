@@ -545,8 +545,22 @@ def test_motivos_perdida_card_is_isolated_when_section_fails() -> None:
 
 
 def test_motivos_perdida_empty_state_when_no_lost_leads() -> None:
+    # El camino real del servicio devuelve [] cuando no hay leads perdidos (F-2),
+    # de modo que la tarjeta muestra el estado vacío en lugar de 6 filas "0/0".
+    class _SinPerdidos:
+        def get_motivos_perdida(self, filters):
+            return []
+
+    service = ExecutiveDashboardService(
+        repository=_SinPerdidos(), settings=Settings(APP_ENV="testing")
+    )
+    motivos = service._build_motivos_perdida(DashboardFilters.from_raw())
+    assert motivos == []
+
     base = _full_dashboard()
-    dashboard = replace(base, current_snapshot=replace(base.current_snapshot, motivos_perdida=[]))
+    dashboard = replace(
+        base, current_snapshot=replace(base.current_snapshot, motivos_perdida=motivos)
+    )
     body = _page(service=_StubService(lambda: dashboard))
     assert "Sin leads en estado Perdido" in body
 

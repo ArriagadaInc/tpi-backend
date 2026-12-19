@@ -358,8 +358,10 @@
       {% elif dashboard.period_activity.funnel.disponible %}
         <p class="chart-summary">
           Embudo secuencial de 7 etapas sobre
-          {{ dashboard.period_activity.funnel.denominador|format_int }} leads con historia completa;
-          Perdido se muestra aparte como salida.
+          {{ dashboard.period_activity.funnel.denominador|format_int }} leads con historia completa:
+          cada etapa cuenta los leads que alcanzaron esa etapa o una posterior, por lo que el número
+          no crece entre etapas y la tasa paso a paso nunca supera el 100 %. Perdido se muestra aparte
+          como salida.
         </p>
         {{ ui.funnel_stage_list(funnel_stages, funnel_perdido) }}
         {% if funnel_rows %}

@@ -255,7 +255,12 @@ class ExecutiveDashboardService:
         )
 
     def _build_motivos_perdida(self, filters: DashboardFilters) -> list[MotivoPerdidaBucket]:
-        """Six canonical loss motives + "Sin motivo registrado" when needed (AC-2)."""
+        """Six canonical loss motives + "Sin motivo registrado" when needed (AC-2).
+
+        Returns an empty list when there are no lost leads at all, so the UI can
+        show the "Sin leads en estado Perdido" empty state instead of six "0/0"
+        rows.
+        """
         by_motivo: dict[str, int] = {}
         sin_motivo = 0
         for row in self.repository.get_motivos_perdida(filters):
@@ -273,6 +278,10 @@ class ExecutiveDashboardService:
                 sin_motivo += n
 
         total_perdidos = sum(by_motivo.values()) + sin_motivo
+        if total_perdidos == 0:
+            # No lost leads at all: report the empty state instead of six
+            # canonical rows of "0/0" (AC-2).
+            return []
         buckets: list[MotivoPerdidaBucket] = []
         for motivo in MOTIVOS_PERDIDA:
             n = by_motivo.get(motivo, 0)
@@ -539,9 +548,14 @@ class ExecutiveDashboardService:
     ) -> tuple[list[FunnelStage], FunnelStage | None]:
         """Sequential 7-stage funnel + Perdido exit from the reach pairs (AC-1).
 
-        Each lead contributes its set of reached canonical states once; legacy
-        codes collapse via ``crm_state_aggregate_key`` so a lead never counts
-        twice in the same stage.
+        Each progressive stage counts the leads whose *maximum* progressive stage
+        reached is that stage or a later one ("alcanzó esta etapa o una
+        posterior"). Legacy codes collapse via ``crm_state_aggregate_key``, so a
+        lead never counts twice in the same stage. Because a lead that skips a
+        stage (e.g. ``asignado -> reunion_agendada``) still counts for the skipped
+        stage, ``n`` is non-increasing, ``step_rate <= 100 %`` and
+        ``cumulative_rate`` is monotonic. Perdido is the exit and is reported
+        apart.
         """
         reached: dict[str, set[str]] = {}
         for row in raw.get("reach") or []:
@@ -552,14 +566,33 @@ class ExecutiveDashboardService:
             reached.setdefault(str(row["id_lead"]), set()).add(key)
 
         progressive = CRM_STATE_CONTRACT[:-1]
-        counts = {estado: 0 for estado in progressive}
+        perdido_state = CRM_STATE_CONTRACT[-1]
+        index_of = {estado: i for i, estado in enumerate(progressive)}
+        max_by_lead: list[int] = []
         perdido_n = 0
         for states in reached.values():
-            for estado in progressive:
-                if estado in states:
-                    counts[estado] += 1
-            if CRM_STATE_CONTRACT[-1] in states:
+            max_idx = -1
+            for estado in states:
+                if estado == perdido_state:
+                    continue
+                idx = index_of.get(estado)
+                if idx is not None and idx > max_idx:
+                    max_idx = idx
+            if max_idx >= 0:
+                max_by_lead.append(max_idx)
+            if perdido_state in states:
                 perdido_n += 1
+
+        # Histogram of the maximum stage reached, then a suffix sum so each stage
+        # counts "this stage or later": monotonic and step_rate <= 100 %.
+        histogram = [0] * len(progressive)
+        for idx in max_by_lead:
+            histogram[idx] += 1
+        counts: dict[str, int] = {}
+        acc = 0
+        for i in range(len(progressive) - 1, -1, -1):
+            acc += histogram[i]
+            counts[progressive[i]] = acc
 
         ingreso_n = counts[progressive[0]] or denominador
         stages: list[FunnelStage] = []
@@ -580,8 +613,8 @@ class ExecutiveDashboardService:
             anterior_n = n
 
         perdido = FunnelStage(
-            estado=CRM_STATE_CONTRACT[-1],
-            label=crm_state_label(CRM_STATE_CONTRACT[-1]),
+            estado=perdido_state,
+            label=crm_state_label(perdido_state),
             n=perdido_n,
             cohorte_n=denominador,
             cumulative_rate=percentage(perdido_n, denominador),

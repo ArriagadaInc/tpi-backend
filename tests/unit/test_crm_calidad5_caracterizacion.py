@@ -371,10 +371,9 @@ def test_build_snapshot_mapea_y_propaga_filtros(filters: DashboardFilters) -> No
     # El sexto estado (cerrado) conserva su conteo y el resto queda en cero.
     assert snapshot.casos_por_estado[6].estado == "cerrado"
     assert snapshot.casos_por_estado[6].n == 3
-    # Los 6 motivos canónicos se muestran siempre (en cero); "Sin motivo" no
-    # aparece porque no hay leads perdidos sin motivo.
-    assert len(snapshot.motivos_perdida) == 6
-    assert all(b.n == 0 for b in snapshot.motivos_perdida)
+    # Sin leads perdidos el servicio devuelve la lista vacía (no 6 filas 0/0):
+    # la tarjeta de motivos de pérdida muestra el estado vacío (F-2).
+    assert snapshot.motivos_perdida == []
     assert [b.bucket for b in snapshot.antiguedad] == ["0-2", "+30"]
     assert snapshot.antiguedad[0].denominador == 7
     assert [b.categoria for b in snapshot.distribucion_afp] == ["Habitat"]

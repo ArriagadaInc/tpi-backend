@@ -291,8 +291,10 @@ class FunnelStep:
 class FunnelStage:
     """One sequential stage of the observable funnel (AC-1).
 
-    ``n`` is ``COUNT(DISTINCT id_lead)`` over the period cohort that reached the
-    stage (legacy codes collapsed to their canonical state, no double count).
+    ``n`` is ``COUNT(DISTINCT id_lead)`` over the period cohort that reached this
+    stage **or a later one**: a lead that skips a stage still counts for the
+    stages it skipped, so the funnel is monotonic and ``step_rate <= 100 %``
+    (legacy codes collapsed to their canonical state, no double count).
     ``cohorte_n`` is the entry cohort used for ``cumulative_rate``; for the seven
     progressive stages it is the "Nuevo" count and for the Perdido exit it is the
     period cohort. ``anterior_n``/``step_rate`` are the previous stage count and
