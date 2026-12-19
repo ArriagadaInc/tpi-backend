@@ -16,7 +16,13 @@ from typing import Any, TypeVar, cast
 
 from app.auth.models import AuthenticatedUser, is_superuser
 from app.config import Settings, get_settings
-from app.models.crm_states import crm_state_aggregate_key, crm_state_label, iter_crm_state_options
+from app.models.crm_states import (
+    CRM_STATE_CONTRACT,
+    crm_state_aggregate_key,
+    crm_state_label,
+    iter_crm_state_options,
+)
+from app.models.crm_transitions import MOTIVO_NO_RECONTACTAR, MOTIVOS_PERDIDA
 from app.models.executive_dashboard import (
     GRUPO_COORDINADOR,
     GRUPO_RUNNER,
@@ -28,6 +34,7 @@ from app.models.executive_dashboard import (
     SECTION_ESTADO,
     SECTION_EVOLUCION,
     SECTION_FUNNEL,
+    SECTION_MOTIVOS,
     SECTION_RESUMEN,
     SECTION_TIEMPOS,
     AlertTarget,
@@ -41,7 +48,9 @@ from app.models.executive_dashboard import (
     EvolucionPoint,
     ExecutiveDashboard,
     Funnel,
+    FunnelStage,
     FunnelStep,
+    MotivoPerdidaBucket,
     PeriodActivity,
     TiempoMetric,
     estancamiento_dias_default,
@@ -152,6 +161,7 @@ class ExecutiveDashboardService:
         cartera_por_asesor = self._snapshot_cartera_por_asesor(filters, failed)
         casos_por_estado_y_asesor = self._snapshot_casos_por_estado_y_asesor(filters, failed)
         categorias = self._snapshot_categorias(filters, failed, total)
+        motivos_perdida = self._snapshot_motivos_perdida(filters, failed)
 
         return CurrentSnapshot(
             total_leads=total,
@@ -166,6 +176,7 @@ class ExecutiveDashboardService:
             distribucion_afp=categorias[0],
             distribucion_origen=categorias[1],
             distribucion_fuente=categorias[2],
+            motivos_perdida=motivos_perdida,
         )
 
     def _snapshot_kpis(
@@ -194,18 +205,99 @@ class ExecutiveDashboardService:
         return self._section(
             SECTION_ESTADO,
             failed,
-            lambda: [
-                EstadoBucket(
-                    estado=str(row["estado"]),
-                    label=crm_state_label(row["estado"]),
-                    n=int(row["n"]),
-                    denominador=total,
-                    percentage=percentage(int(row["n"]), total),
-                )
-                for row in self.repository.get_casos_por_estado(filters)
-            ],
+            lambda: self._build_casos_por_estado(filters, total),
             cast(list[EstadoBucket], []),
         )
+
+    def _build_casos_por_estado(self, filters: DashboardFilters, total: int) -> list[EstadoBucket]:
+        """8 funnel stages in order, zero-filled; legacy codes sum into their canonical stage.
+
+        Unknown states are preserved at the end (in the repository's n-desc order),
+        so no lead is hidden and no legacy code is double-counted.
+        """
+        counts: dict[str, int] = {}
+        for row in self.repository.get_casos_por_estado(filters):
+            key = crm_state_aggregate_key(row["estado"]) or str(row["estado"])
+            counts[key] = counts.get(key, 0) + int(row["n"])
+
+        buckets: list[EstadoBucket] = []
+        for estado in CRM_STATE_CONTRACT:
+            n = counts.pop(estado, 0)
+            buckets.append(
+                EstadoBucket(
+                    estado=estado,
+                    label=crm_state_label(estado),
+                    n=n,
+                    denominador=total,
+                    percentage=percentage(n, total),
+                )
+            )
+        for estado, n in counts.items():
+            buckets.append(
+                EstadoBucket(
+                    estado=estado,
+                    label=crm_state_label(estado),
+                    n=n,
+                    denominador=total,
+                    percentage=percentage(n, total),
+                )
+            )
+        return buckets
+
+    def _snapshot_motivos_perdida(
+        self, filters: DashboardFilters, failed: list[str]
+    ) -> list[MotivoPerdidaBucket]:
+        return self._section(
+            SECTION_MOTIVOS,
+            failed,
+            lambda: self._build_motivos_perdida(filters),
+            cast(list[MotivoPerdidaBucket], []),
+        )
+
+    def _build_motivos_perdida(self, filters: DashboardFilters) -> list[MotivoPerdidaBucket]:
+        """Six canonical loss motives + "Sin motivo registrado" when needed (AC-2)."""
+        by_motivo: dict[str, int] = {}
+        sin_motivo = 0
+        for row in self.repository.get_motivos_perdida(filters):
+            raw = row.get("motivo")
+            n = int(row["n"])
+            if raw is None:
+                sin_motivo += n
+                continue
+            motivo = " ".join(str(raw).strip().split())
+            if motivo in MOTIVOS_PERDIDA:
+                by_motivo[motivo] = by_motivo.get(motivo, 0) + n
+            else:
+                # Defensive: a motive outside the contract counts as "sin motivo"
+                # so no lost lead disappears from the total.
+                sin_motivo += n
+
+        total_perdidos = sum(by_motivo.values()) + sin_motivo
+        buckets: list[MotivoPerdidaBucket] = []
+        for motivo in MOTIVOS_PERDIDA:
+            n = by_motivo.get(motivo, 0)
+            buckets.append(
+                MotivoPerdidaBucket(
+                    motivo=motivo,
+                    label=motivo,
+                    n=n,
+                    denominador=total_perdidos,
+                    percentage=percentage(n, total_perdidos),
+                    es_no_recontactar=motivo == MOTIVO_NO_RECONTACTAR,
+                )
+            )
+        if sin_motivo > 0:
+            buckets.append(
+                MotivoPerdidaBucket(
+                    motivo=None,
+                    label="Sin motivo registrado",
+                    n=sin_motivo,
+                    denominador=total_perdidos,
+                    percentage=percentage(sin_motivo, total_perdidos),
+                    es_no_recontactar=False,
+                )
+            )
+        return buckets
 
     def _snapshot_antiguedad(
         self, filters: DashboardFilters, failed: list[str], cartera_activa: int
@@ -428,6 +520,7 @@ class ExecutiveDashboardService:
             )
             for item in aggregated.values()
         ]
+        stages, perdido = self._build_funnel_stages(raw, int(raw.get("denominador") or 0))
         return Funnel(
             scope="period_activity",
             cutover=raw.get("cutover"),
@@ -436,7 +529,66 @@ class ExecutiveDashboardService:
             denominador=int(raw.get("denominador") or 0),
             steps=steps,
             periodo_activo=filters.period_active,
+            stages=stages,
+            perdido=perdido,
         )
+
+    @staticmethod
+    def _build_funnel_stages(
+        raw: dict[str, Any], denominador: int
+    ) -> tuple[list[FunnelStage], FunnelStage | None]:
+        """Sequential 7-stage funnel + Perdido exit from the reach pairs (AC-1).
+
+        Each lead contributes its set of reached canonical states once; legacy
+        codes collapse via ``crm_state_aggregate_key`` so a lead never counts
+        twice in the same stage.
+        """
+        reached: dict[str, set[str]] = {}
+        for row in raw.get("reach") or []:
+            raw_state = row.get("raw_state")
+            if raw_state is None:
+                continue
+            key = crm_state_aggregate_key(raw_state) or str(raw_state)
+            reached.setdefault(str(row["id_lead"]), set()).add(key)
+
+        progressive = CRM_STATE_CONTRACT[:-1]
+        counts = {estado: 0 for estado in progressive}
+        perdido_n = 0
+        for states in reached.values():
+            for estado in progressive:
+                if estado in states:
+                    counts[estado] += 1
+            if CRM_STATE_CONTRACT[-1] in states:
+                perdido_n += 1
+
+        ingreso_n = counts[progressive[0]] or denominador
+        stages: list[FunnelStage] = []
+        anterior_n: int | None = None
+        for estado in progressive:
+            n = counts[estado]
+            stages.append(
+                FunnelStage(
+                    estado=estado,
+                    label=crm_state_label(estado),
+                    n=n,
+                    cohorte_n=ingreso_n,
+                    cumulative_rate=percentage(n, ingreso_n),
+                    anterior_n=anterior_n,
+                    step_rate=percentage(n, anterior_n) if anterior_n is not None else None,
+                )
+            )
+            anterior_n = n
+
+        perdido = FunnelStage(
+            estado=CRM_STATE_CONTRACT[-1],
+            label=crm_state_label(CRM_STATE_CONTRACT[-1]),
+            n=perdido_n,
+            cohorte_n=denominador,
+            cumulative_rate=percentage(perdido_n, denominador),
+            anterior_n=None,
+            step_rate=None,
+        )
+        return stages, perdido
 
     @staticmethod
     def _distribucion(rows: list[dict[str, Any]], denominador: int) -> list[DistribucionBucket]:

@@ -133,7 +133,7 @@
         <div class="kpi-card">
           <dt>Cartera activa</dt>
           <dd>{{ kpi_cartera_activa }} <span class="kpi-secondary">({{ kpi_cartera_activa_pct }})</span></dd>
-          <span class="kpi-period">Excluye cerrado, perdido, no interesado, datos erróneos y no contactado</span>
+          <span class="kpi-period">Excluye Cerrado y Perdido</span>
         </div>
         <div class="kpi-card">
           <dt>Leads sin asignar</dt>
@@ -228,7 +228,7 @@
         {% if dashboard.section_failed('casos_por_estado') %}
           {{ ui.section_error('No fue posible calcular la distribución por estado.') }}
         {% elif estado_rows %}
-          <p class="chart-summary">{{ estado_rows|length }} estados con casos, ordenados por volumen descendente.</p>
+          <p class="chart-summary">Las 8 etapas del embudo en orden (incluyendo las que no tienen leads); los códigos legacy se suman a su estado canónico.</p>
           {{ ui.bar_list(estado_rows, 'tabla-estado', 'Casos por estado', 'Estado', 'Leads') }}
         {% else %}
           {{ ui.empty_state('Sin leads con estos filtros', 'Ajusta los filtros para ver la distribución por estado.') }}
@@ -301,18 +301,93 @@
       </article>
     </div>
 
+    {# 10. Motivos de pérdida (current_snapshot, filtros de dimensión, sin fechas) #}
+    <article class="card panel grid-gap-top" aria-labelledby="motivos-title">
+      <h3 id="motivos-title">Motivos de pérdida</h3>
+      <p class="panel-sub">COUNT(DISTINCT id_lead) sobre los leads en estado Perdido · situación actual, sin restricción de fechas.</p>
+      {% if dashboard.section_failed('motivos_perdida') %}
+        {{ ui.section_error('No fue posible calcular los motivos de pérdida.') }}
+      {% elif motivos_perdida_rows %}
+        <p class="chart-summary">Distribución de motivos entre los leads perdidos; «pidió no ser contactado» no se reabre y se destaca en rojo.</p>
+        <div class="motivo-list">
+          {% for row in motivos_perdida_rows %}
+            <div class="motivo-row{% if row.es_no_recontactar %} motivo-row--alert{% endif %}">
+              <span class="motivo-label">{{ row.label }}</span>
+              <span class="motivo-value">{{ row.value_text }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <p class="table-foot-note">
+          <a href="{{ motivos_perdida_href }}">Ver leads en estado Perdido<span class="sr-only"> — filtrar por Perdido</span></a>
+        </p>
+        <details class="chart-table">
+          <summary>Ver como tabla</summary>
+          <table class="data-table" id="tabla-motivos">
+            <caption>Motivos de pérdida de los leads en estado Perdido</caption>
+            <thead>
+              <tr>
+                <th scope="col">Motivo</th>
+                <th scope="col">Leads</th>
+                <th scope="col">Porcentaje</th>
+                <th scope="col">Base</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in motivos_perdida_rows %}
+                <tr>
+                  <th scope="row">{{ row.label }}</th>
+                  <td class="num">{{ row.n|format_int }}</td>
+                  <td class="num">{{ row.percentage_text }}</td>
+                  <td class="num">{{ row.denominador|format_int }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </details>
+      {% else %}
+        {{ ui.empty_state('Sin leads en estado Perdido', 'No hay leads perdidos con estos filtros para mostrar motivos.') }}
+      {% endif %}
+    </article>
+
     {# 9. Funnel observable #}
     <article class="card panel grid-gap-top" aria-labelledby="funnel-title">
       <h3 id="funnel-title">Funnel y tasas observables</h3>
       <p class="panel-sub">Solo transiciones observables desde el corte de la migración 008 · denominador COUNT(DISTINCT id_lead).</p>
       {% if dashboard.section_failed('funnel') %}
         {{ ui.section_error('No fue posible calcular el funnel observable.') }}
-      {% elif funnel_rows %}
+      {% elif dashboard.period_activity.funnel.disponible %}
         <p class="chart-summary">
-          {{ funnel_rows|length }} transiciones observables sobre
-          {{ dashboard.period_activity.funnel.denominador|format_int }} leads con historia completa.
+          Embudo secuencial de 7 etapas sobre
+          {{ dashboard.period_activity.funnel.denominador|format_int }} leads con historia completa;
+          Perdido se muestra aparte como salida.
         </p>
-        {{ ui.bar_list(funnel_rows, 'tabla-funnel', 'Transiciones observables del período', 'Transición', 'Leads') }}
+        {{ ui.funnel_stage_list(funnel_stages, funnel_perdido) }}
+        {% if funnel_rows %}
+          <details class="chart-table">
+            <summary>Ver transiciones origen → destino</summary>
+            <table class="data-table" id="tabla-funnel">
+              <caption>Transiciones observables del período</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Transición</th>
+                  <th scope="col">Leads</th>
+                  <th scope="col">Tasa</th>
+                  <th scope="col">Base</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in funnel_rows %}
+                  <tr>
+                    <th scope="row">{{ row.label }}</th>
+                    <td class="num">{{ row.n|format_int }}</td>
+                    <td class="num">{{ row.percentage_text }}</td>
+                    <td class="num">{{ row.denominador|format_int }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </details>
+        {% endif %}
       {% else %}
         <div class="notice notice-warning funnel-unavailable" role="status">
           <strong>{{ funnel_unavailable_title }}:</strong> {{ funnel_unavailable_reason }}

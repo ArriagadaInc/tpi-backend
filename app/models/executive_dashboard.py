@@ -218,6 +218,23 @@ class DistribucionBucket:
 
 
 @dataclass(frozen=True, slots=True)
+class MotivoPerdidaBucket:
+    """One loss motive of the current snapshot (AC-2).
+
+    ``motivo`` is ``None`` for the synthetic "Sin motivo registrado" bucket;
+    ``denominador`` is the number of leads in Perdido under the current filter.
+    ``es_no_recontactar`` marks the "pidió no ser contactado" motive (no PII).
+    """
+
+    motivo: str | None
+    label: str
+    n: int
+    denominador: int
+    percentage: float | None
+    es_no_recontactar: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class AsesorRow:
     """Per-advisor operational summary.
 
@@ -271,6 +288,27 @@ class FunnelStep:
 
 
 @dataclass(frozen=True, slots=True)
+class FunnelStage:
+    """One sequential stage of the observable funnel (AC-1).
+
+    ``n`` is ``COUNT(DISTINCT id_lead)`` over the period cohort that reached the
+    stage (legacy codes collapsed to their canonical state, no double count).
+    ``cohorte_n`` is the entry cohort used for ``cumulative_rate``; for the seven
+    progressive stages it is the "Nuevo" count and for the Perdido exit it is the
+    period cohort. ``anterior_n``/``step_rate`` are the previous stage count and
+    the step-by-step rate (``None`` for the first stage and for Perdido).
+    """
+
+    estado: str
+    label: str
+    n: int
+    cohorte_n: int
+    cumulative_rate: float | None
+    anterior_n: int | None
+    step_rate: float | None
+
+
+@dataclass(frozen=True, slots=True)
 class TiempoMetric:
     n: int
     media_dias: float | None
@@ -291,6 +329,8 @@ class Funnel:
     denominador: int
     steps: list[FunnelStep]
     periodo_activo: bool = False
+    stages: list[FunnelStage] = field(default_factory=list)
+    perdido: FunnelStage | None = None
 
     @property
     def disponible(self) -> bool:
@@ -336,6 +376,7 @@ class CurrentSnapshot:
     distribucion_afp: list[DistribucionBucket] = field(default_factory=list)
     distribucion_origen: list[DistribucionBucket] = field(default_factory=list)
     distribucion_fuente: list[DistribucionBucket] = field(default_factory=list)
+    motivos_perdida: list[MotivoPerdidaBucket] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -386,6 +427,7 @@ SECTION_ASESORES = "asesores"
 SECTION_EVOLUCION = "evolucion"
 SECTION_FUNNEL = "funnel"
 SECTION_TIEMPOS = "tiempos"
+SECTION_MOTIVOS = "motivos_perdida"
 
 DASHBOARD_SECTIONS: tuple[str, ...] = (
     SECTION_RESUMEN,
@@ -396,6 +438,7 @@ DASHBOARD_SECTIONS: tuple[str, ...] = (
     SECTION_EVOLUCION,
     SECTION_FUNNEL,
     SECTION_TIEMPOS,
+    SECTION_MOTIVOS,
 )
 
 

@@ -22,6 +22,30 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-19 - CRM-EMBUDO-4-DASHBOARD: funnel secuencial, motivos de pérdida y casos por estado
+
+- Qué se hizo: se actualizó el Dashboard Ejecutivo (`/dashboard`, solo CEO/CTO) para mostrar el embudo de 8 estados
+  respetando su arquitectura server-side sin JavaScript de gráficos.
+- Funnel (AC-1): la tarjeta «Funnel y tasas observables» (`period_activity`) pasa de listar pares de transición a
+  mostrar el embudo secuencial de las 7 etapas progresivas en el orden de `CRM_STATE_CONTRACT` (`Nuevo → … → Cerrado`)
+  con `COUNT(DISTINCT id_lead)` por etapa (códigos legacy colapsados con `crm_state_aggregate_key`, sin doble conteo),
+  tasa paso a paso respecto a la etapa anterior y tasa acumulada desde el ingreso; «Perdido» se muestra aparte como
+  salida (conteo y porcentaje sobre la cohorte) y las transiciones origen → destino quedan en un `<details>`. El
+  repositorio ahora devuelve además los pares `(id_lead, estado)` alcanzados (`reach`) para calcular las etapas; sigue
+  fallando cerrado sin período, sin corte de la migración 008 o con cobertura parcial.
+- Motivos de pérdida (AC-2): nueva tarjeta en el bloque de Análisis (`current_snapshot`, filtros de dimensión, sin
+  fechas) con los 6 motivos canónicos de `MOTIVOS_PERDIDA` + «Sin motivo registrado» solo si existen leads perdidos sin
+  motivo; «pidió no ser contactado» se destaca con tono de alerta y enlaza a `/leads` filtrado a Perdido.
+- Casos por estado (AC-3): la tarjeta muestra siempre las 8 etapas en el orden del embudo (incluidas las que tienen 0
+  leads), suma los códigos legacy a su estado canónico, conserva el enlace por estado y preserva los estados
+  desconocidos al final. El KPI «Cartera activa» cambia su subtítulo a «Excluye Cerrado y Perdido» (la exclusión de
+  códigos legacy en la consulta se mantiene).
+- Decisión: la normalización de códigos legacy se hace en Python (`crm_state_aggregate_key`), no en SQL, para no
+  duplicar la tabla de alias; el cómputo de etapas agrega una sola consulta (`_funnel_reach`) y mantiene el total de
+  consultas del render en 20 (acotado e independiente del volumen).
+- Sin migraciones, sin cambios de esquema, sin tocar `app/auth/**`, `Dockerfile`, `deployment/**` ni `.github/**`.
+  `/dashboard` conserva el 403 fail-closed y la lectura en una única transacción `REPEATABLE READ READ ONLY`.
+
 ### 2026-12-19 - Docker Build en rojo por sexta vez: el pin de krb5-libs pasó a 1.22.5-r0
 
 - Qué pasó: el `Docker Build` del PR 222 (CRM-CALIDAD-5-REFACTOR-DATOS, solo refactor Python) falló en `apk add krb5-libs=1.22.4-r0`. Alpine 3.24 publicó `krb5-libs 1.22.5-r0` y retiró la `1.22.4-r0`. No lo causa el PR 222.

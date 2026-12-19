@@ -386,6 +386,34 @@ class ExecutiveDashboardRepository:
         return ExecutiveDashboardRepository._fetch_all(query, dimension_params)
 
     @staticmethod
+    def get_motivos_perdida(filters: DashboardFilters) -> list[dict[str, Any]]:
+        """Loss motives of leads currently in Perdido (current snapshot, no date range).
+
+        Dimension filters apply; the date range never restricts the current
+        snapshot. ``perdido`` includes its legacy codes so a legacy lost lead is
+        counted exactly once. ``motivo`` is ``NULL`` when no motive was recorded.
+        """
+        dimension_clauses, dimension_params = ExecutiveDashboardRepository._dimension_clauses(
+            filters
+        )
+        perdido_terms = crm_state_filter_terms("perdido")
+        placeholders = ", ".join(["%s"] * len(perdido_terms))
+        where = ExecutiveDashboardRepository._where(
+            [f"LOWER(TRIM(l.estado_lead)) IN ({placeholders})", *dimension_clauses]
+        )
+        query = sql.SQL("""
+            SELECT
+                NULLIF(TRIM(l.motivo_perdida), '') AS motivo,
+                COUNT(DISTINCT l.id_lead) AS n
+            FROM tpi.leads l
+            {where}
+            GROUP BY 1
+            ORDER BY n DESC, motivo ASC
+            """).format(where=sql.SQL(where))
+        params = [*perdido_terms, *dimension_params]
+        return ExecutiveDashboardRepository._fetch_all(query, params)
+
+    @staticmethod
     def get_cartera_por_asesor(filters: DashboardFilters) -> list[dict[str, Any]]:
         """Total and active portfolio per advisor (leads without one form their own bucket)."""
         dimension_clauses, dimension_params = ExecutiveDashboardRepository._dimension_clauses(
@@ -683,6 +711,7 @@ class ExecutiveDashboardRepository:
                 "denominador": 0,
                 "steps": [],
                 "bases": {},
+                "reach": [],
             }
 
         period_clauses, period_params = ExecutiveDashboardRepository._period_clauses(filters)
@@ -694,6 +723,7 @@ class ExecutiveDashboardRepository:
                 "denominador": 0,
                 "steps": [],
                 "bases": {},
+                "reach": [],
             }
         dimension_clauses, dimension_params = ExecutiveDashboardRepository._dimension_clauses(
             filters
@@ -701,6 +731,54 @@ class ExecutiveDashboardRepository:
         post_clause = "l.fecha_ingreso >= %s"
         cutover_dt = datetime.combine(cutover, time.min, tzinfo=_CRM_TZ)
 
+        steps = ExecutiveDashboardRepository._funnel_steps(
+            post_clause,
+            cutover_dt,
+            period_clauses,
+            period_params,
+            dimension_clauses,
+            dimension_params,
+        )
+        bases = ExecutiveDashboardRepository._funnel_bases(
+            post_clause,
+            cutover_dt,
+            period_clauses,
+            period_params,
+            dimension_clauses,
+            dimension_params,
+        )
+        coverage = ExecutiveDashboardRepository._funnel_coverage(
+            cutover_dt, period_clauses, period_params, dimension_clauses, dimension_params
+        )
+        reach = ExecutiveDashboardRepository._funnel_reach(
+            post_clause,
+            cutover_dt,
+            period_clauses,
+            period_params,
+            dimension_clauses,
+            dimension_params,
+        )
+
+        return {
+            "cutover": cutover.isoformat(),
+            "cobertura_completa": True,
+            "excluidos_pre_cutover": coverage["excluidos_pre_cutover"],
+            "denominador": coverage["denominador"],
+            "steps": steps,
+            "bases": bases,
+            "reach": reach,
+        }
+
+    @staticmethod
+    def _funnel_steps(
+        post_clause: str,
+        cutover_dt: datetime,
+        period_clauses: list[str],
+        period_params: list[Any],
+        dimension_clauses: list[str],
+        dimension_params: list[Any],
+    ) -> list[dict[str, Any]]:
+        """Origin → destination transition pairs (COUNT(DISTINCT id_lead))."""
         steps_where = ExecutiveDashboardRepository._where(
             [post_clause, *period_clauses, *dimension_clauses]
         )
@@ -716,8 +794,18 @@ class ExecutiveDashboardRepository:
             ORDER BY n DESC, v.estado_anterior ASC, v.estado_nuevo ASC
             """).format(steps_where=sql.SQL(steps_where))
         steps_params = [cutover_dt, *period_params, *dimension_params]
-        steps = ExecutiveDashboardRepository._fetch_all(steps_query, steps_params)
+        return ExecutiveDashboardRepository._fetch_all(steps_query, steps_params)
 
+    @staticmethod
+    def _funnel_bases(
+        post_clause: str,
+        cutover_dt: datetime,
+        period_clauses: list[str],
+        period_params: list[Any],
+        dimension_clauses: list[str],
+        dimension_params: list[Any],
+    ) -> dict[str, int]:
+        """COUNT(DISTINCT id_lead) per origin state (the transition base)."""
         bases_where = ExecutiveDashboardRepository._where(
             [post_clause, *period_clauses, *dimension_clauses]
         )
@@ -729,11 +817,20 @@ class ExecutiveDashboardRepository:
             GROUP BY v.estado_anterior
             """).format(bases_where=sql.SQL(bases_where))
         bases_params = [cutover_dt, *period_params, *dimension_params]
-        bases = {
+        return {
             row["origen"]: int(row["base"])
             for row in ExecutiveDashboardRepository._fetch_all(bases_query, bases_params)
         }
 
+    @staticmethod
+    def _funnel_coverage(
+        cutover_dt: datetime,
+        period_clauses: list[str],
+        period_params: list[Any],
+        dimension_clauses: list[str],
+        dimension_params: list[Any],
+    ) -> dict[str, int]:
+        """Pre-cutover exclusions and post-cutover denominator of the period cohort."""
         coverage_where = ExecutiveDashboardRepository._where([*period_clauses, *dimension_clauses])
         coverage_query = sql.SQL("""
             SELECT
@@ -744,15 +841,58 @@ class ExecutiveDashboardRepository:
             """).format(coverage_where=sql.SQL(coverage_where))
         coverage_params = [cutover_dt, cutover_dt, *period_params, *dimension_params]
         coverage = ExecutiveDashboardRepository._fetch_one(coverage_query, coverage_params) or {}
-
         return {
-            "cutover": cutover.isoformat(),
-            "cobertura_completa": True,
             "excluidos_pre_cutover": int(coverage.get("excluidos_pre_cutover") or 0),
             "denominador": int(coverage.get("denominador") or 0),
-            "steps": steps,
-            "bases": bases,
         }
+
+    @staticmethod
+    def _funnel_reach(
+        post_clause: str,
+        cutover_dt: datetime,
+        period_clauses: list[str],
+        period_params: list[Any],
+        dimension_clauses: list[str],
+        dimension_params: list[Any],
+    ) -> list[dict[str, Any]]:
+        """Distinct ``(id_lead, raw_state)`` pairs each cohort lead reached.
+
+        Union of the current state and both ends of every observable transition,
+        deduplicated by the ``UNION``. Legacy codes are collapsed to their
+        canonical state by the service via ``crm_state_aggregate_key`` (the alias
+        map stays in one place), so a lead is never double-counted per stage.
+        """
+        reach_where = ExecutiveDashboardRepository._where(
+            [post_clause, *period_clauses, *dimension_clauses]
+        )
+        reach_query = sql.SQL("""
+            SELECT l.id_lead, l.estado_lead AS raw_state
+            FROM tpi.leads l
+            {reach_where}
+            UNION
+            SELECT l.id_lead, v.estado_anterior AS raw_state
+            FROM tpi.v_historial_estado_lead v
+            JOIN tpi.leads l ON l.id_lead = v.id_lead
+            {reach_where}
+            UNION
+            SELECT l.id_lead, v.estado_nuevo AS raw_state
+            FROM tpi.v_historial_estado_lead v
+            JOIN tpi.leads l ON l.id_lead = v.id_lead
+            {reach_where}
+            ORDER BY id_lead, raw_state
+            """).format(reach_where=sql.SQL(reach_where))
+        reach_params = [
+            cutover_dt,
+            *period_params,
+            *dimension_params,
+            cutover_dt,
+            *period_params,
+            *dimension_params,
+            cutover_dt,
+            *period_params,
+            *dimension_params,
+        ]
+        return ExecutiveDashboardRepository._fetch_all(reach_query, reach_params)
 
     @staticmethod
     def get_tiempo_asignacion(filters: DashboardFilters) -> dict[str, Any]:
