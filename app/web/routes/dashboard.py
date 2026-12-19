@@ -25,7 +25,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from app.auth.models import AuthenticatedUser, UserRole, is_superuser
-from app.models.executive_dashboard import DashboardFilters
+from app.models.executive_dashboard import DashboardFilters, ExecutiveDashboard
 from app.services.executive_dashboard_service import ExecutiveDashboardService
 from app.web.dashboard_presentation import (
     FUNNEL_UNAVAILABLE_TITLE,
@@ -220,6 +220,102 @@ def _empty_filter_options() -> dict[str, list[Any]]:
     return {"estados": [], "asesores": [], "afps": [], "origenes": [], "fuentes": []}
 
 
+def _render_filter_error(
+    request: Request, context: dict[str, Any], exc: ValueError
+) -> HTMLResponse:
+    """Renderiza la pagina con los valores enviados y un mensaje claro (sin query)."""
+    context.update(
+        {
+            "filter_error": str(exc),
+            "dashboard": None,
+            "filter_options": _empty_filter_options(),
+            "period_label": "Sin período seleccionado",
+        }
+    )
+    return cast(
+        HTMLResponse,
+        request.app.state.templates.TemplateResponse(request, _TEMPLATE, context, status_code=400),
+    )
+
+
+def _render_dashboard_unavailable(
+    request: Request,
+    context: dict[str, Any],
+    filters: DashboardFilters,
+    exc: Exception,
+) -> HTMLResponse:
+    """Renderiza un estado de error global seguro sin exponer la excepcion."""
+    _logger.warning(
+        "executive dashboard unavailable error_type=%s",
+        type(exc).__name__,
+    )
+    context.update(
+        {
+            "dashboard": None,
+            "global_error": (
+                "No fue posible cargar el Dashboard Ejecutivo en este momento. "
+                "Vuelve a intentarlo en unos minutos."
+            ),
+            "filter_options": _empty_filter_options(),
+            "period_label": _period_label(filters),
+        }
+    )
+    return cast(
+        HTMLResponse,
+        request.app.state.templates.TemplateResponse(request, _TEMPLATE, context, status_code=503),
+    )
+
+
+def _build_dashboard_render_context(
+    dashboard: ExecutiveDashboard,
+    filters: DashboardFilters,
+    raw: dict[str, str],
+    service: ExecutiveDashboardService,
+    filter_options: dict[str, list[Any]],
+) -> dict[str, Any]:
+    """Ensambla los objetos de vista renderizables del contrato tipado."""
+    snapshot = dashboard.current_snapshot
+    period = dashboard.period_activity
+    asesor_groups, sin_asesor_rows = build_asesor_groups(snapshot.cartera_por_asesor)
+    asesor_cell_groups, sin_asesor_cells = build_asesor_cell_groups(
+        snapshot.casos_por_estado_y_asesor
+    )
+    return {
+        "dashboard": dashboard,
+        "filters": filters,
+        "filter_options": filter_options,
+        "period_label": _period_label(filters),
+        "estancamiento_dias": service.estancamiento_dias,
+        "cutover": service.cutover,
+        "alerts": build_alert_views(
+            dashboard.alerts, _alert_hrefs(filters), service.estancamiento_dias
+        ),
+        "estado_rows": build_estado_rows(snapshot.casos_por_estado, _estado_href_builder(raw)),
+        "age_steps": build_age_ladder(snapshot.antiguedad),
+        "afp_rows": build_categoria_rows(snapshot.distribucion_afp),
+        "origen_rows": build_categoria_rows(snapshot.distribucion_origen),
+        "fuente_rows": build_categoria_rows(snapshot.distribucion_fuente),
+        "timeseries": build_timeseries(period.evolucion, filters.granularidad),
+        "funnel_rows": build_funnel_rows(period.funnel),
+        "funnel_unavailable_title": FUNNEL_UNAVAILABLE_TITLE,
+        "funnel_unavailable_reason": funnel_unavailable_reason(period.funnel),
+        "asesor_rows": snapshot.cartera_por_asesor,
+        "asesor_groups": asesor_groups,
+        "sin_asesor_rows": sin_asesor_rows,
+        "asesor_cell_groups": asesor_cell_groups,
+        "sin_asesor_cells": sin_asesor_cells,
+        "kpi_total": format_int(snapshot.total_leads),
+        "kpi_ingresados": format_int(period.leads_ingresados),
+        "kpi_cartera_activa": format_int(snapshot.cartera_activa),
+        "kpi_cartera_activa_pct": format_percentage(
+            (snapshot.cartera_activa / snapshot.total_leads) if snapshot.total_leads > 0 else None
+        ),
+        "kpi_sin_asignar": format_int(snapshot.sin_asignar),
+        "tiempo_asignacion_text": format_dias(period.tiempo_asignacion.media_dias),
+        "tiempo_gestion_text": format_dias(period.tiempo_primera_gestion.media_dias),
+    }
+
+
 @router.get("/dashboard", response_class=HTMLResponse)
 def executive_dashboard(request: Request) -> HTMLResponse:
     user = require_executive_access(request)
@@ -234,47 +330,12 @@ def executive_dashboard(request: Request) -> HTMLResponse:
     try:
         filters = _build_filters(raw)
     except ValueError as exc:
-        # Invalid filter input: the page renders with the submitted values and a
-        # clear message, and no dashboard query runs.
-        context.update(
-            {
-                "filter_error": str(exc),
-                "dashboard": None,
-                "filter_options": _empty_filter_options(),
-                "period_label": "Sin período seleccionado",
-            }
-        )
-        return cast(
-            HTMLResponse,
-            request.app.state.templates.TemplateResponse(
-                request, _TEMPLATE, context, status_code=400
-            ),
-        )
+        return _render_filter_error(request, context, exc)
 
     try:
         dashboard = service.build_executive_dashboard(filters)
     except Exception as exc:  # noqa: BLE001 - surfaced as a safe global error state
-        _logger.warning(
-            "executive dashboard unavailable error_type=%s",
-            type(exc).__name__,
-        )
-        context.update(
-            {
-                "dashboard": None,
-                "global_error": (
-                    "No fue posible cargar el Dashboard Ejecutivo en este momento. "
-                    "Vuelve a intentarlo en unos minutos."
-                ),
-                "filter_options": _empty_filter_options(),
-                "period_label": _period_label(filters),
-            }
-        )
-        return cast(
-            HTMLResponse,
-            request.app.state.templates.TemplateResponse(
-                request, _TEMPLATE, context, status_code=503
-            ),
-        )
+        return _render_dashboard_unavailable(request, context, filters, exc)
 
     try:
         filter_options = service.get_filter_options()
@@ -285,49 +346,8 @@ def executive_dashboard(request: Request) -> HTMLResponse:
         )
         filter_options = _empty_filter_options()
 
-    snapshot = dashboard.current_snapshot
-    period = dashboard.period_activity
-    asesor_groups, sin_asesor_rows = build_asesor_groups(snapshot.cartera_por_asesor)
-    asesor_cell_groups, sin_asesor_cells = build_asesor_cell_groups(
-        snapshot.casos_por_estado_y_asesor
-    )
     context.update(
-        {
-            "dashboard": dashboard,
-            "filters": filters,
-            "filter_options": filter_options,
-            "period_label": _period_label(filters),
-            "estancamiento_dias": service.estancamiento_dias,
-            "cutover": service.cutover,
-            "alerts": build_alert_views(
-                dashboard.alerts, _alert_hrefs(filters), service.estancamiento_dias
-            ),
-            "estado_rows": build_estado_rows(snapshot.casos_por_estado, _estado_href_builder(raw)),
-            "age_steps": build_age_ladder(snapshot.antiguedad),
-            "afp_rows": build_categoria_rows(snapshot.distribucion_afp),
-            "origen_rows": build_categoria_rows(snapshot.distribucion_origen),
-            "fuente_rows": build_categoria_rows(snapshot.distribucion_fuente),
-            "timeseries": build_timeseries(period.evolucion, filters.granularidad),
-            "funnel_rows": build_funnel_rows(period.funnel),
-            "funnel_unavailable_title": FUNNEL_UNAVAILABLE_TITLE,
-            "funnel_unavailable_reason": funnel_unavailable_reason(period.funnel),
-            "asesor_rows": snapshot.cartera_por_asesor,
-            "asesor_groups": asesor_groups,
-            "sin_asesor_rows": sin_asesor_rows,
-            "asesor_cell_groups": asesor_cell_groups,
-            "sin_asesor_cells": sin_asesor_cells,
-            "kpi_total": format_int(snapshot.total_leads),
-            "kpi_ingresados": format_int(period.leads_ingresados),
-            "kpi_cartera_activa": format_int(snapshot.cartera_activa),
-            "kpi_cartera_activa_pct": format_percentage(
-                (snapshot.cartera_activa / snapshot.total_leads)
-                if snapshot.total_leads > 0
-                else None
-            ),
-            "kpi_sin_asignar": format_int(snapshot.sin_asignar),
-            "tiempo_asignacion_text": format_dias(period.tiempo_asignacion.media_dias),
-            "tiempo_gestion_text": format_dias(period.tiempo_primera_gestion.media_dias),
-        }
+        _build_dashboard_render_context(dashboard, filters, raw, service, filter_options)
     )
 
     return cast(

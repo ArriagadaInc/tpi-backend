@@ -143,6 +143,34 @@ class ExecutiveDashboardService:
             return fallback
 
     def _build_snapshot(self, filters: DashboardFilters, failed: list[str]) -> CurrentSnapshot:
+        total, cartera_activa, sin_asignar, estancados = self._snapshot_kpis(filters, failed)
+        casos_por_estado = self._snapshot_casos_por_estado(filters, failed, total)
+        antiguedad = self._snapshot_antiguedad(filters, failed, cartera_activa)
+        estancados_por_antiguedad = self._snapshot_estancados_por_antiguedad(
+            filters, failed, estancados
+        )
+        cartera_por_asesor = self._snapshot_cartera_por_asesor(filters, failed)
+        casos_por_estado_y_asesor = self._snapshot_casos_por_estado_y_asesor(filters, failed)
+        categorias = self._snapshot_categorias(filters, failed, total)
+
+        return CurrentSnapshot(
+            total_leads=total,
+            cartera_activa=cartera_activa,
+            sin_asignar=sin_asignar,
+            estancados=estancados,
+            casos_por_estado=casos_por_estado,
+            antiguedad=antiguedad,
+            estancados_por_antiguedad=estancados_por_antiguedad,
+            cartera_por_asesor=cartera_por_asesor,
+            casos_por_estado_y_asesor=casos_por_estado_y_asesor,
+            distribucion_afp=categorias[0],
+            distribucion_origen=categorias[1],
+            distribucion_fuente=categorias[2],
+        )
+
+    def _snapshot_kpis(
+        self, filters: DashboardFilters, failed: list[str]
+    ) -> tuple[int, int, int, int]:
         kpis = self._section(
             SECTION_RESUMEN,
             failed,
@@ -151,14 +179,19 @@ class ExecutiveDashboardService:
         )
         total = int(kpis["total_leads"])
         cartera_activa = int(kpis["cartera_activa"])
+        sin_asignar = int(kpis["sin_asignar"])
         estancados = self._section(
             SECTION_RESUMEN,
             failed,
             lambda: self.repository.get_estancados(filters, self.estancamiento_dias),
             0,
         )
+        return total, cartera_activa, sin_asignar, estancados
 
-        casos_por_estado = self._section(
+    def _snapshot_casos_por_estado(
+        self, filters: DashboardFilters, failed: list[str], total: int
+    ) -> list[EstadoBucket]:
+        return self._section(
             SECTION_ESTADO,
             failed,
             lambda: [
@@ -174,7 +207,10 @@ class ExecutiveDashboardService:
             cast(list[EstadoBucket], []),
         )
 
-        antiguedad = self._section(
+    def _snapshot_antiguedad(
+        self, filters: DashboardFilters, failed: list[str], cartera_activa: int
+    ) -> list[AntiguedadBucket]:
+        return self._section(
             SECTION_ANTIGUEDAD,
             failed,
             lambda: [
@@ -189,7 +225,10 @@ class ExecutiveDashboardService:
             cast(list[AntiguedadBucket], []),
         )
 
-        estancados_por_antiguedad = self._section(
+    def _snapshot_estancados_por_antiguedad(
+        self, filters: DashboardFilters, failed: list[str], estancados: int
+    ) -> list[AntiguedadBucket]:
+        return self._section(
             SECTION_ANTIGUEDAD,
             failed,
             lambda: [
@@ -206,14 +245,20 @@ class ExecutiveDashboardService:
             cast(list[AntiguedadBucket], []),
         )
 
-        cartera_por_asesor = self._section(
+    def _snapshot_cartera_por_asesor(
+        self, filters: DashboardFilters, failed: list[str]
+    ) -> list[AsesorRow]:
+        return self._section(
             SECTION_ASESORES,
             failed,
             lambda: self._build_asesores(filters),
             cast(list[AsesorRow], []),
         )
 
-        casos_por_estado_y_asesor = self._section(
+    def _snapshot_casos_por_estado_y_asesor(
+        self, filters: DashboardFilters, failed: list[str]
+    ) -> list[EstadoAsesorCell]:
+        return self._section(
             SECTION_ASESORES,
             failed,
             lambda: [
@@ -230,7 +275,10 @@ class ExecutiveDashboardService:
             cast(list[EstadoAsesorCell], []),
         )
 
-        categorias = self._section(
+    def _snapshot_categorias(
+        self, filters: DashboardFilters, failed: list[str], total: int
+    ) -> tuple[list[DistribucionBucket], list[DistribucionBucket], list[DistribucionBucket]]:
+        return self._section(
             SECTION_CATEGORIAS,
             failed,
             lambda: (
@@ -246,21 +294,6 @@ class ExecutiveDashboardService:
                 ],
                 ([], [], []),
             ),
-        )
-
-        return CurrentSnapshot(
-            total_leads=total,
-            cartera_activa=cartera_activa,
-            sin_asignar=int(kpis["sin_asignar"]),
-            estancados=estancados,
-            casos_por_estado=casos_por_estado,
-            antiguedad=antiguedad,
-            estancados_por_antiguedad=estancados_por_antiguedad,
-            cartera_por_asesor=cartera_por_asesor,
-            casos_por_estado_y_asesor=casos_por_estado_y_asesor,
-            distribucion_afp=categorias[0],
-            distribucion_origen=categorias[1],
-            distribucion_fuente=categorias[2],
         )
 
     def _build_asesores(self, filters: DashboardFilters) -> list[AsesorRow]:
