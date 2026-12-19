@@ -1484,6 +1484,97 @@ select:focus {
   margin: 0;
 }
 
+/* Funnel secuencial (7 etapas + salida Perdido) y motivos de pérdida */
+.funnel-stage-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.funnel-stage {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-1) 0;
+}
+
+.funnel-stage-label {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.funnel-stage-n {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--slate);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.funnel-stage-rate {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.funnel-stage--perdido {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.funnel-stage--perdido .funnel-stage-label,
+.funnel-stage--perdido .funnel-stage-n {
+  color: var(--tone-danger-fg);
+}
+
+.motivo-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.motivo-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-muted);
+  border-radius: var(--radius-control);
+  border-left: 4px solid var(--border);
+}
+
+.motivo-row--alert {
+  border-left-color: var(--tone-danger-bd);
+  background: var(--tone-danger-bg);
+}
+
+.motivo-label {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.motivo-row--alert .motivo-label {
+  color: var(--tone-danger-fg);
+}
+
+.motivo-value {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--slate);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .chart-summary {
   margin: 0 0 var(--space-3);
   color: var(--muted);
@@ -1811,6 +1902,18 @@ a:focus-visible {
   .bar-row .bar-track {
     grid-column: 1 / -1;
     order: 3;
+  }
+
+  .funnel-stage {
+    grid-template-columns: 1fr auto;
+  }
+
+  .funnel-stage-rate {
+    grid-column: 1 / -1;
+  }
+
+  .motivo-row {
+    flex-wrap: wrap;
   }
 
   .age-step {

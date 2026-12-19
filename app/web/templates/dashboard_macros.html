@@ -68,3 +68,33 @@
     <p class="categoria-empty">Sin datos para esta categoría.</p>
   {% endif %}
 {% endmacro %}
+
+{% macro funnel_stage_list(stages, perdido) %}
+  <div class="funnel-stage-list">
+    {% for stage in stages %}
+      <div class="funnel-stage">
+        <span class="funnel-stage-label">{{ stage.label }}</span>
+        <span class="bar-track" aria-hidden="true">
+          <span class="bar-fill" style="--bar-fill: {{ stage.width_pct }}%"></span>
+        </span>
+        <span class="funnel-stage-n">{{ stage.n|format_int }}</span>
+        <span class="funnel-stage-rate">
+          {% if stage.anterior_n is not none %}<span class="funnel-rate-step">paso {{ stage.step_text }}</span>{% endif %}
+          <span class="funnel-rate-cum">acum. {{ stage.cumulative_text }}</span>
+        </span>
+      </div>
+    {% endfor %}
+    {% if perdido %}
+      <div class="funnel-stage funnel-stage--perdido">
+        <span class="funnel-stage-label">{{ perdido.label }}</span>
+        <span class="bar-track" aria-hidden="true">
+          <span class="bar-fill" style="--bar-fill: {{ perdido.width_pct }}%"></span>
+        </span>
+        <span class="funnel-stage-n">{{ perdido.n|format_int }}</span>
+        <span class="funnel-stage-rate">
+          <span class="funnel-rate-cum">sobre cohorte {{ perdido.cumulative_text }}</span>
+        </span>
+      </div>
+    {% endif %}
+  </div>
+{% endmacro %}

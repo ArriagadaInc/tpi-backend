@@ -316,6 +316,9 @@ class _RecordingSnapshotRepository:
     def get_distribucion_fuente(self, filters):
         return [{"categoria": "backoffice", "n": 9}]
 
+    def get_motivos_perdida(self, filters):
+        return []
+
 
 def _snapshot_service() -> tuple[ExecutiveDashboardService, _RecordingSnapshotRepository]:
     repo = _RecordingSnapshotRepository()
@@ -352,10 +355,25 @@ def test_build_snapshot_mapea_y_propaga_filtros(filters: DashboardFilters) -> No
     assert snapshot.cartera_activa == 7
     assert snapshot.sin_asignar == 3
     assert snapshot.estancados == 2
-    assert [b.estado for b in snapshot.casos_por_estado] == ["nuevo", "cerrado"]
+    assert [b.estado for b in snapshot.casos_por_estado] == [
+        "nuevo",
+        "asignado",
+        "en_seguimiento",
+        "reunion_agendada",
+        "reunion_realizada",
+        "en_tramite",
+        "cerrado",
+        "perdido",
+    ]
     assert snapshot.casos_por_estado[0].n == 5
     assert snapshot.casos_por_estado[0].denominador == 10
     assert snapshot.casos_por_estado[0].percentage == 0.5
+    # El sexto estado (cerrado) conserva su conteo y el resto queda en cero.
+    assert snapshot.casos_por_estado[6].estado == "cerrado"
+    assert snapshot.casos_por_estado[6].n == 3
+    # Sin leads perdidos el servicio devuelve la lista vacía (no 6 filas 0/0):
+    # la tarjeta de motivos de pérdida muestra el estado vacío (F-2).
+    assert snapshot.motivos_perdida == []
     assert [b.bucket for b in snapshot.antiguedad] == ["0-2", "+30"]
     assert snapshot.antiguedad[0].denominador == 7
     assert [b.categoria for b in snapshot.distribucion_afp] == ["Habitat"]

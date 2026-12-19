@@ -36,7 +36,10 @@ from app.web.dashboard_presentation import (
     build_asesor_groups,
     build_categoria_rows,
     build_estado_rows,
+    build_funnel_perdido_row,
     build_funnel_rows,
+    build_funnel_stage_rows,
+    build_motivos_perdida_rows,
     build_timeseries,
     format_dias,
     format_int,
@@ -149,6 +152,13 @@ def _alert_hrefs(filters: DashboardFilters) -> dict[str, str]:
         "sin_asignar": "/leads?" + urlencode({**base, "sin_asignar": "1"}),
         "estancados": "/leads?" + urlencode({**base, "estancado": "1"}),
     }
+
+
+def _motivos_perdida_href(filters: DashboardFilters) -> str:
+    """Reproducible /leads link narrowed to Perdido, keeping the other dimension filters."""
+    base = _listing_query(filters)
+    base["estado_lead"] = "perdido"
+    return "/leads?" + urlencode(base)
 
 
 def _quick_ranges(raw: dict[str, str], today: date) -> list[dict[str, Any]]:
@@ -297,6 +307,10 @@ def _build_dashboard_render_context(
         "fuente_rows": build_categoria_rows(snapshot.distribucion_fuente),
         "timeseries": build_timeseries(period.evolucion, filters.granularidad),
         "funnel_rows": build_funnel_rows(period.funnel),
+        "funnel_stages": build_funnel_stage_rows(period.funnel.stages),
+        "funnel_perdido": build_funnel_perdido_row(period.funnel.perdido),
+        "motivos_perdida_rows": build_motivos_perdida_rows(snapshot.motivos_perdida),
+        "motivos_perdida_href": _motivos_perdida_href(filters),
         "funnel_unavailable_title": FUNNEL_UNAVAILABLE_TITLE,
         "funnel_unavailable_reason": funnel_unavailable_reason(period.funnel),
         "asesor_rows": snapshot.cartera_por_asesor,

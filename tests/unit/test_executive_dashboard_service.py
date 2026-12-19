@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.auth.models import AuthenticatedUser
+from app.models.crm_states import CRM_STATE_CONTRACT
+from app.models.crm_transitions import MOTIVOS_PERDIDA
 from app.models.executive_dashboard import DashboardFilters
 from app.services.executive_dashboard_service import ExecutiveDashboardService
 
@@ -99,6 +101,9 @@ class _FakeRepository:
 
     def get_distribucion_fuente(self, filters):
         return [{"categoria": "backoffice", "n": 9}, {"categoria": "Sin fuente", "n": 1}]
+
+    def get_motivos_perdida(self, filters):
+        return [{"motivo": "no le interesa", "n": 2}, {"motivo": None, "n": 1}]
 
     def get_leads_ingresados(self, filters):
         return 4
@@ -300,3 +305,150 @@ def test_build_asesores_computa_grupo_en_cada_fila() -> None:
     assert by_id[None].grupo == "sin_asesor"
     assert by_id["c1"].grupo == "coordinador"
     assert by_id["r1"].grupo == "runner"
+
+
+# --------------------------------------------------------------------------- #
+# Embudo secuencial, motivos de pérdida y casos por estado (CRM-EMBUDO-4)
+# --------------------------------------------------------------------------- #
+
+
+class _CasosRepo:
+    def get_casos_por_estado(self, filters):
+        return [
+            {"estado": "nuevo", "n": 5},
+            {"estado": "sin_contacto", "n": 2},
+            {"estado": "estado_x_desconocido", "n": 1},
+        ]
+
+
+def test_casos_por_estado_zero_fills_8_stages_and_sums_legacy() -> None:
+    service = ExecutiveDashboardService(repository=_CasosRepo(), settings=_settings())
+    buckets = service._build_casos_por_estado(DashboardFilters.from_raw(), total=10)
+    estados = [bucket.estado for bucket in buckets]
+
+    # Las 8 etapas del embudo en orden, con ceros para las que no tienen leads.
+    assert estados[:8] == list(CRM_STATE_CONTRACT)
+    assert buckets[0].estado == "nuevo"
+    assert buckets[0].n == 5
+    # sin_contacto (legacy) se suma a asignado, sin doble conteo.
+    asignado = buckets[1]
+    assert asignado.estado == "asignado"
+    assert asignado.n == 2
+    # Las etapas sin casos quedan en cero, no se omiten.
+    assert buckets[3].estado == "reunion_agendada"
+    assert buckets[3].n == 0
+    # El estado desconocido se preserva al final.
+    assert estados[-1] == "estado_x_desconocido"
+
+
+class _MotivosRepo:
+    def get_motivos_perdida(self, filters):
+        return [
+            {"motivo": "no le interesa", "n": 3},
+            {"motivo": "pidió no ser contactado", "n": 2},
+            {"motivo": None, "n": 1},
+        ]
+
+
+def test_motivos_perdida_shows_6_canonical_plus_sin_motivo() -> None:
+    service = ExecutiveDashboardService(repository=_MotivosRepo(), settings=_settings())
+    buckets = service._build_motivos_perdida(DashboardFilters.from_raw())
+    labels = [bucket.label for bucket in buckets]
+    assert labels[:6] == list(MOTIVOS_PERDIDA)
+    assert labels[-1] == "Sin motivo registrado"
+
+    no_recontact = [bucket for bucket in buckets if bucket.es_no_recontactar][0]
+    assert no_recontact.motivo == "pidió no ser contactado"
+    assert no_recontact.n == 2
+    # Denominador = total de perdidos (3 + 2 + 1).
+    assert no_recontact.denominador == 6
+
+
+def test_build_funnel_stages_sequential_and_perdido_no_double_count() -> None:
+    raw = {
+        "denominador": 4,
+        "reach": [
+            {"id_lead": "l1", "raw_state": "nuevo"},
+            {"id_lead": "l1", "raw_state": "asignado"},
+            {"id_lead": "l2", "raw_state": "nuevo"},
+            {"id_lead": "l2", "raw_state": "sin_contacto"},  # legacy -> asignado
+            {"id_lead": "l3", "raw_state": "nuevo"},
+            {"id_lead": "l3", "raw_state": "perdido"},
+            # El mismo lead con código legacy y canónico de la misma etapa no se
+            # cuenta dos veces (F-3): sin_contacto + asignado = 1 lead.
+            {"id_lead": "l4", "raw_state": "nuevo"},
+            {"id_lead": "l4", "raw_state": "sin_contacto"},
+            {"id_lead": "l4", "raw_state": "asignado"},
+        ],
+    }
+    service = ExecutiveDashboardService(repository=object(), settings=_settings())  # type: ignore[arg-type]
+    stages, perdido = service._build_funnel_stages(raw, 4)
+
+    assert [stage.estado for stage in stages] == list(CRM_STATE_CONTRACT[:-1])
+    assert stages[0].estado == "nuevo"
+    assert stages[0].n == 4  # l1, l2, l3, l4
+    assert stages[1].estado == "asignado"
+    assert stages[1].n == 3  # l1 + l2 + l4 (sin_contacto collapsed, no double count)
+    assert stages[0].cumulative_rate == 1.0
+    assert stages[1].step_rate == round(3 / 4, 4)
+
+    assert perdido is not None
+    assert perdido.n == 1
+    assert perdido.cumulative_rate == 0.25
+
+
+def test_build_funnel_stages_skipped_stage_is_monotonic() -> None:
+    """Un lead que salta etapas sigue contando para las que se saltó (F-1).
+
+    Runner/Coordinador mueven ``asignado -> reunion_agendada`` sin pasar por
+    ``en_seguimiento``, y el Socio puede fijar ``nuevo -> cerrado``: el embudo debe
+    ser monótono, con ``step_rate <= 100 %`` y ``cumulative_rate`` no decreciente.
+    """
+    raw = {
+        "denominador": 2,
+        "reach": [
+            # Salto asignado -> reunion_agendada (sin en_seguimiento).
+            {"id_lead": "l1", "raw_state": "asignado"},
+            {"id_lead": "l1", "raw_state": "reunion_agendada"},
+            # Salto nuevo -> cerrado (Socio fija un destino directo).
+            {"id_lead": "l2", "raw_state": "nuevo"},
+            {"id_lead": "l2", "raw_state": "cerrado"},
+        ],
+    }
+    service = ExecutiveDashboardService(repository=object(), settings=_settings())  # type: ignore[arg-type]
+    stages, perdido = service._build_funnel_stages(raw, 2)
+
+    by_estado = {stage.estado: stage for stage in stages}
+    assert by_estado["nuevo"].n == 2
+    # l1 saltó en_seguimiento pero sigue contando para esa etapa y para asignado.
+    assert by_estado["asignado"].n == 2
+    assert by_estado["en_seguimiento"].n == 2
+    assert by_estado["reunion_agendada"].n == 2
+    # l2 saltó todo hasta cerrado, por lo que las etapas intermedias lo incluyen.
+    assert by_estado["reunion_realizada"].n == 1
+    assert by_estado["en_tramite"].n == 1
+    assert by_estado["cerrado"].n == 1
+
+    # Monotonía: n no creciente y tasas nunca superiores al 100 %.
+    ns = [stage.n for stage in stages]
+    assert ns == sorted(ns, reverse=True)
+    for i, stage in enumerate(stages):
+        assert stage.cumulative_rate is not None and stage.cumulative_rate <= 1.0
+        if stage.step_rate is not None:
+            assert stage.step_rate <= 1.0
+        if i > 0:
+            assert ns[i] <= ns[i - 1]
+
+    assert perdido is not None
+    assert perdido.n == 0
+
+
+def test_motivos_perdida_empty_when_no_lost_leads() -> None:
+    """Sin leads perdidos el servicio devuelve la lista vacía, no 6 filas 0/0 (F-2)."""
+
+    class _SinPerdidos:
+        def get_motivos_perdida(self, filters):
+            return []
+
+    service = ExecutiveDashboardService(repository=_SinPerdidos(), settings=_settings())
+    assert service._build_motivos_perdida(DashboardFilters.from_raw()) == []

@@ -10,6 +10,7 @@ persistence and the absence of any lead or advisor PII in the served HTML.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from fastapi.testclient import TestClient
 
@@ -27,7 +28,9 @@ from app.models.executive_dashboard import (
     EvolucionPoint,
     ExecutiveDashboard,
     Funnel,
+    FunnelStage,
     FunnelStep,
+    MotivoPerdidaBucket,
     PeriodActivity,
     TiempoMetric,
 )
@@ -79,6 +82,42 @@ def _cat(nombre: str, n: int) -> DistribucionBucket:
     )
 
 
+def _stage(estado: str, label: str, n: int, cohorte: int, anterior: int | None) -> FunnelStage:
+    return FunnelStage(
+        estado=estado,
+        label=label,
+        n=n,
+        cohorte_n=cohorte,
+        cumulative_rate=round(n / cohorte, 4) if cohorte else None,
+        anterior_n=anterior,
+        step_rate=round(n / anterior, 4) if anterior else None,
+    )
+
+
+def _funnel_stages() -> list[FunnelStage]:
+    """Seven progressive stages plus the Perdido exit, in funnel order."""
+    return [
+        _stage("nuevo", "Nuevo", 214, 214, None),
+        _stage("asignado", "Asignado", 190, 214, 214),
+        _stage("en_seguimiento", "En seguimiento", 162, 214, 190),
+        _stage("reunion_agendada", "Reunión agendada", 120, 214, 162),
+        _stage("reunion_realizada", "Reunión realizada", 95, 214, 120),
+        _stage("en_tramite", "En trámite", 70, 214, 95),
+        _stage("cerrado", "Cerrado", 60, 214, 70),
+    ]
+
+
+def _motivo(motivo: str | None, label: str, n: int, total: int) -> MotivoPerdidaBucket:
+    return MotivoPerdidaBucket(
+        motivo=motivo,
+        label=label,
+        n=n,
+        denominador=total,
+        percentage=round(n / total, 4) if total else None,
+        es_no_recontactar=motivo == "pidió no ser contactado",
+    )
+
+
 def _full_dashboard(
     *,
     failed: tuple[str, ...] = (),
@@ -94,8 +133,14 @@ def _full_dashboard(
         sin_asignar=37,
         estancados=58,
         casos_por_estado=[
-            _estado("cerrado", "Cerrado", 600),
+            _estado("nuevo", "Nuevo", 100),
+            _estado("asignado", "Asignado", 90),
             _estado("en_seguimiento", "En seguimiento", 280),
+            _estado("reunion_agendada", "Reunión agendada", 80),
+            _estado("reunion_realizada", "Reunión realizada", 70),
+            _estado("en_tramite", "En trámite", 60),
+            _estado("cerrado", "Cerrado", 600),
+            _estado("perdido", "Perdido", 50),
             _estado("estado_legacy_desconocido", "estado_legacy_desconocido", 12),
         ],
         antiguedad=[_edad("0-2", 210), _edad("+30", 81)],
@@ -110,6 +155,11 @@ def _full_dashboard(
         distribucion_afp=[_cat("Habitat", 512)],
         distribucion_origen=[_cat("formulario_web", 760)],
         distribucion_fuente=[_cat("campana_digital", 690)],
+        motivos_perdida=[
+            _motivo("no le interesa", "no le interesa", 30, 90),
+            _motivo("pidió no ser contactado", "pidió no ser contactado", 40, 90),
+            _motivo(None, "Sin motivo registrado", 20, 90),
+        ],
     )
     period = PeriodActivity(
         leads_ingresados=214,
@@ -132,6 +182,8 @@ def _full_dashboard(
                         "nuevo", "en_seguimiento", "Nuevo", "En seguimiento", 162, 214, 0.757
                     )
                 ],
+                stages=_funnel_stages(),
+                perdido=_stage("perdido", "Perdido", 40, 214, None),
                 periodo_activo=True,
             )
         ),
@@ -352,10 +404,16 @@ def test_percentages_always_show_n_and_the_denominator() -> None:
     assert "600 · 32,6% (600/1.842)" in body
 
 
-def test_state_bars_use_a_reproducible_order_and_escape_unknown_values() -> None:
+def test_state_bars_use_funnel_order_and_escape_unknown_values() -> None:
     body = _page()
-    assert body.index("Cerrado") < body.index("En seguimiento")
-    assert "estado_legacy_desconocido" in body
+    # Scope to the "Casos por estado" card: the page also mentions "Cerrado" in
+    # the KPI subtitle ("Excluye Cerrado y Perdido"), which is unrelated here.
+    section = body[body.index('id="estado-title"') :]
+    # Las 8 etapas del embudo en orden (En seguimiento antes que Cerrado) y el
+    # estado desconocido preservado al final.
+    assert section.index("En seguimiento") < section.index("Cerrado")
+    assert section.index("Cerrado") < section.index("estado_legacy_desconocido")
+    assert "estado_legacy_desconocido" in section
 
 
 def test_state_bars_link_to_a_reproducible_filtered_view() -> None:
@@ -414,8 +472,18 @@ def test_timeseries_without_observations_shows_the_empty_state() -> None:
 def test_funnel_renders_rates_with_n_and_base_when_coverage_is_complete() -> None:
     body = _page()
     assert "Funnel y tasas observables" in body
+    # Sequential stages render with count, step rate and cumulative rate.
+    assert "Embudo secuencial de 7 etapas" in body
+    assert "Nuevo" in body
+    assert "paso" in body
+    assert "acum." in body
+    # Perdido is shown apart as the funnel exit.
+    assert "Perdido" in body
+    assert "sobre cohorte" in body
+    # The detailed origin → destination transitions stay in a <details>.
+    assert "Ver transiciones origen → destino" in body
     assert "Nuevo → En seguimiento" in body
-    assert "162 · 75,7% (162/214)" in body
+    assert "75,7%" in body
 
 
 def test_funnel_is_unavailable_without_cutover_and_explains_why() -> None:
@@ -451,6 +519,50 @@ def test_funnel_is_unavailable_when_coverage_is_partial() -> None:
 
 def test_coverage_notice_is_always_visible() -> None:
     assert "Cobertura de datos" in _page()
+
+
+# --------------------------------------------------------------------------- #
+# Motivos de pérdida (AC-2)
+# --------------------------------------------------------------------------- #
+
+
+def test_motivos_perdida_card_renders_with_alert_tone_and_link() -> None:
+    body = _page()
+    assert "Motivos de pérdida" in body
+    assert "pidió no ser contactado" in body
+    # El motivo no reabrible se destaca con el tono de alerta.
+    assert "motivo-row--alert" in body
+    assert "Sin motivo registrado" in body
+    # Enlace reproducible a /leads filtrado a Perdido.
+    assert "/leads?estado_lead=perdido" in body
+
+
+def test_motivos_perdida_card_is_isolated_when_section_fails() -> None:
+    service = _StubService(lambda: _full_dashboard(failed=("motivos_perdida",)))
+    body = _page(service=service)
+    assert "No fue posible calcular los motivos de pérdida" in body
+    assert "Sin leads en estado Perdido" not in body
+
+
+def test_motivos_perdida_empty_state_when_no_lost_leads() -> None:
+    # El camino real del servicio devuelve [] cuando no hay leads perdidos (F-2),
+    # de modo que la tarjeta muestra el estado vacío en lugar de 6 filas "0/0".
+    class _SinPerdidos:
+        def get_motivos_perdida(self, filters):
+            return []
+
+    service = ExecutiveDashboardService(
+        repository=_SinPerdidos(), settings=Settings(APP_ENV="testing")
+    )
+    motivos = service._build_motivos_perdida(DashboardFilters.from_raw())
+    assert motivos == []
+
+    base = _full_dashboard()
+    dashboard = replace(
+        base, current_snapshot=replace(base.current_snapshot, motivos_perdida=motivos)
+    )
+    body = _page(service=_StubService(lambda: dashboard))
+    assert "Sin leads en estado Perdido" in body
 
 
 # --------------------------------------------------------------------------- #

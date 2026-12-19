@@ -21,7 +21,9 @@ from app.models.executive_dashboard import (
     EstadoBucket,
     EvolucionPoint,
     Funnel,
+    FunnelStage,
     FunnelStep,
+    MotivoPerdidaBucket,
 )
 from app.web.dashboard_presentation import (
     SCOPE_EXPLANATION,
@@ -29,7 +31,10 @@ from app.web.dashboard_presentation import (
     build_alert_views,
     build_categoria_rows,
     build_estado_rows,
+    build_funnel_perdido_row,
     build_funnel_rows,
+    build_funnel_stage_rows,
+    build_motivos_perdida_rows,
     build_timeseries,
     format_bucket_label,
     format_dias,
@@ -284,3 +289,71 @@ def test_alert_views_carry_real_links_and_self_sufficient_text() -> None:
 def test_scope_explanation_separates_snapshot_from_period() -> None:
     assert "situación actual" in SCOPE_EXPLANATION
     assert "período seleccionado" in SCOPE_EXPLANATION
+
+
+# --------------------------------------------------------------------------- #
+# Funnel secuencial y motivos de pérdida (CRM-EMBUDO-4)
+# --------------------------------------------------------------------------- #
+
+
+def _funnel_stage(estado: str, n: int, cohorte: int, anterior: int | None) -> FunnelStage:
+    labels = {
+        "nuevo": "Nuevo",
+        "asignado": "Asignado",
+        "en_seguimiento": "En seguimiento",
+        "perdido": "Perdido",
+    }
+    return FunnelStage(
+        estado=estado,
+        label=labels.get(estado, estado),
+        n=n,
+        cohorte_n=cohorte,
+        cumulative_rate=round(n / cohorte, 4) if cohorte else None,
+        anterior_n=anterior,
+        step_rate=round(n / anterior, 4) if anterior else None,
+    )
+
+
+def test_funnel_stage_rows_carry_step_and_cumulative_rates() -> None:
+    stages = [
+        _funnel_stage("nuevo", 214, 214, None),
+        _funnel_stage("asignado", 190, 214, 214),
+        _funnel_stage("en_seguimiento", 162, 214, 190),
+    ]
+    rows = build_funnel_stage_rows(stages)
+    assert [row.label for row in rows] == ["Nuevo", "Asignado", "En seguimiento"]
+    assert rows[0].step_text == "—"
+    assert rows[0].cumulative_text == "100,0%"
+    assert rows[1].step_text == "88,8%"
+    assert rows[2].cumulative_text == "75,7%"
+    # La barra es relativa al máximo observado (nuevo = 214).
+    assert rows[0].width_pct == 100.0
+
+
+def test_funnel_perdido_row_reports_percentage_over_the_cohort() -> None:
+    row = build_funnel_perdido_row(_funnel_stage("perdido", 40, 214, None))
+    assert row is not None
+    assert row.label == "Perdido"
+    assert row.step_text is None
+    assert row.cumulative_text == "18,7%"
+    assert row.width_pct == round(100 * 40 / 214, 1)
+
+
+def test_funnel_perdido_row_is_none_without_loss_exit() -> None:
+    assert build_funnel_perdido_row(None) is None
+
+
+def test_motivos_perdida_rows_highlight_no_recontact() -> None:
+    buckets = [
+        MotivoPerdidaBucket("no le interesa", "no le interesa", 30, 90, 0.3333),
+        MotivoPerdidaBucket(
+            "pidió no ser contactado", "pidió no ser contactado", 40, 90, 0.4444, True
+        ),
+        MotivoPerdidaBucket(None, "Sin motivo registrado", 20, 90, 0.2222),
+    ]
+    rows = build_motivos_perdida_rows(buckets)
+    assert rows[0].tone == "neutral"
+    assert rows[1].tone == "danger"
+    assert rows[1].es_no_recontactar is True
+    assert "40" in rows[1].value_text
+    assert "44,4%" in rows[1].value_text

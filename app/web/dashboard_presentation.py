@@ -40,6 +40,8 @@ from app.models.executive_dashboard import (
     EstadoBucket,
     EvolucionPoint,
     Funnel,
+    FunnelStage,
+    MotivoPerdidaBucket,
 )
 
 # Visible explanation of the two scopes. Matches the contract in
@@ -453,6 +455,85 @@ def funnel_unavailable_reason(funnel: Funnel) -> str | None:
     if motivo is None:
         return None
     return _FUNNEL_REASONS.get(motivo, _FUNNEL_REASONS[FUNNEL_SIN_TRANSICIONES])
+
+
+@dataclass(frozen=True, slots=True)
+class FunnelStageRow:
+    """One sequential funnel stage, ready for the template (no recomputation)."""
+
+    estado: str
+    label: str
+    n: int
+    cohorte_n: int
+    cumulative_text: str
+    anterior_n: int | None
+    step_text: str | None
+    width_pct: float
+
+
+def build_funnel_stage_rows(stages: Sequence[FunnelStage]) -> list[FunnelStageRow]:
+    """Sequential stages with their cumulative rate and step-by-step rate (AC-1)."""
+    maximo = max((stage.n for stage in stages), default=0)
+    return [
+        FunnelStageRow(
+            estado=stage.estado,
+            label=stage.label or stage.estado,
+            n=stage.n,
+            cohorte_n=stage.cohorte_n,
+            cumulative_text=format_percentage(stage.cumulative_rate),
+            anterior_n=stage.anterior_n,
+            step_text=format_percentage(stage.step_rate),
+            width_pct=_width_pct(stage.n, maximo),
+        )
+        for stage in stages
+    ]
+
+
+def build_funnel_perdido_row(perdido: FunnelStage | None) -> FunnelStageRow | None:
+    """The Perdido exit as a standalone row (count + percentage over the cohort)."""
+    if perdido is None:
+        return None
+    return FunnelStageRow(
+        estado=perdido.estado,
+        label=perdido.label or perdido.estado,
+        n=perdido.n,
+        cohorte_n=perdido.cohorte_n,
+        cumulative_text=format_percentage(perdido.cumulative_rate),
+        anterior_n=None,
+        step_text=None,
+        width_pct=_width_pct(perdido.n, perdido.cohorte_n),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class MotivoPerdidaRow:
+    """One loss motive row; ``es_no_recontactar`` drives the alert tone."""
+
+    label: str
+    n: int
+    denominador: int
+    percentage_text: str
+    value_text: str
+    tone: str
+    es_no_recontactar: bool
+
+
+def build_motivos_perdida_rows(
+    buckets: Sequence[MotivoPerdidaBucket],
+) -> list[MotivoPerdidaRow]:
+    """Loss motives with count, percentage over Perdido and the alert tone (AC-2)."""
+    return [
+        MotivoPerdidaRow(
+            label=bucket.label,
+            n=bucket.n,
+            denominador=bucket.denominador,
+            percentage_text=format_percentage(bucket.percentage),
+            value_text=format_ratio(bucket.n, bucket.denominador, bucket.percentage),
+            tone="danger" if bucket.es_no_recontactar else "neutral",
+            es_no_recontactar=bucket.es_no_recontactar,
+        )
+        for bucket in buckets
+    ]
 
 
 # --------------------------------------------------------------------------- #
