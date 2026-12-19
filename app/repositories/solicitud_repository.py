@@ -79,6 +79,236 @@ _LEAD_STATUS_TRACE_QUERY = """
     VALUES (%s, %s, %s, %s, %s, %s)
 """
 
+# Fragmentos SQL del filtro del tablero CRM: constantes fijas con marcadores %s.
+# ``_build_crm_query_filters`` los compone en orden; ningun valor de filtro ni de
+# la base de datos se interpola aqui (los valores viajan por parametros).
+_CRM_SEARCH_FRAGMENT = """
+                (
+                    p.rut ILIKE %s
+                    OR p.nombre_completo ILIKE %s
+                    OR p.email ILIKE %s
+                    OR p.telefono ILIKE %s
+                    OR l.estado_lead ILIKE %s
+                    OR COALESCE(ca.nombre, '') ILIKE %s
+                    OR COALESCE(l.comentarios, '') ILIKE %s
+                )
+                """
+
+_CRM_ACTIVE_ASSIGNMENT_FRAGMENT = (
+    "EXISTS ("
+    "SELECT 1 FROM tpi.asignaciones a "
+    "WHERE a.id_lead = l.id_lead "
+    "AND a.estado_asignacion = %s "
+    "AND a.id_asesor = %s"
+    ")"
+)
+
+
+def _crm_search_filter(search: str | None) -> tuple[str, list[Any]] | None:
+    """Clausula de busqueda libre: un termino repetido en 7 marcadores %s."""
+    if not search:
+        return None
+    search_term = f"%{search.strip()}%"
+    return _CRM_SEARCH_FRAGMENT, [search_term] * 7
+
+
+def _crm_estado_lead_filter(estado_lead: str | None) -> tuple[str, list[Any]] | None:
+    """Clausula de estado: alias expandidos por ``crm_state_filter_terms``."""
+    if not estado_lead:
+        return None
+    normalized_states = crm_state_filter_terms(estado_lead)
+    if not normalized_states:
+        return None
+    placeholders = ", ".join(["%s"] * len(normalized_states))
+    return f"LOWER(TRIM(l.estado_lead)) IN ({placeholders})", list(normalized_states)
+
+
+def _crm_equality_filter(column: str, value: UUID | None) -> tuple[str, list[Any]] | None:
+    """Clausula de igualdad para una columna UUID (afp, genero, estado civil)."""
+    if not value:
+        return None
+    return f"{column} = %s", [str(value)]
+
+
+def _crm_date_from_filter(date_from: datetime | date | None) -> tuple[str, list[Any]] | None:
+    """Cota inferior inclusiva de ``l.created_at`` (dia completo en UTC)."""
+    if not date_from:
+        return None
+    if isinstance(date_from, date) and not isinstance(date_from, datetime):
+        date_from = datetime.combine(date_from, time.min, tzinfo=UTC)
+    return "l.created_at >= %s", [date_from]
+
+
+def _crm_date_to_filter(date_to: datetime | date | None) -> tuple[str, list[Any]] | None:
+    """Cota superior inclusiva de ``l.created_at`` (fin de dia en UTC)."""
+    if not date_to:
+        return None
+    if isinstance(date_to, date) and not isinstance(date_to, datetime):
+        date_to = datetime.combine(date_to, time.max, tzinfo=UTC)
+    return "l.created_at <= %s", [date_to]
+
+
+def _crm_asesor_filter(asesor_id: UUID | None) -> tuple[str, list[Any]] | None:
+    """Existencia de una asignacion activa del asesor indicado."""
+    if not asesor_id:
+        return None
+    return _CRM_ACTIVE_ASSIGNMENT_FRAGMENT, [ASSIGNMENT_ACTIVE_STATE, str(asesor_id)]
+
+
+def _crm_portfolio_asesor_filter(
+    portfolio_asesor_id: UUID | None,
+) -> tuple[str, list[Any]] | None:
+    """Alcance obligatorio de cartera del asesor autenticado (nunca desde el request)."""
+    if not portfolio_asesor_id:
+        return None
+    return _CRM_ACTIVE_ASSIGNMENT_FRAGMENT, [ASSIGNMENT_ACTIVE_STATE, str(portfolio_asesor_id)]
+
+
+def _crm_text_filter(column: str, value: str | None) -> tuple[str, list[Any]] | None:
+    """Igualdad de texto sin distincion de mayusculas (origen y fuente)."""
+    if not value:
+        return None
+    return f"LOWER(TRIM({column})) = LOWER(%s)", [value]
+
+
+def _crm_sin_asignar_filter(sin_asignar: bool) -> tuple[str, list[Any]] | None:
+    """Predicado compartido de leads sin asignacion activa."""
+    if not sin_asignar:
+        return None
+    return sin_asignar_predicate("l"), sin_asignar_params()
+
+
+def _crm_estancado_filter(
+    estancado: bool,
+    estancamiento_dias: int | None,
+) -> tuple[str, list[Any]] | None:
+    """Predicado compartido de leads estancados, con umbral configurable."""
+    if not estancado:
+        return None
+    umbral = estancamiento_dias if estancamiento_dias is not None else estancamiento_dias_default()
+    return estancado_predicate("l"), estancado_params(umbral)
+
+
+# Queries y helpers de ``assign_lead``: una sola transaccion, ``SELECT ... FOR
+# UPDATE`` para serializar escritores concurrentes, validacion del asesor y
+# auditoria en la misma transaccion (un fallo retrocede la asignacion).
+_ASSIGN_LOCK_QUERY = """
+    SELECT estado_lead, id_persona
+    FROM tpi.leads
+    WHERE id_lead = %s
+    FOR UPDATE
+"""
+_ASSIGN_ACTIVE_QUERY = """
+    SELECT 1
+    FROM tpi.asignaciones
+    WHERE id_lead = %s
+      AND estado_asignacion = %s
+    ORDER BY fecha_asignacion DESC, id_asignacion DESC
+    LIMIT 1
+"""
+_ASSIGN_ASESOR_QUERY = """
+    SELECT id_asesor, rol, estado_disponibilidad
+    FROM tpi.asesores
+    WHERE id_asesor = %s
+    LIMIT 1
+"""
+_ASSIGN_LEAD_UPDATE_QUERY = """
+    UPDATE tpi.leads
+    SET estado_lead = %s,
+        updated_at = NOW()
+    WHERE id_lead = %s
+"""
+_ASSIGN_INSERT_QUERY = """
+    INSERT INTO tpi.asignaciones
+        (id_lead, id_asesor, asignado_por, regla_asignacion, estado_asignacion, observacion)
+    VALUES (%s, %s, %s, %s, %s, %s)
+"""
+_ASSIGN_TRACE_QUERY = """
+    INSERT INTO tpi.auditoria
+        (id_usuario, id_persona, id_lead, accion, tabla_afectada, detalle)
+    VALUES (%s, %s, %s, %s, %s, %s)
+"""
+
+
+def _assign_validate_actor(assigned_by: str) -> None:
+    """Valida el identificador tecnico del actor (no vacio y acotado)."""
+    if not assigned_by:
+        raise ValueError("El actor autenticado no posee un identificador estable")
+    if len(assigned_by) > 150:
+        raise ValueError("El identificador tecnico del actor excede la longitud permitida")
+
+
+def _assign_validate_asesor(asesor_row: Any) -> None:
+    """Rechaza asesores con rol distinto de ``asesor`` o no disponibles."""
+    if str(asesor_row["rol"]).strip().casefold() != "asesor":
+        raise LeadAssignmentValidationError("El asesor seleccionado no esta habilitado")
+    if str(asesor_row["estado_disponibilidad"]).strip().casefold() != "activo":
+        raise LeadAssignmentValidationError("El asesor seleccionado no esta habilitado")
+
+
+def _assign_audit_detail(assigned_by: str, id_asesor: UUID, estado_anterior: str) -> str:
+    """Serializa el detalle de auditoria ``asignacion_lead`` (JSON estable)."""
+    return json.dumps(
+        {
+            "actor_subject": assigned_by,
+            "id_asesor": str(id_asesor),
+            "estado_anterior": estado_anterior,
+            "estado_nuevo": "asignado",
+            "estado_asignacion": ASSIGNMENT_ACTIVE_STATE,
+        }
+    )
+
+
+def _assign_lead_tx(cur: Any, id_lead: UUID, id_asesor: UUID, assigned_by: str) -> bool:
+    """Operaciones de la transaccion de asignacion (lock, validacion y escrituras)."""
+    cur.execute(_ASSIGN_LOCK_QUERY, (str(id_lead),))
+    current_row = cur.fetchone()
+    if current_row is None:
+        return False
+    estado_anterior = str(current_row["estado_lead"])
+    id_persona = current_row.get("id_persona")
+
+    cur.execute(_ASSIGN_ASESOR_QUERY, (str(id_asesor),))
+    asesor_row = cur.fetchone()
+    if asesor_row is None:
+        raise LeadAssignmentValidationError("El asesor seleccionado no existe")
+    _assign_validate_asesor(asesor_row)
+
+    cur.execute(_ASSIGN_ACTIVE_QUERY, (str(id_lead), ASSIGNMENT_ACTIVE_STATE))
+    if cur.fetchone() is not None:
+        raise LeadAssignmentConflictError("El lead ya tiene una asignacion activa")
+
+    cur.execute(_ASSIGN_LEAD_UPDATE_QUERY, ("asignado", str(id_lead)))
+    if cur.rowcount != 1:
+        return False
+    cur.execute(
+        _ASSIGN_INSERT_QUERY,
+        (
+            str(id_lead),
+            str(id_asesor),
+            assigned_by,
+            "manual",
+            ASSIGNMENT_ACTIVE_STATE,
+            None,
+        ),
+    )
+    if cur.rowcount != 1:
+        raise RuntimeError("No se pudo registrar la asignacion")
+    cur.execute(
+        _ASSIGN_TRACE_QUERY,
+        (
+            None,
+            str(id_persona) if id_persona is not None else None,
+            str(id_lead),
+            "asignacion_lead",
+            "tpi.asignaciones",
+            _assign_audit_detail(assigned_by, id_asesor, estado_anterior),
+        ),
+    )
+    if cur.rowcount != 1:
+        raise RuntimeError("No se pudo registrar la auditoria de asignacion")
+    return True
+
 
 class SolicitudRepository:
     """Repositorio para operaciones de solicitudes en la BD."""
@@ -142,7 +372,7 @@ class SolicitudRepository:
     """
 
     @staticmethod
-    def _build_crm_query_filters(  # noqa: C901, PLR0912  # CALIDAD: CRM-CALIDAD-5-REFACTOR-DATOS
+    def _build_crm_query_filters(
         *,
         search: str | None = None,
         estado_lead: str | None = None,
@@ -169,98 +399,27 @@ class SolicitudRepository:
         clauses: list[str] = []
         params: list[Any] = []
 
-        if search:
-            search_term = f"%{search.strip()}%"
-            clauses.append("""
-                (
-                    p.rut ILIKE %s
-                    OR p.nombre_completo ILIKE %s
-                    OR p.email ILIKE %s
-                    OR p.telefono ILIKE %s
-                    OR l.estado_lead ILIKE %s
-                    OR COALESCE(ca.nombre, '') ILIKE %s
-                    OR COALESCE(l.comentarios, '') ILIKE %s
-                )
-                """)
-            params.extend([search_term] * 7)
-
-        if estado_lead:
-            normalized_states = crm_state_filter_terms(estado_lead)
-            if normalized_states:
-                placeholders = ", ".join(["%s"] * len(normalized_states))
-                clauses.append(f"LOWER(TRIM(l.estado_lead)) IN ({placeholders})")
-                params.extend(normalized_states)
-
-        if afp_id:
-            clauses.append("l.afp_id = %s")
-            params.append(str(afp_id))
-
-        if genero_id:
-            clauses.append("l.genero_id = %s")
-            params.append(str(genero_id))
-
-        if estado_civil_id:
-            clauses.append("l.estado_civil_id = %s")
-            params.append(str(estado_civil_id))
-
-        if date_from:
-            if isinstance(date_from, date) and not isinstance(date_from, datetime):
-                date_from = datetime.combine(date_from, time.min, tzinfo=UTC)
-            clauses.append("l.created_at >= %s")
-            params.append(date_from)
-
-        if date_to:
-            if isinstance(date_to, date) and not isinstance(date_to, datetime):
-                date_to = datetime.combine(date_to, time.max, tzinfo=UTC)
-            clauses.append("l.created_at <= %s")
-            params.append(date_to)
-
-        if asesor_id:
-            clauses.append(
-                "EXISTS ("
-                "SELECT 1 FROM tpi.asignaciones a "
-                "WHERE a.id_lead = l.id_lead "
-                "AND a.estado_asignacion = %s "
-                "AND a.id_asesor = %s"
-                ")"
-            )
-            params.extend([ASSIGNMENT_ACTIVE_STATE, str(asesor_id)])
-
-        if portfolio_asesor_id:
-            # Mandatory server-side portfolio scope: the authenticated advisor only
-            # ever sees leads whose currently-active assignment belongs to them.
-            # This predicate is always AND-ed with the user-supplied filters and is
-            # never overridable from the request.
-            clauses.append(
-                "EXISTS ("
-                "SELECT 1 FROM tpi.asignaciones a "
-                "WHERE a.id_lead = l.id_lead "
-                "AND a.estado_asignacion = %s "
-                "AND a.id_asesor = %s"
-                ")"
-            )
-            params.extend([ASSIGNMENT_ACTIVE_STATE, str(portfolio_asesor_id)])
-
-        if origen_lead:
-            clauses.append("LOWER(TRIM(l.origen_lead)) = LOWER(%s)")
-            params.append(origen_lead)
-
-        if fuente_actual:
-            clauses.append("LOWER(TRIM(l.fuente_actual)) = LOWER(%s)")
-            params.append(fuente_actual)
-
-        if sin_asignar:
-            clauses.append(sin_asignar_predicate("l"))
-            params.extend(sin_asignar_params())
-
-        if estancado:
-            umbral = (
-                estancamiento_dias
-                if estancamiento_dias is not None
-                else estancamiento_dias_default()
-            )
-            clauses.append(estancado_predicate("l"))
-            params.extend(estancado_params(umbral))
+        filters = (
+            _crm_search_filter(search),
+            _crm_estado_lead_filter(estado_lead),
+            _crm_equality_filter("l.afp_id", afp_id),
+            _crm_equality_filter("l.genero_id", genero_id),
+            _crm_equality_filter("l.estado_civil_id", estado_civil_id),
+            _crm_date_from_filter(date_from),
+            _crm_date_to_filter(date_to),
+            _crm_asesor_filter(asesor_id),
+            _crm_portfolio_asesor_filter(portfolio_asesor_id),
+            _crm_text_filter("l.origen_lead", origen_lead),
+            _crm_text_filter("l.fuente_actual", fuente_actual),
+            _crm_sin_asignar_filter(sin_asignar),
+            _crm_estancado_filter(estancado, estancamiento_dias),
+        )
+        for result in filters:
+            if result is None:
+                continue
+            clause, clause_params = result
+            clauses.append(clause)
+            params.extend(clause_params)
 
         if not clauses:
             return "", params
@@ -1489,119 +1648,15 @@ class SolicitudRepository:
         actor: AuthenticatedUser,
     ) -> bool:
         """Assign a lead and mark it as assigned in the same transaction."""
-        query_lock = """
-            SELECT estado_lead, id_persona
-            FROM tpi.leads
-            WHERE id_lead = %s
-            FOR UPDATE
-        """
-        query_active_assignment = """
-            SELECT 1
-            FROM tpi.asignaciones
-            WHERE id_lead = %s
-              AND estado_asignacion = %s
-            ORDER BY fecha_asignacion DESC, id_asignacion DESC
-            LIMIT 1
-        """
-        query_asesor = """
-            SELECT id_asesor, rol, estado_disponibilidad
-            FROM tpi.asesores
-            WHERE id_asesor = %s
-            LIMIT 1
-        """
-        query_lead = """
-            UPDATE tpi.leads
-            SET estado_lead = %s,
-                updated_at = NOW()
-            WHERE id_lead = %s
-        """
-        query_assignment = """
-            INSERT INTO tpi.asignaciones
-                (id_lead, id_asesor, asignado_por, regla_asignacion, estado_asignacion, observacion)
-            VALUES (%s, %s, %s, %s, %s, %s)
-        """
-        query_trace = """
-            INSERT INTO tpi.auditoria
-                (id_usuario, id_persona, id_lead, accion, tabla_afectada, detalle)
-            VALUES (%s, %s, %s, %s, %s, %s)
-        """
-        import json
-
         assigned_by = actor.subject.strip()
-        if not assigned_by:
-            raise ValueError("El actor autenticado no posee un identificador estable")
-        if len(assigned_by) > 150:
-            raise ValueError("El identificador tecnico del actor excede la longitud permitida")
+        _assign_validate_actor(assigned_by)
 
         with get_db_connection(operation="assign_lead") as conn:
             try:
                 with conn.cursor() as cur:
-                    cur.execute(query_lock, (str(id_lead),))
-                    current_row = cur.fetchone()
-                    if current_row is None:
-                        return False
-                    estado_anterior = str(current_row["estado_lead"])
-                    id_persona = current_row.get("id_persona")
-
-                    cur.execute(query_asesor, (str(id_asesor),))
-                    asesor_row = cur.fetchone()
-                    if asesor_row is None:
-                        raise LeadAssignmentValidationError("El asesor seleccionado no existe")
-                    if str(asesor_row["rol"]).strip().casefold() != "asesor":
-                        raise LeadAssignmentValidationError(
-                            "El asesor seleccionado no esta habilitado"
-                        )
-                    if str(asesor_row["estado_disponibilidad"]).strip().casefold() != "activo":
-                        raise LeadAssignmentValidationError(
-                            "El asesor seleccionado no esta habilitado"
-                        )
-
-                    cur.execute(
-                        query_active_assignment,
-                        (str(id_lead), ASSIGNMENT_ACTIVE_STATE),
-                    )
-                    if cur.fetchone() is not None:
-                        raise LeadAssignmentConflictError("El lead ya tiene una asignacion activa")
-
-                    cur.execute(query_lead, ("asignado", str(id_lead)))
-                    if cur.rowcount != 1:
-                        return False
-                    cur.execute(
-                        query_assignment,
-                        (
-                            str(id_lead),
-                            str(id_asesor),
-                            assigned_by,
-                            "manual",
-                            ASSIGNMENT_ACTIVE_STATE,
-                            None,
-                        ),
-                    )
-                    if cur.rowcount != 1:
-                        raise RuntimeError("No se pudo registrar la asignacion")
-                    cur.execute(
-                        query_trace,
-                        (
-                            None,
-                            str(id_persona) if id_persona is not None else None,
-                            str(id_lead),
-                            "asignacion_lead",
-                            "tpi.asignaciones",
-                            json.dumps(
-                                {
-                                    "actor_subject": assigned_by,
-                                    "id_asesor": str(id_asesor),
-                                    "estado_anterior": estado_anterior,
-                                    "estado_nuevo": "asignado",
-                                    "estado_asignacion": ASSIGNMENT_ACTIVE_STATE,
-                                }
-                            ),
-                        ),
-                    )
-                    if cur.rowcount != 1:
-                        raise RuntimeError("No se pudo registrar la auditoria de asignacion")
+                    ok = _assign_lead_tx(cur, id_lead, id_asesor, assigned_by)
                 conn.commit()
-                return True
+                return ok
             except UniqueViolation as exc:
                 conn.rollback()
                 raise LeadAssignmentConflictError(
