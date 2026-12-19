@@ -22,6 +22,13 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-19 - Docker Build en rojo por sexta vez: el pin de krb5-libs pasó a 1.22.5-r0
+
+- Qué pasó: el `Docker Build` del PR 222 (CRM-CALIDAD-5-REFACTOR-DATOS, solo refactor Python) falló en `apk add krb5-libs=1.22.4-r0`. Alpine 3.24 publicó `krb5-libs 1.22.5-r0` y retiró la `1.22.4-r0`. No lo causa el PR 222.
+- Comprobación: en el índice oficial de Alpine (rama v3.24, `main`, x86_64) los otros diez paquetes fijados siguen vigentes.
+- Corrección: `krb5-libs` pasa a `1.22.5-r0` en el `Dockerfile`, la prueba de contrato `tests/security/test_app_image_supply_chain.py` y el control del CI `.github/workflows/ci.yml`.
+- Pendiente de decidir: sexta vez que un pin exacto de Alpine deja de resolverse (PR 156, 199, 206, 210, 218 y este).
+
 ### 2026-12-18 - CRM-EMBUDO-3-AJUSTES: ajustes QA del tablero, ficha, regla Nuevo y adjuntos sin nota
 
 - Qué se hizo: correcciones de QA sobre el tablero del embudo (CRM-EMBUDO-3-TABLERO). El tablero pasa a tener altura
