@@ -1532,12 +1532,7 @@ select:focus {
 
 .funnel-stage--perdido .funnel-stage-label,
 .funnel-stage--perdido .funnel-stage-n {
-  color: #b91c1c;
-}
-
-[data-theme="dark"] .funnel-stage--perdido .funnel-stage-label,
-[data-theme="dark"] .funnel-stage--perdido .funnel-stage-n {
-  color: #fca5a5;
+  color: var(--tone-danger-fg);
 }
 
 .motivo-list {
@@ -1557,8 +1552,8 @@ select:focus {
 }
 
 .motivo-row--alert {
-  border-left-color: #dc2626;
-  background: rgba(220, 38, 38, 0.06);
+  border-left-color: var(--tone-danger-bd);
+  background: var(--tone-danger-bg);
 }
 
 .motivo-label {
@@ -1569,11 +1564,7 @@ select:focus {
 }
 
 .motivo-row--alert .motivo-label {
-  color: #b91c1c;
-}
-
-[data-theme="dark"] .motivo-row--alert .motivo-label {
-  color: #fca5a5;
+  color: var(--tone-danger-fg);
 }
 
 .motivo-value {
