@@ -317,7 +317,6 @@ class TiempoMetric:
 
 
 FUNNEL_SIN_CUTOVER = "sin_cutover"
-FUNNEL_SIN_PERIODO = "sin_periodo"
 FUNNEL_COBERTURA_PARCIAL = "cobertura_parcial"
 FUNNEL_SIN_TRANSICIONES = "sin_transiciones"
 
@@ -330,20 +329,21 @@ class Funnel:
     excluidos_pre_cutover: int
     denominador: int
     steps: list[FunnelStep]
-    periodo_activo: bool = False
     stages: list[FunnelStage] = field(default_factory=list)
     perdido: FunnelStage | None = None
 
     @property
     def disponible(self) -> bool:
-        """True only when every observed lead of the period has complete history.
+        """True only when every observed lead has complete history.
 
-        A partially covered period would produce rates whose denominator silently
-        excludes pre-cutover leads, so the funnel is withheld instead.
+        «Todo el stock» (sin rango de fechas) también es un ámbito de período
+        válido: el funnel se calcula sobre todo el stock filtrado posterior al
+        corte de la migración 008. Una cobertura parcial produciría tasas cuyo
+        denominador excluiría en silencio a los leads anteriores al corte, por lo
+        que el funnel se omite en ese caso.
         """
         return (
             self.cutover is not None
-            and self.periodo_activo
             and self.excluidos_pre_cutover == 0
             and self.denominador > 0
             and bool(self.steps)
@@ -356,8 +356,6 @@ class Funnel:
             return None
         if self.cutover is None:
             return FUNNEL_SIN_CUTOVER
-        if not self.periodo_activo:
-            return FUNNEL_SIN_PERIODO
         if self.excluidos_pre_cutover > 0:
             return FUNNEL_COBERTURA_PARCIAL
         return FUNNEL_SIN_TRANSICIONES

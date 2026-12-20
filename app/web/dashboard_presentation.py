@@ -28,7 +28,6 @@ from app.models.executive_dashboard import (
     ANTIGUEDAD_BUCKETS,
     FUNNEL_COBERTURA_PARCIAL,
     FUNNEL_SIN_CUTOVER,
-    FUNNEL_SIN_PERIODO,
     FUNNEL_SIN_TRANSICIONES,
     GRUPO_COORDINADOR,
     GRUPO_SOCIO,
@@ -411,10 +410,6 @@ _FUNNEL_REASONS: dict[str, str] = {
         "No hay fecha de corte de la migración 008 configurada, por lo que ninguna "
         "transición tiene cobertura histórica verificable. No se calculan tasas."
     ),
-    FUNNEL_SIN_PERIODO: (
-        "El funnel se calcula sobre la actividad de un período. Selecciona un rango "
-        "de fechas para evaluar las transiciones observables."
-    ),
     FUNNEL_COBERTURA_PARCIAL: (
         "Parte de los leads del período ingresó antes del corte de la migración 008 "
         "y no tiene historia completa de transiciones. Se omiten las tasas en lugar "
@@ -507,7 +502,11 @@ def build_funnel_perdido_row(perdido: FunnelStage | None) -> FunnelStageRow | No
 
 @dataclass(frozen=True, slots=True)
 class MotivoPerdidaRow:
-    """One loss motive row; ``es_no_recontactar`` drives the alert tone."""
+    """One loss motive row; ``es_no_recontactar`` drives the alert tone.
+
+    ``width_pct`` es el ancho de la barra horizontal relativo al motivo con más
+    casos (mismo lenguaje visual que «Casos por estado» y «Funnel»).
+    """
 
     label: str
     n: int
@@ -516,12 +515,14 @@ class MotivoPerdidaRow:
     value_text: str
     tone: str
     es_no_recontactar: bool
+    width_pct: float
 
 
 def build_motivos_perdida_rows(
     buckets: Sequence[MotivoPerdidaBucket],
 ) -> list[MotivoPerdidaRow]:
     """Loss motives with count, percentage over Perdido and the alert tone (AC-2)."""
+    maximo = max((bucket.n for bucket in buckets), default=0)
     return [
         MotivoPerdidaRow(
             label=bucket.label,
@@ -531,6 +532,7 @@ def build_motivos_perdida_rows(
             value_text=format_ratio(bucket.n, bucket.denominador, bucket.percentage),
             tone="danger" if bucket.es_no_recontactar else "neutral",
             es_no_recontactar=bucket.es_no_recontactar,
+            width_pct=_width_pct(bucket.n, maximo),
         )
         for bucket in buckets
     ]

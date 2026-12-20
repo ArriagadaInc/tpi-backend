@@ -473,7 +473,6 @@ class ExecutiveDashboardService:
                 excluidos_pre_cutover=0,
                 denominador=0,
                 steps=[],
-                periodo_activo=filters.period_active,
             ),
         )
         tiempos = self._section(
@@ -537,7 +536,6 @@ class ExecutiveDashboardService:
             excluidos_pre_cutover=int(raw.get("excluidos_pre_cutover") or 0),
             denominador=int(raw.get("denominador") or 0),
             steps=steps,
-            periodo_activo=filters.period_active,
             stages=stages,
             perdido=perdido,
         )
@@ -548,14 +546,10 @@ class ExecutiveDashboardService:
     ) -> tuple[list[FunnelStage], FunnelStage | None]:
         """Sequential 7-stage funnel + Perdido exit from the reach pairs (AC-1).
 
-        Each progressive stage counts the leads whose *maximum* progressive stage
-        reached is that stage or a later one ("alcanzó esta etapa o una
-        posterior"). Legacy codes collapse via ``crm_state_aggregate_key``, so a
-        lead never counts twice in the same stage. Because a lead that skips a
-        stage (e.g. ``asignado -> reunion_agendada``) still counts for the skipped
-        stage, ``n`` is non-increasing, ``step_rate <= 100 %`` and
-        ``cumulative_rate`` is monotonic. Perdido is the exit and is reported
-        apart.
+        Un lead que salta una etapa sigue contando para la saltada, por lo que
+        ``n`` es no-creciente, ``step_rate <= 100 %`` y ``cumulative_rate`` es
+        monotono. La etapa «Nuevo» y el denominador acumulado usan el denominador
+        completo de la cohorte (incluidos los leads que pasaron a Perdido; AC-5).
         """
         reached: dict[str, set[str]] = {}
         for row in raw.get("reach") or []:
@@ -594,18 +588,19 @@ class ExecutiveDashboardService:
             acc += histogram[i]
             counts[progressive[i]] = acc
 
-        ingreso_n = counts[progressive[0]] or denominador
+        # «Nuevo» == denominador completo de la cohorte (incluido Perdido; AC-5).
+        cohorte_n = denominador
         stages: list[FunnelStage] = []
         anterior_n: int | None = None
-        for estado in progressive:
-            n = counts[estado]
+        for i, estado in enumerate(progressive):
+            n = cohorte_n if i == 0 else counts[estado]
             stages.append(
                 FunnelStage(
                     estado=estado,
                     label=crm_state_label(estado),
                     n=n,
-                    cohorte_n=ingreso_n,
-                    cumulative_rate=percentage(n, ingreso_n),
+                    cohorte_n=cohorte_n,
+                    cumulative_rate=percentage(n, cohorte_n),
                     anterior_n=anterior_n,
                     step_rate=percentage(n, anterior_n) if anterior_n is not None else None,
                 )

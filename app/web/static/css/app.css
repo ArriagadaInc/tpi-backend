@@ -1350,7 +1350,7 @@ select:focus {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  margin-top: 0;
   font-size: var(--text-sm);
 }
 
@@ -1372,6 +1372,31 @@ select:focus {
   background: var(--accent-soft);
   border-color: rgba(13, 148, 136, 0.35);
   color: #0f4c47;
+}
+
+.filters-details {
+  margin-top: var(--space-3);
+}
+
+.filters-details-summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-md);
+}
+
+.filters-details-summary .pill {
+  margin-left: var(--space-2);
+}
+
+.filters-details-title {
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+}
+
+.filters-details > .filters-grid {
+  margin-top: var(--space-3);
 }
 
 .kpi-grid {
@@ -1511,6 +1536,8 @@ select:focus {
   color: var(--slate);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  min-width: 4ch;
+  text-align: right;
 }
 
 .funnel-stage-rate {
@@ -1535,16 +1562,20 @@ select:focus {
   color: var(--tone-danger-fg);
 }
 
+.funnel-stage--perdido .bar-fill {
+  background: var(--danger);
+}
+
 .motivo-list {
   display: grid;
   gap: var(--space-2);
 }
 
 .motivo-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) 1fr auto;
   gap: var(--space-3);
+  align-items: center;
   padding: var(--space-2) var(--space-3);
   background: var(--surface-muted);
   border-radius: var(--radius-control);
@@ -1908,12 +1939,31 @@ a:focus-visible {
     grid-template-columns: 1fr auto;
   }
 
+  .funnel-stage-label {
+    order: 1;
+  }
+
+  .funnel-stage-n {
+    order: 2;
+  }
+
+  .funnel-stage .bar-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
   .funnel-stage-rate {
     grid-column: 1 / -1;
+    order: 4;
   }
 
   .motivo-row {
-    flex-wrap: wrap;
+    grid-template-columns: 1fr auto;
+  }
+
+  .motivo-row .bar-track {
+    grid-column: 1 / -1;
+    order: 3;
   }
 
   .age-step {

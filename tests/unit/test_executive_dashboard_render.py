@@ -184,7 +184,6 @@ def _full_dashboard(
                 ],
                 stages=_funnel_stages(),
                 perdido=_stage("perdido", "Perdido", 40, 214, None),
-                periodo_activo=True,
             )
         ),
         tiempo_asignacion=TiempoMetric(n=1805, media_dias=0.21),
@@ -215,7 +214,6 @@ def _empty_dashboard() -> ExecutiveDashboard:
                 excluidos_pre_cutover=0,
                 denominador=0,
                 steps=[],
-                periodo_activo=True,
             )
         ),
         alerts=[
@@ -494,7 +492,6 @@ def test_funnel_is_unavailable_without_cutover_and_explains_why() -> None:
         excluidos_pre_cutover=0,
         denominador=0,
         steps=[],
-        periodo_activo=True,
     )
     body = _page(service=_StubService(lambda: _full_dashboard(funnel=funnel), cutover=None))
     assert "No disponible con cobertura suficiente" in body
@@ -510,7 +507,6 @@ def test_funnel_is_unavailable_when_coverage_is_partial() -> None:
         excluidos_pre_cutover=412,
         denominador=214,
         steps=[FunnelStep("nuevo", "en_seguimiento", "Nuevo", "En seguimiento", 162, 214, 0.757)],
-        periodo_activo=True,
     )
     body = _page(service=_StubService(lambda: _full_dashboard(funnel=funnel)))
     assert "No disponible con cobertura suficiente" in body
@@ -720,6 +716,81 @@ def test_quick_ranges_resolve_to_explicit_dates() -> None:
     body = _page()
     assert "Últimos 30 días" in body
     assert re.search(r"fecha_desde=\d{4}-\d{2}-\d{2}&amp;fecha_hasta=\d{4}-\d{2}-\d{2}", body)
+
+
+def test_quick_ranges_show_todo_el_stock_first_and_active_by_default() -> None:
+    """AC-1: «Todo el stock» es el rango por defecto, activo sin fecha_desde/hasta."""
+    body = _page()
+    assert "Todo el stock" in body
+    # «Todo el stock» aparece antes que «Último año» y queda marcado activo.
+    assert body.index("Todo el stock") < body.index("Último año")
+    assert 'aria-current="true"' in body
+    assert "Todo el stock" in re.search(
+        r'class="quick-range is-active"[^>]*>Todo el stock</a>', body
+    ).group(0)
+    assert "Período: Todo el stock" in body
+
+
+def test_quick_ranges_include_ultimo_anio_and_90_dias_in_order() -> None:
+    """AC-1: los 4 rangos rápidos aparecen en orden y con fechas explícitas."""
+    body = _page()
+    labels = ["Todo el stock", "Último año", "Últimos 90 días", "Últimos 30 días"]
+    positions = [body.index(label) for label in labels]
+    assert positions == sorted(positions)
+    assert "Último año" in body
+    assert "Últimos 90 días" in body
+
+
+def test_quick_ranges_preserve_dimension_filters() -> None:
+    """AC-1: un rango rápido conserva los filtros de dimensión aplicados."""
+    body = _page(query="?estado=nuevo")
+    assert 'href="/dashboard?estado=nuevo"' in body
+    assert "Todo el stock" in body
+
+
+def test_detailed_filters_are_collapsed_by_default() -> None:
+    """AC-2: el desplegable de filtros detallados nace plegado en la vista limpia."""
+    body = _page()
+    assert 'class="filters-details"' in body
+    assert 'filters-details" open' not in body
+    assert "Filtros detallados" in body
+
+
+def test_detailed_filters_open_with_a_dimension_filter() -> None:
+    """AC-2: un filtro avanzado abre el desplegable e indica filtros activos."""
+    body = _page(query="?estado=nuevo")
+    assert 'filters-details" open' in body
+    assert "Hay filtros activos" in body
+
+
+def test_detailed_filters_open_with_a_custom_date_range() -> None:
+    """AC-2: un rango de fechas personalizado (no un rango rápido) abre el panel."""
+    body = _page(query="?fecha_desde=2026-08-01&fecha_hasta=2026-08-31")
+    assert 'filters-details" open' in body
+    assert "Hay filtros activos" in body
+
+
+def test_detailed_filters_stay_collapsed_with_a_quick_range() -> None:
+    """AC-2: elegir un rango rápido sin otros filtros mantiene el panel plegado."""
+    # 2026-09-01/2026-09-17 no es un rango rápido; usamos «Últimos 30 días» real.
+    from datetime import date, timedelta
+
+    today = date.today()
+    desde = (today - timedelta(days=29)).isoformat()
+    hasta = today.isoformat()
+    body = _page(query=f"?fecha_desde={desde}&fecha_hasta={hasta}")
+    assert 'filters-details" open' not in body
+
+
+def test_motivos_perdida_renders_horizontal_bars() -> None:
+    """AC-4: cada motivo muestra su barra horizontal proporcional."""
+    body = _page()
+    # La tarjeta de motivos usa el mismo lenguaje visual de barras.
+    motivos = body[body.index("Motivos de pérdida") : body.index("Funnel y tasas observables")]
+    assert motivos.count("bar-track") == 3
+    assert motivos.count('class="bar-fill"') == 3
+    assert "motivo-row--alert" in motivos
+    assert "/leads?estado_lead=perdido" in motivos
 
 
 def test_page_has_no_required_javascript_for_filtering() -> None:

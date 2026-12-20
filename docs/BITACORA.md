@@ -22,6 +22,32 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-20 - CRM-EMBUDO-4-AJUSTES: «Todo el stock» por defecto, filtros plegables y armonía visual del funnel
+
+- Qué se hizo: ajustes de UX y armonía visual sobre el Dashboard Ejecutivo (`/dashboard`, solo CEO/CTO) tras la auditoría
+  QA en AWS DEV y la solicitud del humano del 2026-12-20.
+- Vista por defecto (AC-1): sin `fecha_desde`/`fecha_hasta` el período activo es «Todo el stock»; la evolución de ingresos,
+  los ingresados, los tiempos y el funnel se calculan sobre todo el stock filtrado (sin restricción de fechas). Se retira la
+  noción de «sin período» del funnel: `Funnel` ya no exige `periodo_activo` y el repositorio deja de devolver 0/vacío sin
+  fechas; el funnel sigue fallando cerrado sin corte de la migración 008 o con `excluidos_pre_cutover > 0` (aviso honesto de
+  cobertura parcial). Arriba de la zona de filtros se muestran los 4 rangos rápidos en orden: «Todo el stock», «Último año»
+  (365 días corridos), «Últimos 90 días» y «Últimos 30 días», marcando el activo y preservando los filtros de dimensión.
+- Filtros plegables (AC-2): los controles detallados viven en un `<details>` nativo debajo de los rangos rápidos, plegado en
+  la vista limpia y abierto con filtro avanzado o rango de fechas personalizado, con la indicación «Hay filtros activos».
+- Funnel y motivos (AC-3/AC-4): en ≤ 800 px `.funnel-stage .bar-track` ocupa todo el ancho (sin colapsar a 0 px) y en
+  escritorio `.funnel-stage-n` reserva `min-width: 4ch` con alineación a la derecha para alinear las pistas; la salida
+  Perdido se rellena con `var(--danger)` (token claro/oscuro). «Motivos de pérdida» reutiliza el lenguaje de barras de
+  «Casos por estado» y «Funnel» (`.bar-track`/`.bar-fill`) con su conteo/porcentaje; «pidió no ser contactado» conserva el
+  tono danger, el enlace a `/leads?estado_lead=perdido` y la tabla accesible.
+- Base coherente del embudo (AC-5): la etapa «Nuevo» usa el denominador completo de la cohorte (incluidos los leads que
+  pasaron a Perdido), de modo que «Nuevo == denominador» (acum. 100,0 %), el conteo no crece entre las 7 etapas, las tasas
+  paso a paso nunca superan el 100 % y «Perdido» comparte la misma cohorte.
+- Decisión: «Todo el stock» es un ámbito de período válido (no un estado vacío); se eliminó `FUNNEL_SIN_PERIODO` y el campo
+  `periodo_activo` de `Funnel` para no conservar una rama muerta. La barra de Perdido usa `--danger` (relleno sólido) y no
+  `--tone-danger-bd` (borde semitransparente), que no tendría contraste como relleno de barra.
+- Sin migraciones, sin cambios de esquema, sin tocar `app/auth/**`, `Dockerfile`, `deployment/**` ni `.github/**`.
+  `/dashboard` conserva el 403 fail-closed y la lectura en una única transacción `REPEATABLE READ READ ONLY`.
+
 ### 2026-12-19 - CRM-EMBUDO-4-DASHBOARD: funnel secuencial, motivos de pérdida y casos por estado
 
 - Qué se hizo: se actualizó el Dashboard Ejecutivo (`/dashboard`, solo CEO/CTO) para mostrar el embudo de 8 estados

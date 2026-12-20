@@ -25,73 +25,6 @@
   {# ------------------------------------------------------------------ #}
   <section class="filters card" aria-labelledby="filtros-title">
     <h2 id="filtros-title" class="sr-only">Filtros del dashboard</h2>
-    <form method="get" action="/dashboard" class="filters-grid filters-grid--dashboard">
-      <label for="f-desde">
-        Desde
-        <input id="f-desde" name="fecha_desde" type="date" value="{{ raw_filters.fecha_desde }}">
-      </label>
-      <label for="f-hasta">
-        Hasta
-        <input id="f-hasta" name="fecha_hasta" type="date" value="{{ raw_filters.fecha_hasta }}">
-      </label>
-      <label for="f-granularidad">
-        Granularidad
-        <select id="f-granularidad" name="granularidad">
-          <option value="diaria" {% if raw_filters.granularidad in ('', 'diaria') %}selected{% endif %}>Diaria</option>
-          <option value="semanal" {% if raw_filters.granularidad == 'semanal' %}selected{% endif %}>Semanal</option>
-          <option value="mensual" {% if raw_filters.granularidad == 'mensual' %}selected{% endif %}>Mensual</option>
-        </select>
-      </label>
-      <label for="f-asesor">
-        Asesor
-        <select id="f-asesor" name="asesor">
-          <option value="">Todos los asesores</option>
-          {% for option in filter_options.asesores %}
-            <option value="{{ option.value }}" {% if raw_filters.asesor == option.value %}selected{% endif %}>{{ option.label }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label for="f-afp">
-        AFP
-        <select id="f-afp" name="afp">
-          <option value="">Todas las AFP</option>
-          {% for option in filter_options.afps %}
-            <option value="{{ option.value }}" {% if raw_filters.afp == option.value %}selected{% endif %}>{{ option.label }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label for="f-estado">
-        Estado
-        <select id="f-estado" name="estado">
-          <option value="">Todos los estados</option>
-          {% for option in filter_options.estados %}
-            <option value="{{ option.value }}" {% if raw_filters.estado == option.value %}selected{% endif %}>{{ option.label }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label for="f-origen">
-        Origen del lead
-        <select id="f-origen" name="origen">
-          <option value="">Todos los orígenes</option>
-          {% for option in filter_options.origenes %}
-            <option value="{{ option }}" {% if raw_filters.origen == option %}selected{% endif %}>{{ option }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label for="f-fuente">
-        Fuente actual
-        <select id="f-fuente" name="fuente">
-          <option value="">Todas las fuentes</option>
-          {% for option in filter_options.fuentes %}
-            <option value="{{ option }}" {% if raw_filters.fuente == option %}selected{% endif %}>{{ option }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <div class="filters-actions">
-        <button class="primary" type="submit">Aplicar</button>
-        <a class="secondary" href="/dashboard">Limpiar</a>
-      </div>
-    </form>
     <nav class="quick-ranges" aria-label="Rangos rápidos de período">
       <span class="quick-ranges-label">Rangos rápidos:</span>
       {% for range in quick_ranges %}
@@ -99,6 +32,81 @@
            {% if range.active %}aria-current="true"{% endif %}>{{ range.label }}</a>
       {% endfor %}
     </nav>
+    <details class="filters-details" {% if filters_open %}open{% endif %}>
+      <summary class="filters-details-summary">
+        <span class="filters-details-title">Filtros detallados</span>
+        {% if has_active_filters %}
+          <span class="pill pill-accent">Hay filtros activos</span>
+        {% endif %}
+      </summary>
+      <form method="get" action="/dashboard" class="filters-grid filters-grid--dashboard">
+        <label for="f-desde">
+          Desde
+          <input id="f-desde" name="fecha_desde" type="date" value="{{ raw_filters.fecha_desde }}">
+        </label>
+        <label for="f-hasta">
+          Hasta
+          <input id="f-hasta" name="fecha_hasta" type="date" value="{{ raw_filters.fecha_hasta }}">
+        </label>
+        <label for="f-granularidad">
+          Granularidad
+          <select id="f-granularidad" name="granularidad">
+            <option value="diaria" {% if raw_filters.granularidad in ('', 'diaria') %}selected{% endif %}>Diaria</option>
+            <option value="semanal" {% if raw_filters.granularidad == 'semanal' %}selected{% endif %}>Semanal</option>
+            <option value="mensual" {% if raw_filters.granularidad == 'mensual' %}selected{% endif %}>Mensual</option>
+          </select>
+        </label>
+        <label for="f-asesor">
+          Asesor
+          <select id="f-asesor" name="asesor">
+            <option value="">Todos los asesores</option>
+            {% for option in filter_options.asesores %}
+              <option value="{{ option.value }}" {% if raw_filters.asesor == option.value %}selected{% endif %}>{{ option.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label for="f-afp">
+          AFP
+          <select id="f-afp" name="afp">
+            <option value="">Todas las AFP</option>
+            {% for option in filter_options.afps %}
+              <option value="{{ option.value }}" {% if raw_filters.afp == option.value %}selected{% endif %}>{{ option.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label for="f-estado">
+          Estado
+          <select id="f-estado" name="estado">
+            <option value="">Todos los estados</option>
+            {% for option in filter_options.estados %}
+              <option value="{{ option.value }}" {% if raw_filters.estado == option.value %}selected{% endif %}>{{ option.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label for="f-origen">
+          Origen del lead
+          <select id="f-origen" name="origen">
+            <option value="">Todos los orígenes</option>
+            {% for option in filter_options.origenes %}
+              <option value="{{ option }}" {% if raw_filters.origen == option %}selected{% endif %}>{{ option }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label for="f-fuente">
+          Fuente actual
+          <select id="f-fuente" name="fuente">
+            <option value="">Todas las fuentes</option>
+            {% for option in filter_options.fuentes %}
+              <option value="{{ option }}" {% if raw_filters.fuente == option %}selected{% endif %}>{{ option }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="filters-actions">
+          <button class="primary" type="submit">Aplicar</button>
+          <a class="secondary" href="/dashboard">Limpiar</a>
+        </div>
+      </form>
+    </details>
   </section>
 
   {% if global_error %}
@@ -313,6 +321,9 @@
           {% for row in motivos_perdida_rows %}
             <div class="motivo-row{% if row.es_no_recontactar %} motivo-row--alert{% endif %}">
               <span class="motivo-label">{{ row.label }}</span>
+              <span class="bar-track" aria-hidden="true">
+                <span class="bar-fill" style="--bar-fill: {{ row.width_pct }}%"></span>
+              </span>
               <span class="motivo-value">{{ row.value_text }}</span>
             </div>
           {% endfor %}

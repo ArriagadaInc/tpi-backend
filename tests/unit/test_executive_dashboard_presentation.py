@@ -13,7 +13,6 @@ import pytest
 from app.models.executive_dashboard import (
     FUNNEL_COBERTURA_PARCIAL,
     FUNNEL_SIN_CUTOVER,
-    FUNNEL_SIN_PERIODO,
     FUNNEL_SIN_TRANSICIONES,
     AlertTarget,
     AntiguedadBucket,
@@ -221,7 +220,6 @@ def _funnel(**overrides) -> Funnel:
         "steps": [
             FunnelStep("nuevo", "en_seguimiento", "Nuevo", "En seguimiento", 162, 214, 0.757)
         ],
-        "periodo_activo": True,
     }
     base.update(overrides)
     return Funnel(**base)  # type: ignore[arg-type]
@@ -244,12 +242,6 @@ def test_funnel_is_withheld_without_cutover() -> None:
     assert funnel.motivo_no_disponible == FUNNEL_SIN_CUTOVER
     assert build_funnel_rows(funnel) == []
     assert "corte de la migración 008" in (funnel_unavailable_reason(funnel) or "")
-
-
-def test_funnel_is_withheld_without_a_period() -> None:
-    funnel = _funnel(periodo_activo=False)
-    assert funnel.motivo_no_disponible == FUNNEL_SIN_PERIODO
-    assert build_funnel_rows(funnel) == []
 
 
 def test_funnel_is_withheld_when_coverage_is_partial() -> None:
@@ -357,3 +349,18 @@ def test_motivos_perdida_rows_highlight_no_recontact() -> None:
     assert rows[1].es_no_recontactar is True
     assert "40" in rows[1].value_text
     assert "44,4%" in rows[1].value_text
+
+
+def test_motivos_perdida_rows_carry_a_proportional_bar_width() -> None:
+    """AC-4: cada motivo lleva el ancho de barra relativo al motivo con más casos."""
+    buckets = [
+        MotivoPerdidaBucket("no le interesa", "no le interesa", 30, 90, 0.3333),
+        MotivoPerdidaBucket(
+            "pidió no ser contactado", "pidió no ser contactado", 40, 90, 0.4444, True
+        ),
+        MotivoPerdidaBucket(None, "Sin motivo registrado", 20, 90, 0.2222),
+    ]
+    rows = build_motivos_perdida_rows(buckets)
+    assert rows[0].width_pct == 75.0  # 30/40
+    assert rows[1].width_pct == 100.0  # 40/40 (máximo observado)
+    assert rows[2].width_pct == 50.0  # 20/40

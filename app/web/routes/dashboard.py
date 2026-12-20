@@ -161,31 +161,50 @@ def _motivos_perdida_href(filters: DashboardFilters) -> str:
     return "/leads?" + urlencode(base)
 
 
+def _dashboard_href(query: dict[str, Any]) -> str:
+    """Reproducible dashboard URL; bare ``/dashboard`` when there is nothing to add."""
+    encoded = urlencode(query)
+    return f"/dashboard?{encoded}" if encoded else "/dashboard"
+
+
 def _quick_ranges(raw: dict[str, str], today: date) -> list[dict[str, Any]]:
-    """Reproducible period shortcuts resolved to explicit dates server-side."""
+    """Reproducible period shortcuts resolved to explicit dates server-side.
+
+    «Todo el stock» es el rango por defecto (sin fecha_desde ni fecha_hasta) y
+    queda marcado activo cuando no hay fechas, preservando los filtros de
+    dimensión. «Último año» son 365 días corridos hasta hoy.
+    """
     preserved = {
         key: value
         for key, value in raw.items()
         if value and key not in {"fecha_desde", "fecha_hasta"}
     }
-    definitions = (
-        ("Últimos 30 días", today - timedelta(days=29), today),
+    todo_el_stock_activo = not raw["fecha_desde"] and not raw["fecha_hasta"]
+    definitions: list[tuple[str, date | None, date | None]] = [
+        ("Todo el stock", None, None),
+        ("Último año", today - timedelta(days=364), today),
         ("Últimos 90 días", today - timedelta(days=89), today),
-        ("Este año", date(today.year, 1, 1), today),
-    )
+        ("Últimos 30 días", today - timedelta(days=29), today),
+    ]
     ranges: list[dict[str, Any]] = []
     for label, desde, hasta in definitions:
-        query = {
-            **preserved,
-            "fecha_desde": desde.isoformat(),
-            "fecha_hasta": hasta.isoformat(),
-        }
+        if desde is not None and hasta is not None:
+            query = {
+                **preserved,
+                "fecha_desde": desde.isoformat(),
+                "fecha_hasta": hasta.isoformat(),
+            }
+            active = (
+                raw["fecha_desde"] == desde.isoformat() and raw["fecha_hasta"] == hasta.isoformat()
+            )
+        else:
+            query = dict(preserved)
+            active = todo_el_stock_activo
         ranges.append(
             {
                 "label": label,
-                "href": "/dashboard?" + urlencode(query),
-                "active": raw["fecha_desde"] == desde.isoformat()
-                and raw["fecha_hasta"] == hasta.isoformat(),
+                "href": _dashboard_href(query),
+                "active": active,
             }
         )
     return ranges
@@ -205,12 +224,39 @@ def _estado_href_builder(raw: dict[str, str]) -> Callable[[str], str]:
     return href
 
 
+_DEFAULT_PERIOD_LABEL = "Todo el stock"
+
+
 def _period_label(filters: DashboardFilters) -> str:
     if not filters.period_active:
-        return "Sin período seleccionado"
+        return _DEFAULT_PERIOD_LABEL
     desde = filters.fecha_desde.strftime("%d/%m/%Y") if filters.fecha_desde else "inicio"
     hasta = filters.fecha_hasta.strftime("%d/%m/%Y") if filters.fecha_hasta else "hoy"
     return f"{desde} — {hasta}"
+
+
+_DIMENSION_FILTER_KEYS = ("estado", "asesor", "afp", "origen", "fuente")
+
+
+def _filters_ui_state(raw: dict[str, str], quick_ranges: list[dict[str, Any]]) -> dict[str, Any]:
+    """Decide whether the advanced-filters <details> opens and shows its active badge.
+
+    The panel stays collapsed in the clean view («Todo el stock» or a quick range
+    without other filters) and opens when a dimension filter or a custom date range
+    is active.
+    """
+    has_dimension_filters = any(raw.get(key) for key in _DIMENSION_FILTER_KEYS)
+    date_quick_range_active = any(
+        range_["active"] and range_["label"] != "Todo el stock" for range_ in quick_ranges
+    )
+    custom_date_range = (
+        bool(raw["fecha_desde"] or raw["fecha_hasta"]) and not date_quick_range_active
+    )
+    advanced_active = has_dimension_filters or custom_date_range
+    return {
+        "filters_open": advanced_active,
+        "has_active_filters": advanced_active,
+    }
 
 
 def _base_context(request: Request, user: AuthenticatedUser) -> dict[str, Any]:
@@ -239,7 +285,7 @@ def _render_filter_error(
             "filter_error": str(exc),
             "dashboard": None,
             "filter_options": _empty_filter_options(),
-            "period_label": "Sin período seleccionado",
+            "period_label": _DEFAULT_PERIOD_LABEL,
         }
     )
     return cast(
@@ -339,7 +385,9 @@ def executive_dashboard(request: Request) -> HTMLResponse:
     service = _resolve_service(request)
     context = _base_context(request, user)
     context["raw_filters"] = raw
-    context["quick_ranges"] = _quick_ranges(raw, today)
+    quick_ranges = _quick_ranges(raw, today)
+    context["quick_ranges"] = quick_ranges
+    context.update(_filters_ui_state(raw, quick_ranges))
 
     try:
         filters = _build_filters(raw)
