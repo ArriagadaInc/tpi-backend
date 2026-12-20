@@ -660,10 +660,12 @@ class ExecutiveDashboardRepository:
 
     @staticmethod
     def get_leads_ingresados(filters: DashboardFilters) -> int:
-        """Leads ingested inside the inclusive ``fecha_ingreso`` range (period activity)."""
+        """Leads ingested in the active period scope (period activity).
+
+        Sin rango de fechas el ámbito activo es «Todo el stock»: se cuenta todo el
+        stock filtrado por dimensión, no cero.
+        """
         period_clauses, period_params = ExecutiveDashboardRepository._period_clauses(filters)
-        if not period_clauses:
-            return 0
         dimension_clauses, dimension_params = ExecutiveDashboardRepository._dimension_clauses(
             filters
         )
@@ -679,10 +681,12 @@ class ExecutiveDashboardRepository:
 
     @staticmethod
     def get_evolucion(filters: DashboardFilters) -> list[dict[str, Any]]:
-        """Ingestion series bucketed by the whitelisted granularity (period activity)."""
+        """Ingestion series bucketed by the whitelisted granularity (period activity).
+
+        Sin rango de fechas el ámbito activo es «Todo el stock»: la serie cubre todo
+        el stock filtrado por dimensión.
+        """
         period_clauses, period_params = ExecutiveDashboardRepository._period_clauses(filters)
-        if not period_clauses:
-            return []
         dimension_clauses, dimension_params = ExecutiveDashboardRepository._dimension_clauses(
             filters
         )
@@ -702,7 +706,12 @@ class ExecutiveDashboardRepository:
 
     @staticmethod
     def get_funnel(filters: DashboardFilters, cutover: date | None) -> dict[str, Any]:
-        """Observable transition funnel (period activity; post-cutover leads only)."""
+        """Observable transition funnel (period activity; post-cutover leads only).
+
+        Sin rango de fechas el ámbito activo es «Todo el stock»: se calcula sobre
+        todo el stock filtrado por dimensión posterior al corte, manteniendo el
+        aviso honesto de cobertura parcial si hay leads anteriores al corte.
+        """
         if cutover is None:
             return {
                 "cutover": None,
@@ -715,16 +724,6 @@ class ExecutiveDashboardRepository:
             }
 
         period_clauses, period_params = ExecutiveDashboardRepository._period_clauses(filters)
-        if not period_clauses:
-            return {
-                "cutover": cutover.isoformat(),
-                "cobertura_completa": True,
-                "excluidos_pre_cutover": 0,
-                "denominador": 0,
-                "steps": [],
-                "bases": {},
-                "reach": [],
-            }
         dimension_clauses, dimension_params = ExecutiveDashboardRepository._dimension_clauses(
             filters
         )

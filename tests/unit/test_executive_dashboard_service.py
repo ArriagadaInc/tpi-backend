@@ -452,3 +452,45 @@ def test_motivos_perdida_empty_when_no_lost_leads() -> None:
 
     service = ExecutiveDashboardService(repository=_SinPerdidos(), settings=_settings())
     assert service._build_motivos_perdida(DashboardFilters.from_raw()) == []
+
+
+def test_build_funnel_stages_nuevo_es_el_denominador_completo_de_la_cohorte() -> None:
+    """AC-5 (CRM-EMBUDO-4-AJUSTES): Nuevo representa el 100 % de la cohorte.
+
+    Un lead que pasa directo a Perdido (sin estado progresivo observable) sigue
+    formando parte del denominador: «Nuevo» debe valer el denominador completo y su
+    tasa acumulada el 100 %, con «Perdido» compartiendo la misma cohorte.
+    """
+    raw = {
+        "denominador": 5,
+        "reach": [
+            {"id_lead": "l1", "raw_state": "nuevo"},
+            {"id_lead": "l1", "raw_state": "asignado"},
+            {"id_lead": "l2", "raw_state": "nuevo"},
+            {"id_lead": "l3", "raw_state": "nuevo"},
+            {"id_lead": "l4", "raw_state": "nuevo"},
+            # l5 solo alcanzó Perdido (ingresado directo): no suma a una etapa
+            # progresiva, pero sí al denominador de la cohorte.
+            {"id_lead": "l5", "raw_state": "perdido"},
+        ],
+    }
+    service = ExecutiveDashboardService(repository=object(), settings=_settings())  # type: ignore[arg-type]
+    stages, perdido = service._build_funnel_stages(raw, 5)
+
+    by_estado = {stage.estado: stage for stage in stages}
+    # Nuevo == denominador completo (incluido el lead que pasó a Perdido).
+    assert by_estado["nuevo"].n == 5
+    assert by_estado["nuevo"].cohorte_n == 5
+    assert by_estado["nuevo"].cumulative_rate == 1.0
+    # El conteo sigue sin crecer entre las 7 etapas y las tasas nunca superan 100 %.
+    ns = [stage.n for stage in stages]
+    assert ns == sorted(ns, reverse=True)
+    for stage in stages:
+        assert stage.cumulative_rate is not None and stage.cumulative_rate <= 1.0
+        if stage.step_rate is not None:
+            assert stage.step_rate <= 1.0
+    # Perdido comparte el mismo denominador de cohorte.
+    assert perdido is not None
+    assert perdido.n == 1
+    assert perdido.cohorte_n == 5
+    assert perdido.cumulative_rate == 0.2
