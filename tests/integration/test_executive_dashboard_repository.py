@@ -19,8 +19,9 @@ import pytest
 
 from app.database.connection import get_db_connection
 from app.database.healthcheck import full_health_check
-from app.models.executive_dashboard import DashboardFilters
+from app.models.executive_dashboard import FUNNEL_COBERTURA_PARCIAL, DashboardFilters
 from app.repositories.executive_dashboard_repository import ExecutiveDashboardRepository
+from app.services.executive_dashboard_service import ExecutiveDashboardService
 
 pytestmark = pytest.mark.integration
 
@@ -132,6 +133,15 @@ def _cleanup(cur, lead_ids: list[str], asesor_ids: list[str] | None = None) -> N
 
 def _filters(marker: str, **kwargs) -> DashboardFilters:
     return DashboardFilters.from_raw(origen=marker, **kwargs)
+
+
+def _service(cutover: date) -> ExecutiveDashboardService:
+    from app.config import Settings
+
+    return ExecutiveDashboardService(
+        repository=_REPO,
+        settings=Settings(APP_ENV="testing", LEAD_STATE_HISTORY_CUTOVER=cutover),
+    )
 
 
 def test_zero_data_returns_empty_metrics() -> None:
@@ -375,6 +385,68 @@ def test_evolucion_granularity_and_santiago_timezone() -> None:
             )
         )
         assert sum(row["n"] for row in mensual) == 2
+    finally:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                _cleanup(cur, lead_ids)
+                conn.commit()
+
+
+def test_leads_ingresados_sin_fechas_cuenta_todo_el_stock() -> None:
+    """AC-1: sin fecha_desde/fecha_hasta el ámbito es «Todo el stock», no cero."""
+    marker = _marker()
+    lead_ids: list[str] = []
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            lead_ids.append(
+                _make_lead(
+                    cur,
+                    marker=marker,
+                    rut="20202020-1",
+                    fecha_ingreso=_now() - timedelta(days=120),
+                )
+            )
+            lead_ids.append(
+                _make_lead(
+                    cur,
+                    marker=marker,
+                    rut="20202020-2",
+                    fecha_ingreso=_now() - timedelta(days=10),
+                )
+            )
+            lead_ids.append(_make_lead(cur, marker=marker, rut="20202020-3", fecha_ingreso=_now()))
+            conn.commit()
+    try:
+        # Con los early return restaurados devolvería 0 al no haber cláusulas de periodo.
+        assert _REPO.get_leads_ingresados(_filters(marker)) == 3
+    finally:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                _cleanup(cur, lead_ids)
+                conn.commit()
+
+
+def test_evolucion_sin_fechas_devuelve_buckets() -> None:
+    """AC-1: sin fechas la serie de ingresos cubre todo el stock (no lista vacía)."""
+    marker = _marker()
+    lead_ids: list[str] = []
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            lead_ids.append(
+                _make_lead(
+                    cur,
+                    marker=marker,
+                    rut="20202020-4",
+                    fecha_ingreso=_now() - timedelta(days=40),
+                )
+            )
+            lead_ids.append(_make_lead(cur, marker=marker, rut="20202020-5", fecha_ingreso=_now()))
+            conn.commit()
+    try:
+        buckets = _REPO.get_evolucion(_filters(marker))
+        # Con los early return restaurados devolvería [] al no haber cláusulas de periodo.
+        assert buckets != []
+        assert sum(row["n"] for row in buckets) == 2
     finally:
         with get_db_connection() as conn:
             with conn.cursor() as cur:
@@ -706,6 +778,64 @@ def test_funnel_period_fully_after_cutover_computes_rates() -> None:
         assert funnel["denominador"] == 1
         assert funnel["steps"] == [{"origen": "nuevo", "destino": "en_seguimiento", "n": 1}]
         assert funnel["bases"] == {"nuevo": 1}
+    finally:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                _cleanup(cur, lead_ids)
+                conn.commit()
+
+
+def test_funnel_sin_fechas_solo_post_corte_computa_rates() -> None:
+    """AC-1: sin fechas, con leads solo post-corte, el funnel observa todo el stock."""
+    marker = _marker()
+    lead_ids: list[str] = []
+    cutover = date(2026, 9, 10)
+    ingreso = datetime(2026, 9, 11, 12, 0, tzinfo=_TZ)
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            lead_ids.append(_make_lead(cur, marker=marker, rut="21212121-1", fecha_ingreso=ingreso))
+            _state_change(cur, lead_ids[-1], "nuevo", "en_seguimiento", ingreso + timedelta(days=1))
+            conn.commit()
+    try:
+        funnel = _REPO.get_funnel(_filters(marker), cutover=cutover)
+        # Con los early return restaurados devolvería denominador 0 y pasos vacíos.
+        assert funnel["excluidos_pre_cutover"] == 0
+        assert funnel["denominador"] == 1
+        assert funnel["steps"] == [{"origen": "nuevo", "destino": "en_seguimiento", "n": 1}]
+        assert funnel["bases"] == {"nuevo": 1}
+        assert funnel["reach"]
+    finally:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                _cleanup(cur, lead_ids)
+                conn.commit()
+
+
+def test_funnel_sin_fechas_con_pre_cutover_queda_cobertura_parcial() -> None:
+    """AC-1 (fail-closed): sin fechas, un lead pre-corte retiene el funnel no disponible."""
+    marker = _marker()
+    lead_ids: list[str] = []
+    cutover = date(2026, 9, 10)
+    pre = datetime(2026, 9, 1, 12, 0, tzinfo=_TZ)
+    post = datetime(2026, 9, 11, 12, 0, tzinfo=_TZ)
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            lead_ids.append(_make_lead(cur, marker=marker, rut="21212121-2", fecha_ingreso=pre))
+            _state_change(cur, lead_ids[-1], "nuevo", "en_seguimiento", pre + timedelta(days=1))
+            lead_ids.append(_make_lead(cur, marker=marker, rut="21212121-3", fecha_ingreso=post))
+            _state_change(cur, lead_ids[-1], "nuevo", "en_seguimiento", post + timedelta(days=1))
+            conn.commit()
+    try:
+        funnel = _REPO.get_funnel(_filters(marker), cutover=cutover)
+        # El lead pre-corte se cuenta como exclusión; el post-corte sí aporta pasos.
+        assert funnel["excluidos_pre_cutover"] == 1
+        assert funnel["denominador"] == 1
+        assert funnel["steps"] == [{"origen": "nuevo", "destino": "en_seguimiento", "n": 1}]
+
+        # A nivel de servicio/modelo el funnel queda no disponible (cobertura parcial).
+        model = _service(cutover)._build_funnel(_filters(marker))
+        assert model.disponible is False
+        assert model.motivo_no_disponible == FUNNEL_COBERTURA_PARCIAL
     finally:
         with get_db_connection() as conn:
             with conn.cursor() as cur:

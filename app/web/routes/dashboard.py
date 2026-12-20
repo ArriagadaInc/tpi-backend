@@ -244,6 +244,10 @@ def _filters_ui_state(raw: dict[str, str], quick_ranges: list[dict[str, Any]]) -
     The panel stays collapsed in the clean view («Todo el stock» or a quick range
     without other filters) and opens when a dimension filter or a custom date range
     is active.
+
+    ``granularidad`` alone (a non-default value) is intentionally not treated as an
+    active filter: it changes the bucket size of the ingestion series, not the scope
+    of the data, so it does not open the panel nor show the active-filters badge.
     """
     has_dimension_filters = any(raw.get(key) for key in _DIMENSION_FILTER_KEYS)
     date_quick_range_active = any(

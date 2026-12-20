@@ -1587,6 +1587,12 @@ select:focus {
   background: var(--tone-danger-bg);
 }
 
+/* La fila del motivo usa --surface-muted; la pista necesita un token distinto para
+   no quedar invisible dentro de la fila (CRM-EMBUDO-4-AJUSTES, F-2). */
+.motivo-row .bar-track {
+  background: var(--border);
+}
+
 .motivo-label {
   font-size: var(--text-md);
   font-weight: var(--weight-bold);

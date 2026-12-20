@@ -107,3 +107,13 @@ def test_motivo_bar_track_full_width_at_800px() -> None:
     body = _media_body(_css(), "max-width: 800px", ".motivo-row")
     rule = _rule(body, ".motivo-row .bar-track")
     assert "grid-column: 1 / -1" in rule
+
+
+def test_motivo_bar_track_contrasts_with_the_row_background() -> None:
+    """F-2: la pista no comparte fondo con la fila (no queda invisible sin relleno)."""
+    rule = _rule(_css(), ".motivo-row .bar-track")
+    assert "background: var(--border)" in rule
+    # El token --border está definido en claro y en oscuro, sin color suelto nuevo.
+    css = _css()
+    assert "--border: #d9e2ea" in css
+    assert "--border: #334155" in css
