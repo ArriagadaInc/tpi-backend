@@ -91,7 +91,6 @@ def test_database_connection_options_include_statement_and_lock_timeouts() -> No
         DATABASE_PORT="5432",
         DATABASE_NAME="tpi_test",
         DATABASE_USER="tpi_app",
-        DATABASE_PASSWORD="secret",
         DATABASE_SSLMODE="disable",
     )
 
