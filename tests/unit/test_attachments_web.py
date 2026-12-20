@@ -60,6 +60,20 @@ class _FakeStorage:
         self.objects.pop(key, None)
 
 
+class _FlakyStorage(_FakeStorage):
+    """Falla la primera subida a S3 (F-1: el token debe liberarse al reintentar)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._fail_next = True
+
+    def put(self, key: str, body: bytes, *, content_type: str, metadata: dict[str, str]) -> None:
+        if self._fail_next:
+            self._fail_next = False
+            raise RuntimeError("S3 unavailable")
+        return super().put(key, body, content_type=content_type, metadata=metadata)
+
+
 class _FakeRepo:
     def __init__(self) -> None:
         self.lead: dict[str, Any] = {
@@ -214,6 +228,46 @@ def test_upload_success_appends_note_with_mark_and_audits() -> None:
     assert storage.put_calls[0].startswith(f"leads/{LEAD_ID}/")
     assert "[adjunto:png:" in repo.comments[-1]
     assert any(event["accion"] == "adjunto_subido" for event in audit)
+
+
+def test_comment_submission_token_released_on_s3_error() -> None:
+    # F-1: un fallo de subida a S3 no consume el submission_token; el reintento con
+    # el mismo token sube el adjunto y guarda la nota una sola vez.
+    storage = _FlakyStorage()
+    client, repo, storage, _audit = _client("ceo", storage=storage)
+
+    detail = client.get(f"/leads/{LEAD_ID}")
+    csrf = re.search(r'name="csrf_token" value="([^"]+)"', detail.text)
+    token = re.search(r'name="submission_token" value="([^"]+)"', detail.text)
+    assert csrf is not None
+    assert token is not None
+
+    data = {
+        "csrf_token": csrf.group(1),
+        "new_comment": "Nota con adjunto",
+        "submission_token": token.group(1),
+        "return_to": "/leads",
+    }
+    files = [("files", ("foto.png", _png(), "image/png"))]
+
+    with pytest.raises(RuntimeError):
+        client.post(
+            f"/leads/{LEAD_ID}/comments",
+            data=data,
+            files=files,
+            follow_redirects=False,
+        )
+
+    retry = client.post(
+        f"/leads/{LEAD_ID}/comments",
+        data=data,
+        files=files,
+        follow_redirects=False,
+    )
+
+    assert retry.status_code == 303
+    assert len(storage.put_calls) == 1
+    assert "[adjunto:png:" in repo.comments[-1]
 
 
 def test_upload_with_empty_note_is_allowed() -> None:

@@ -21,6 +21,7 @@ from app.database.errors import DevLeadCleanupBlockedError
 from app.models.crm_states import (
     CRM_STATE_CONTRACT,
     crm_state_filter_terms,
+    normalize_crm_state_for_display,
     normalize_crm_state_for_write,
 )
 from app.models.crm_transitions import (
@@ -1470,11 +1471,18 @@ class SolicitudRepository:
 
     @staticmethod
     def _ensure_expected_state_matches(estado_anterior: str, expected_state: str | None) -> None:
-        """Lanza ``LeadStateConflictError`` si el estado esperado ya quedo obsoleto (AC-4)."""
+        """Lanza ``LeadStateConflictError`` si el estado esperado ya quedo obsoleto (AC-4).
+
+        El ``estado_anterior`` leido de BD puede ser un codigo historico (p. ej.
+        ``sin_contacto``) que la ficha ya normaliza a su equivalente canonico
+        (``asignado``) antes de emitir ``expected_state``. Se comparan estados
+        equivalentes para no bloquear con un falso conflicto permanente (F-4).
+        """
         if expected_state is None:
             return
         normalized_expected = normalize_crm_state_for_write(expected_state)
-        if estado_anterior != normalized_expected:
+        normalized_anterior = normalize_crm_state_for_display(estado_anterior)
+        if normalized_anterior != normalized_expected:
             raise LeadStateConflictError(estado_anterior)
 
     @staticmethod

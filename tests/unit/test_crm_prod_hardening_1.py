@@ -10,16 +10,19 @@ from unittest.mock import patch
 from uuid import UUID
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.attachments.storage import S3AttachmentStorage
 from app.auth.models import AuthenticatedUser, UserRole
 from app.config import Settings
+from app.database.errors import DatabaseAppError
 from app.models.lead_state import LeadStateConflictError
 from app.notifications.sns import SnsLeadEventPublisher, _sns_subject
 from app.repositories.solicitud_repository import SolicitudRepository
 from app.web.main import _web_env_label
 from app.web.submission_idempotency import SubmissionDeduplicator
 from tests.unit.test_web_app import (
+    _build_app,
     _build_client,
     _extract_csrf,
     _FakeAuthProvider,
@@ -170,6 +173,48 @@ def test_comment_submission_token_deduplicates_double_click() -> None:
     assert len(service.comment_appends) == 1
 
 
+class _FlakyDbService(_FakeWebService):
+    """Falla una vez en la persistencia de la nota (F-1)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._fail_next = True
+
+    def append_lead_comment(self, id_lead, comment_text, *, actor=None):
+        if self._fail_next:
+            self._fail_next = False
+            raise DatabaseAppError("db down", operation="append_lead_comment")
+        return super().append_lead_comment(id_lead, comment_text, actor=actor)
+
+
+def test_comment_submission_token_released_on_db_error() -> None:
+    # F-1: una excepcion de BD que sale de _comment_append_text_only no consume el
+    # token; el reintento con el mismo submission_token guarda la nota una vez.
+    service = _FlakyDbService()
+    client = _build_client(service, auth_provider=_FakeAuthProvider(authenticated_role="tester"))
+    _login(client)
+
+    detail = client.get(f"/leads/{LEAD_ID}")
+    csrf = _extract_csrf(detail.text)
+    token = re.search(r'name="submission_token" value="([^"]+)"', detail.text)
+    assert token is not None
+
+    data = {
+        "csrf_token": csrf,
+        "new_comment": "nota reintentada",
+        "submission_token": token.group(1),
+        "return_to": "/leads",
+    }
+
+    with pytest.raises(DatabaseAppError):
+        client.post(f"/leads/{LEAD_ID}/comments", data=data, follow_redirects=False)
+
+    retry = client.post(f"/leads/{LEAD_ID}/comments", data=data, follow_redirects=False)
+
+    assert retry.status_code == 303
+    assert len(service.comment_appends) == 1
+
+
 # ---------------------------------------------------------------------------
 # AC-4: colision optimista en cambio de estado.
 # ---------------------------------------------------------------------------
@@ -247,6 +292,23 @@ def test_status_update_proceeds_when_expected_state_matches() -> None:
     assert prev == "en_seguimiento"
 
 
+def test_status_update_does_not_conflict_with_historical_state_alias() -> None:
+    # F-4: la ficha emite expected_state ya normalizado (p. ej. 'asignado' para el
+    # codigo historico 'sin_contacto'). Comparar el crudo de BD contra el canonico
+    # producia un falso conflicto permanente; deben compararse estados equivalentes.
+    cur = _ConflictCursor(estado_lead="sin_contacto")
+    ok, prev = SolicitudRepository._update_lead_status_tx(
+        cur,
+        LEAD_ID,
+        "en_seguimiento",
+        actor=_actor("ceo"),
+        expected_state="asignado",
+        enforce_transition_rules=True,
+    )
+    assert ok is True
+    assert prev == "sin_contacto"
+
+
 class _ConflictStatusService(_FakeWebService):
     def update_lead_status(
         self,
@@ -294,6 +356,36 @@ def test_status_conflict_returns_409_with_friendly_message() -> None:
     assert "cambió de estado" in response.text
 
 
+def test_tablero_move_conflict_returns_409_json() -> None:
+    # F-6: la rama de conflicto del tablero responde 409 JSON con mensaje amable y
+    # sin cambiar el estado, igual que la ficha.
+    service = _ConflictStatusService()
+    client = _build_client(
+        service,
+        auth_provider=_FakeAuthProvider(authenticated_role="tester"),
+    )
+    _login(client)
+
+    detail = client.get(f"/leads/{LEAD_ID}")
+    csrf = _extract_csrf(detail.text)
+
+    response = client.post(
+        f"/leads/tablero/{LEAD_ID}/mover",
+        data={
+            "csrf_token": csrf,
+            "estado_lead": "en_seguimiento",
+            "expected_state": "asignado",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["ok"] is False
+    assert "cambió de estado" in body["error"]
+    assert service._full_detail["estado_lead"] == "nuevo"
+
+
 # ---------------------------------------------------------------------------
 # AC-1: event loop no bloqueante.
 # ---------------------------------------------------------------------------
@@ -322,39 +414,94 @@ class _SlowStatusService(_FakeWebService):
 
 
 def test_slow_status_post_does_not_block_login() -> None:
-    client = _build_client(
+    # Ambas peticiones comparten un unico portal/event loop (F-2): con TestClient
+    # usado como context manager Starlette conserva el portal, de modo que el POST
+    # lento (run_in_threadpool) no bloquea el GET /login concurrente. Si se quita
+    # run_in_threadpool de lead_status_update, el time.sleep(0.4) corre sobre el
+    # loop y este GET tarda ~0.4 s, haciendo fallar la asercion de abajo.
+    app = _build_app(
         _SlowStatusService(),
         auth_provider=_FakeAuthProvider(authenticated_role="tester"),
     )
-    _login(client)
+    with TestClient(app) as client:
+        _login(client)
 
-    detail = client.get(f"/leads/{LEAD_ID}")
-    csrf = _extract_csrf(detail.text)
-    expected_state = re.search(r'name="expected_state" value="([^"]*)"', detail.text)
-    assert expected_state is not None
+        detail = client.get(f"/leads/{LEAD_ID}")
+        csrf = _extract_csrf(detail.text)
+        expected_state = re.search(r'name="expected_state" value="([^"]*)"', detail.text)
+        assert expected_state is not None
 
-    posted: dict[str, object] = {}
+        posted: dict[str, object] = {}
 
-    def _post() -> None:
-        posted["response"] = client.post(
-            f"/leads/{LEAD_ID}/status",
-            data={
-                "csrf_token": csrf,
-                "estado_lead": "en_seguimiento",
-                "expected_state": expected_state.group(1),
-            },
-            follow_redirects=False,
-        )
+        def _post() -> None:
+            posted["response"] = client.post(
+                f"/leads/{LEAD_ID}/status",
+                data={
+                    "csrf_token": csrf,
+                    "estado_lead": "en_seguimiento",
+                    "expected_state": expected_state.group(1),
+                },
+                follow_redirects=False,
+            )
 
-    thread = threading.Thread(target=_post)
-    thread.start()
-    time.sleep(0.05)
+        thread = threading.Thread(target=_post)
+        thread.start()
+        time.sleep(0.05)
 
-    start = time.monotonic()
-    login = client.get("/login")
-    elapsed = time.monotonic() - start
+        start = time.monotonic()
+        login = client.get("/login")
+        elapsed = time.monotonic() - start
 
-    thread.join()
+        thread.join()
 
-    assert login.status_code in (200, 307)
-    assert elapsed < 0.3
+        assert login.status_code in (200, 307)
+        assert elapsed < 0.3
+
+
+class _SlowConflictStatusService(_ConflictStatusService):
+    """Conflicto 409 con lecturas de ficha lentas (F-3: cubre el camino de error)."""
+
+    def get_solicitud_detalle_masked(self, id_lead, *, user=None):
+        time.sleep(0.4)
+        return super().get_solicitud_detalle_masked(id_lead, user=user)
+
+
+def test_slow_status_conflict_does_not_block_login() -> None:
+    # F-3: el 409 de colision re-renderiza la ficha (_resolve_detail_context) con
+    # lecturas de BD; deben correr fuera del event loop igual que el camino feliz.
+    app = _build_app(
+        _SlowConflictStatusService(),
+        auth_provider=_FakeAuthProvider(authenticated_role="tester"),
+    )
+    with TestClient(app) as client:
+        _login(client)
+
+        detail = client.get(f"/leads/{LEAD_ID}")
+        csrf = _extract_csrf(detail.text)
+
+        posted: dict[str, object] = {}
+
+        def _post() -> None:
+            posted["response"] = client.post(
+                f"/leads/{LEAD_ID}/status",
+                data={
+                    "csrf_token": csrf,
+                    "estado_lead": "en_seguimiento",
+                    "expected_state": "asignado",
+                },
+                follow_redirects=False,
+            )
+
+        thread = threading.Thread(target=_post)
+        thread.start()
+        time.sleep(0.05)
+
+        start = time.monotonic()
+        login = client.get("/login")
+        elapsed = time.monotonic() - start
+
+        thread.join()
+
+        assert posted["response"].status_code == 409
+        assert login.status_code in (200, 307)
+        assert elapsed < 0.3
