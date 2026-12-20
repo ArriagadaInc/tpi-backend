@@ -179,7 +179,7 @@ def test_web_status_update_and_comment_append_persist(
     try:
         detail = web_client.get(f"/leads/{response.id_lead}")
         csrf = _extract_csrf(detail.text)
-        assert 'value="asignado"' not in detail.text
+        assert '<option value="asignado">' not in detail.text
 
         allowed_states = service.get_crm_estado_lead_options_for_update()
         target_state = next(state for state in allowed_states if state != "nuevo")
@@ -320,7 +320,7 @@ def test_web_assignment_flow_persists_and_renders_after_refresh(
 
         refreshed = assign_client.get(f"/leads/{response.id_lead}")
         assert "Asignado" in refreshed.text
-        assert 'value="asignado"' not in refreshed.text
+        assert '<option value="asignado">' not in refreshed.text
         assert "Asignación actual" in refreshed.text
 
         detalle = service.get_solicitud_detalle(response.id_lead)

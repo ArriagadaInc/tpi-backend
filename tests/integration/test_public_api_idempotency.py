@@ -86,6 +86,13 @@ def test_idempotency_persists_one_lead_and_publishes_only_once() -> None:
         request, idempotency_key=key, payload_fingerprint="a" * 64
     )
 
+    # AC-2: la publicación la dispara la ruta solo cuando el lead es nuevo (no en
+    # el replay idempotente), reproduciendo el contrato de BackgroundTasks.
+    if first.created:
+        service.publish_lead_created_event(first.lead_id)
+    if replay.created:
+        service.publish_lead_created_event(replay.lead_id)
+
     assert first.created is True
     assert replay.created is False
     assert replay.lead_id == first.lead_id
@@ -185,6 +192,12 @@ def test_concurrent_requests_with_same_key_create_one_lead_and_publish_once() ->
     with ThreadPoolExecutor(max_workers=2) as executor:
         first, second = list(executor.map(submit, (first_service, second_service)))
 
+    # Solo el request que creó el lead publica (el replay idempotente no avisa).
+    if first.created:
+        first_service.publish_lead_created_event(first.lead_id)
+    if second.created:
+        second_service.publish_lead_created_event(second.lead_id)
+
     assert {first.lead_id, second.lead_id} == {first.lead_id}
     assert sorted((first.created, second.created)) == [False, True]
     assert first_service.get_solicitud_detalle(first.lead_id) is not None
@@ -199,6 +212,10 @@ def test_post_commit_notification_failure_keeps_the_idempotent_lead() -> None:
     result = service.registrar_solicitud_idempotente(
         request, idempotency_key=uuid4(), payload_fingerprint="c" * 64
     )
+
+    # La publicación es best-effort y posterior al commit: un fallo de SNS no
+    # revierte el lead (la ruta la programa en BackgroundTasks).
+    service.publish_lead_created_event(result.lead_id)
 
     assert result.created is True
     assert service.get_solicitud_detalle(result.lead_id) is not None
