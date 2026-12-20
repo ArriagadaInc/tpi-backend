@@ -190,6 +190,7 @@ class _FakeWebService:
         actor=None,
         motivo_perdida=None,
         detalle_perdida=None,
+        expected_state=None,
     ):
         if str(id_lead) != str(self._full_detail["id_lead"]):
             return False

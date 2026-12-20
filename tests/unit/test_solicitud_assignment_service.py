@@ -47,6 +47,7 @@ class _AssignmentRepositoryStub:
         advisor_scope: UUID | None = None,
         motivo_perdida: str | None = None,
         detalle_perdida: str | None = None,
+        expected_state: str | None = None,
     ) -> bool:
         self.status_calls.append((id_lead, estado_lead))
         return True

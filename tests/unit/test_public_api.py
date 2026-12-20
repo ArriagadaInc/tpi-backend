@@ -49,6 +49,7 @@ class FakeSolicitudService:
     def __init__(self, *, error: Exception | None = None) -> None:
         self.error = error
         self.calls: list[dict[str, object]] = []
+        self.published: list[object] = []
 
     def get_catalogo_genero(self) -> list[dict[str, object]]:
         return [{"id": CATALOG_ID, "nombre": "Femenino"}]
@@ -58,6 +59,9 @@ class FakeSolicitudService:
 
     def get_catalogo_afp(self) -> list[dict[str, object]]:
         return [{"id": CATALOG_ID, "nombre": "Habitat"}]
+
+    def publish_lead_created_event(self, lead_id: object) -> None:
+        self.published.append(lead_id)
 
     def registrar_solicitud_idempotente(self, request, **kwargs):  # type: ignore[no-untyped-def]
         self.calls.append({"request": request, **kwargs})

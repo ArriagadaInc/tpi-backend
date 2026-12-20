@@ -150,8 +150,6 @@ class SolicitudService:
                 payload_fingerprint=payload_fingerprint,
                 expires_at=datetime.now(UTC) + expires_in,
             )
-            if result.created:
-                self._publish_lead_created_event(result.lead_id)
             return result
         except (DatabaseAppError, IdempotencyConflictError):
             raise
@@ -159,6 +157,14 @@ class SolicitudService:
             raise ValueError(f"Validacion de negocio fallida: {exc}") from exc
         except Exception as exc:
             raise RuntimeError("No fue posible registrar la solicitud.") from exc
+
+    def publish_lead_created_event(self, lead_id: UUID) -> None:
+        """Publica el aviso de lead creado fuera del camino critico de la respuesta.
+
+        La ruta pública programa esta publicacion en ``BackgroundTasks`` solo cuando el
+        lead es nuevo (AC-2); un fallo de SNS nunca retrasa ni revierte el 201.
+        """
+        self._publish_lead_created_event(lead_id)
 
     def _publish_lead_created_event(self, lead_id: UUID) -> None:
         """Best-effort event publication after the repository has committed the lead."""
@@ -947,13 +953,16 @@ class SolicitudService:
         actor: AuthenticatedUser,
         motivo_perdida: str | None = None,
         detalle_perdida: str | None = None,
+        expected_state: str | None = None,
     ) -> bool:
         """Update a lead status after validating role, allowed values and loss motive.
 
         The actor is the authenticated subject (never a client-supplied value); it is
         propagated to the repository so the audit event records the real identity. The
         concrete transition (from the lead's current state) is validated again by the
-        repository inside the transaction under lock.
+        repository inside the transaction under lock. When ``expected_state`` is given
+        and the lead moved meanwhile, the repository raises ``LeadStateConflictError``
+        (AC-4) instead of silently overwriting.
         """
         self._ensure_web_write_allowed()
         if not isinstance(actor, AuthenticatedUser):
@@ -982,6 +991,7 @@ class SolicitudService:
             advisor_scope=cast(UUID | None, advisor_scope),
             motivo_perdida=normalized_motivo,
             detalle_perdida=normalized_detalle,
+            expected_state=expected_state,
         )
 
     def assign_lead(

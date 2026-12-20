@@ -12,9 +12,18 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from app.config import Settings
+
+# AC-2: timeouts cortos y reintentos acotados para que una degradación de S3 no
+# deje al event loop esperando indefinidamente ni enrede la respuesta del CRM.
+_S3_CONFIG = Config(
+    connect_timeout=3,
+    read_timeout=10,
+    retries={"max_attempts": 2, "mode": "standard"},
+)
 
 
 class AttachmentStorage(Protocol):
@@ -66,7 +75,7 @@ class S3AttachmentStorage:
         self, bucket: str, client: S3Client | None = None, region_name: str = "us-east-2"
     ) -> None:
         self.bucket = bucket
-        self.client = client or boto3.client("s3", region_name=region_name)
+        self.client = client or boto3.client("s3", region_name=region_name, config=_S3_CONFIG)
 
     def put(
         self,

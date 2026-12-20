@@ -115,6 +115,9 @@
           <form class="state-action-group" method="post" action="/leads/{{ selected_lead_id }}/status">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="return_to" value="{{ return_to_url or '/leads' }}">
+            {# AC-4: el estado que el usuario veía viaja como expected_state para
+               detectar una colision optimista si otro usuario lo cambio. #}
+            <input type="hidden" name="expected_state" value="{{ selected_lead_state_canonical or '' }}">
             <label class="sr-only" for="estado_lead">Cambiar estado</label>
             <select id="estado_lead" name="estado_lead" class="select-compact">
               {# La opción por defecto es el estado actual, sin valor: guardar sin
@@ -423,6 +426,8 @@
         <form class="note-form" method="post" action="/leads/{{ selected_lead_id }}/comments" enctype="multipart/form-data">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="return_to" value="{{ return_to_url or '/leads' }}">
+          {# AC-3: token unico por render para impedir duplicacion por doble clic. #}
+          <input type="hidden" name="submission_token" value="{{ submission_token }}">
           <label for="new_comment" class="note-label">Agregar nueva nota de seguimiento</label>
           <textarea
             id="new_comment"

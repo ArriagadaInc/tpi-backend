@@ -559,14 +559,14 @@ def test_estudios_guardados_barra_superior_segun_rol() -> None:
     body = ceo.get("/simulador/estudios").text
     assert 'href="/dashboard"' in body
     assert "Dashboard Ejecutivo" in body
-    assert "Ambiente DEV" in body
+    assert "Ambiente Pruebas" in body
 
     coordinador, estudio_service = _client("coordinator")
     _estudio_guardado(estudio_service)
     body = coordinador.get("/simulador/estudios").text
     assert 'href="/dashboard"' not in body
     assert "Dashboard Ejecutivo" not in body
-    assert "Ambiente DEV" in body
+    assert "Ambiente Pruebas" in body
 
 
 def test_eliminar_estudio_guardado() -> None:

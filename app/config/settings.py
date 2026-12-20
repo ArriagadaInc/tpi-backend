@@ -68,6 +68,8 @@ class DatabaseConnectionConfig:
     pool_max_size: int
     pool_timeout: int
     application_name: str
+    statement_timeout_ms: int = 10000
+    lock_timeout_ms: int = 3000
 
     @property
     def is_local(self) -> bool:
@@ -91,6 +93,12 @@ class DatabaseConnectionConfig:
             "sslmode": self.sslmode,
             "connect_timeout": self.connect_timeout,
             "application_name": self.application_name,
+            # AC-2: timeouts a nivel de sentencia y de lock acotados para que una
+            # consulta lenta o un lock retenido no dejen la conexion colgada.
+            "options": (
+                f"-c statement_timeout={self.statement_timeout_ms} "
+                f"-c lock_timeout={self.lock_timeout_ms}"
+            ),
         }
 
         if self.password:
@@ -122,6 +130,8 @@ class DatabaseConnectionConfig:
             str(self.pool_min_size),
             str(self.pool_max_size),
             str(self.pool_timeout),
+            str(self.statement_timeout_ms),
+            str(self.lock_timeout_ms),
         )
 
     def safe_summary(self) -> str:
@@ -216,6 +226,14 @@ class Settings(BaseSettings):
         default=_DEFAULT_POOL_TIMEOUT,
         alias="DATABASE_POOL_TIMEOUT",
     )
+    database_statement_timeout_ms: int = Field(
+        default=10000,
+        alias="DATABASE_STATEMENT_TIMEOUT_MS",
+    )
+    database_lock_timeout_ms: int = Field(
+        default=3000,
+        alias="DATABASE_LOCK_TIMEOUT_MS",
+    )
 
     privacy_policy_version: str = Field(default="demo-2026-01", alias="PRIVACY_POLICY_VERSION")
     terms_version: str = Field(default="demo-2026-01", alias="TERMS_VERSION")
@@ -281,6 +299,8 @@ class Settings(BaseSettings):
         "database_pool_min_size",
         "database_pool_max_size",
         "database_pool_timeout",
+        "database_statement_timeout_ms",
+        "database_lock_timeout_ms",
     )
     @classmethod
     def validate_positive_int(cls, value: int) -> int:
@@ -432,6 +452,8 @@ class Settings(BaseSettings):
             pool_min_size=self.database_pool_min_size,
             pool_max_size=self.database_pool_max_size,
             pool_timeout=self.database_pool_timeout,
+            statement_timeout_ms=self.database_statement_timeout_ms,
+            lock_timeout_ms=self.database_lock_timeout_ms,
             application_name=_build_application_name(self.app_name, self.normalized_app_env),
         )
         self._validate_database_config(config)
@@ -506,6 +528,8 @@ class Settings(BaseSettings):
             pool_min_size=self.database_pool_min_size,
             pool_max_size=self.database_pool_max_size,
             pool_timeout=self.database_pool_timeout,
+            statement_timeout_ms=self.database_statement_timeout_ms,
+            lock_timeout_ms=self.database_lock_timeout_ms,
             application_name=_build_application_name(self.app_name, self.normalized_app_env),
         )
         self._validate_database_config(config)

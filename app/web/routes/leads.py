@@ -6,7 +6,7 @@ import secrets
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from urllib.parse import parse_qs, urlencode, urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
@@ -17,6 +17,7 @@ from fastapi.responses import (
     RedirectResponse,
     Response,
 )
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException
 
@@ -31,7 +32,11 @@ from app.attachments.validation import (
 )
 from app.auth.models import AuthenticatedUser, UserRole, is_superuser
 from app.database.errors import DatabaseAppError
-from app.models.crm_states import CRM_STATE_CONTRACT, normalize_crm_state_for_display
+from app.models.crm_states import (
+    CRM_STATE_CONTRACT,
+    crm_state_label,
+    normalize_crm_state_for_display,
+)
 from app.models.crm_transitions import (
     MOTIVO_NO_RECONTACTAR,
     MOTIVOS_PERDIDA,
@@ -43,6 +48,7 @@ from app.models.lead_assignment import (
     LeadAssignmentConflictError,
     LeadAssignmentValidationError,
 )
+from app.models.lead_state import LeadStateConflictError
 from app.services.xlsx_export import ExportLimitExceededError
 from app.web.agenda_presentation import build_lead_agenda_context, resolve_agenda_service
 from app.web.dependencies import build_service_for_web, resolve_estudio_pension_service
@@ -899,6 +905,7 @@ def _resolve_detail_context(
         "estudios_error": estudios_error,
         "state_history_cutover_notice": state_history_cutover_notice(cutover),
         "csrf_token": _get_csrf_token(request),
+        "submission_token": str(uuid4()),
         "return_to_url": _sanitize_return_to(request.query_params.get("return_to"))
         or _build_return_to_url(request),
         "flash_message": _pop_flash(request),
@@ -1001,18 +1008,23 @@ async def lead_tablero_move(request: Request, lead_id: str):
             status_code=400,
         )
 
+    expected_state = str(form.get("expected_state") or "").strip() or None
     motivo_perdida = str(form.get("motivo_perdida") or "").strip() or None
     detalle_perdida = str(form.get("detalle_perdida") or "").strip() or None
 
     service = _resolve_service(request)
     try:
-        updated = service.update_lead_status(
+        updated = await run_in_threadpool(
+            service.update_lead_status,
             lead_id,
             estado_lead,
             actor=user,
             motivo_perdida=motivo_perdida,
             detalle_perdida=detalle_perdida,
+            expected_state=expected_state,
         )
+    except LeadStateConflictError as exc:
+        return _status_conflict_json(exc.current_state)
     except PermissionError:
         return JSONResponse(
             {"ok": False, "error": "Este perfil no puede fijar el estado seleccionado."},
@@ -1186,7 +1198,7 @@ async def lead_assign(request: Request, lead_id: str):
         )
 
     try:
-        assigned = service.assign_lead(lead_id, id_asesor, actor=user)
+        assigned = await run_in_threadpool(service.assign_lead, lead_id, id_asesor, actor=user)
     except LeadAssignmentConflictError:
         context, _ = _resolve_detail_context(
             request,
@@ -1259,17 +1271,27 @@ async def lead_status_update(request: Request, lead_id: str):
     if not estado_lead:
         return _status_error_response(request, lead_id, "Debes seleccionar un estado valido.", 400)
 
+    expected_state = str(form.get("expected_state") or "").strip() or None
     motivo_perdida = str(form.get("motivo_perdida") or "").strip() or None
     detalle_perdida = str(form.get("detalle_perdida") or "").strip() or None
 
     service = _resolve_service(request)
     try:
-        updated = service.update_lead_status(
+        updated = await run_in_threadpool(
+            service.update_lead_status,
             lead_id,
             estado_lead,
             actor=user,
             motivo_perdida=motivo_perdida,
             detalle_perdida=detalle_perdida,
+            expected_state=expected_state,
+        )
+    except LeadStateConflictError as exc:
+        return _status_error_response(
+            request,
+            lead_id,
+            _lead_state_conflict_message(exc.current_state, tablero=False),
+            409,
         )
     except PermissionError:
         return _status_error_response(
@@ -1318,6 +1340,24 @@ def _status_error_response(
     )
 
 
+def _lead_state_conflict_message(current_state: str, *, tablero: bool) -> str:
+    """Mensaje amable de colision optimista con el estado real del lead (AC-4)."""
+    estado_actual = crm_state_label(current_state) or current_state
+    destino = "el tablero" if tablero else "la ficha"
+    return (
+        "El lead cambió de estado mientras lo editabas. "
+        f"Ahora está en «{estado_actual}». Revisa {destino} e intenta nuevamente."
+    )
+
+
+def _status_conflict_json(current_state: str) -> JSONResponse:
+    """Respuesta 409 del tablero ante una colision optimista (AC-4)."""
+    return JSONResponse(
+        {"ok": False, "error": _lead_state_conflict_message(current_state, tablero=True)},
+        status_code=409,
+    )
+
+
 def _comment_error_response(
     request: Request,
     lead_id: str,
@@ -1349,6 +1389,24 @@ def _comment_success_redirect(request: Request, lead_id: str, return_to: str) ->
         url=_build_detail_redirect_url_from_value(lead_id, return_to),
         status_code=303,
     )
+
+
+def _acquire_submission_dedup(
+    request: Request, user: AuthenticatedUser, lead_id: str, form: Any
+) -> tuple[Any | None, tuple[str, str, str] | None, Response | None]:
+    """Adquiere el token de envio y devuelve el redirect si ya fue procesado (AC-3)."""
+    dedup = getattr(request.app.state, "submission_deduplicator", None)
+    submission_token = str(form.get("submission_token") or "").strip() or None
+    if not submission_token or dedup is None:
+        return dedup, None, None
+    key = (user.subject, str(lead_id), submission_token)
+    if not dedup.try_acquire(key):
+        return (
+            dedup,
+            key,
+            _comment_success_redirect(request, lead_id, str(form.get("return_to") or "")),
+        )
+    return dedup, key, None
 
 
 def _comment_request_size_gate(
@@ -1439,7 +1497,8 @@ async def _comment_append_text_only(
     form: Any,
 ) -> Response:
     try:
-        updated = service.append_lead_comment(
+        updated = await run_in_threadpool(
+            service.append_lead_comment,
             lead_id,
             comment_text,
             actor=user,
@@ -1491,7 +1550,8 @@ async def _comment_validate_attachments(
         content = await upload.read()
         try:
             attachments.append(
-                validate_attachment_content(
+                await run_in_threadpool(
+                    validate_attachment_content,
                     content,
                     allow_pdf_embedded_files=_attachments_allow_pdf_embedded_files(request),
                 )
@@ -1512,7 +1572,8 @@ async def _comment_append_with_files(
 ) -> Response:
     # Ruta con adjuntos: el alcance del asesor se comprueba antes de leer o subir
     # ningún archivo (AC-4), con la misma respuesta 404 que la nota de hoy.
-    if not service.can_append_comment_to_lead(lead_id, user):
+    can_append = await run_in_threadpool(service.can_append_comment_to_lead, lead_id, user)
+    if not can_append:
         return _comment_error_response(
             request,
             lead_id,
@@ -1531,7 +1592,12 @@ async def _comment_append_with_files(
     # fallos juntos, cada uno con su posición y su motivo concreto (AC-1).
     if rejections:
         for _position, _total, code in rejections:
-            service.audit_attachment_rejection(lead_id, actor=user, rejection_code=code)
+            await run_in_threadpool(
+                service.audit_attachment_rejection,
+                lead_id,
+                actor=user,
+                rejection_code=code,
+            )
         return _comment_error_response(
             request,
             lead_id,
@@ -1540,7 +1606,8 @@ async def _comment_append_with_files(
         )
 
     try:
-        updated = service.append_lead_comment_with_attachments(
+        updated = await run_in_threadpool(
+            service.append_lead_comment_with_attachments,
             lead_id,
             comment_text,
             attachments,
@@ -1603,7 +1670,20 @@ async def lead_comment_append(request: Request, lead_id: str):
 
     comment_text = str(form.get("new_comment") or "").strip()
     files = _comment_extract_files(form, attachments_enabled)
+
+    # AC-3: idempotencia thread-safe por submission_token. El token es opcional para
+    # no romper tests/clientes que no lo envian; un doble clic o dos envios
+    # simultaneos con el mismo token solo procesan la nota una vez.
+    dedup, dedup_key, duplicate = _acquire_submission_dedup(request, user, lead_id, form)
+    if duplicate is not None:
+        return duplicate
+
+    def _release_token() -> None:
+        if dedup_key is not None and dedup is not None:
+            dedup.release(dedup_key)
+
     if len(files) > MAX_FILES_PER_NOTE:
+        _release_token()
         return _comment_error_response(
             request,
             lead_id,
@@ -1614,6 +1694,7 @@ async def lead_comment_append(request: Request, lead_id: str):
     # Un adjunto sin nota es válido (CRM-EMBUDO-3-AJUSTES, AC-6); solo se rechaza
     # cuando faltan tanto la nota como los archivos.
     if not comment_text and not files:
+        _release_token()
         return _comment_error_response(
             request,
             lead_id,
@@ -1622,10 +1703,19 @@ async def lead_comment_append(request: Request, lead_id: str):
         )
 
     if not files:
-        return await _comment_append_text_only(request, service, lead_id, comment_text, user, form)
-    return await _comment_append_with_files(
-        request, service, lead_id, comment_text, user, form, files
-    )
+        result = await _comment_append_text_only(
+            request, service, lead_id, comment_text, user, form
+        )
+    else:
+        result = await _comment_append_with_files(
+            request, service, lead_id, comment_text, user, form, files
+        )
+
+    # Un fallo de validacion/subida/BD libera el token para permitir reintento; un
+    # exito (303) o un duplicado ya consumido lo conserva.
+    if getattr(result, "status_code", 303) >= 400:
+        _release_token()
+    return result
 
 
 @router.get("/leads/{lead_id}/adjuntos/{attachment_uuid}")
@@ -1687,7 +1777,7 @@ async def attachment_delete(request: Request, lead_id: str, attachment_uuid: str
         return PlainTextResponse("No autorizado", status_code=403)
 
     service = _resolve_service(request)
-    deleted = service.delete_attachment(lead_id, parsed_uuid, actor=user)
+    deleted = await run_in_threadpool(service.delete_attachment, lead_id, parsed_uuid, actor=user)
     if not deleted:
         return _attachment_not_found()
 
@@ -1704,24 +1794,26 @@ async def cleanup_lead(request: Request, lead_id: str):
         return RedirectResponse(url="/login", status_code=307)
     user = _require_web_user(request)
     if not _can_cleanup(user):
+        board_context = await run_in_threadpool(_resolve_board_data, request)
         return request.app.state.templates.TemplateResponse(
             request,
             "leads.html",
             {
                 "request": request,
-                **_resolve_board_data(request),
+                **board_context,
                 "cleanup_message": "Esta accion no esta disponible para este usuario.",
             },
             status_code=403,
         )
     service = _resolve_service(request)
     if not service.is_test_lead_cleanup_enabled():
+        board_context = await run_in_threadpool(_resolve_board_data, request)
         return request.app.state.templates.TemplateResponse(
             request,
             "leads.html",
             {
                 "request": request,
-                **_resolve_board_data(request),
+                **board_context,
                 "cleanup_message": "Cleanup no disponible.",
             },
             status_code=403,
@@ -1729,19 +1821,20 @@ async def cleanup_lead(request: Request, lead_id: str):
 
     form = await request.form()
     if not _validate_csrf_token(request, str(form.get("csrf_token") or "")):
+        board_context = await run_in_threadpool(_resolve_board_data, request)
         return request.app.state.templates.TemplateResponse(
             request,
             "leads.html",
             {
                 "request": request,
-                **_resolve_board_data(request),
+                **board_context,
                 "cleanup_message": "La sesion de seguridad ha expirado. Recarga la pagina e intenta nuevamente.",
             },
             status_code=403,
         )
 
-    result = service.delete_test_lead(lead_id)
-    board_context = _resolve_board_data(request)
+    result = await run_in_threadpool(service.delete_test_lead, lead_id)
+    board_context = await run_in_threadpool(_resolve_board_data, request)
     return request.app.state.templates.TemplateResponse(
         request,
         "leads.html",

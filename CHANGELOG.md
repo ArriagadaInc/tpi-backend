@@ -274,6 +274,14 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ### 🔒 Seguridad
 
+- **Endurecimiento pre-producción: event loop no bloqueante, timeouts, idempotencia de notas y colisiones** (CRM-PROD-HARDENING-1)
+  - Las rutas POST asíncronas del backoffice (`leads`, `agenda`, `auth`, `usuarios` y `simulador`) ejecutan sus llamadas síncronas a la base, S3, Argon2 y generación de PDF/XLSX fuera del event loop con `starlette.concurrency.run_in_threadpool`, siguiendo el patrón del guard de sesión; una prueba real verifica que un POST de cambio de estado lento no bloquea las respuestas de `GET /login` concurrentes.
+  - Timeouts cortos y acotados: el cliente S3 (`connect_timeout=3`, `read_timeout=10`) y el cliente SNS (`connect_timeout=2`, `read_timeout=4`, `retries={"max_attempts": 2}`) se construyen con `botocore.config.Config`; la publicación del aviso de lead creado sale del camino crítico de `POST /api/v1/leads` hacia `FastAPI BackgroundTasks` solo cuando el lead es realmente nuevo.
+  - `DatabaseConnectionConfig` incorpora `DATABASE_STATEMENT_TIMEOUT_MS` (por defecto 10000) y `DATABASE_LOCK_TIMEOUT_MS` (por defecto 3000), validados como enteros positivos e inyectados como `options` de libpq en `connection_parameters()` y `pool_signature()`.
+  - Idempotencia thread-safe en notas y adjuntos (`POST /leads/{id}/comments`): el formulario envía un `submission_token` único por render y un deduplicador acotado en `app.state` (con `threading.Lock`, TTL y tamaño máximo) evita duplicar la nota o los objetos S3 por doble clic o envíos simultáneos; el token se libera ante una validación o un error para permitir reintento, y su ausencia mantiene compatibilidad total.
+  - Detección de colisión optimista en `POST /leads/{id}/status` y el tablero: el formulario envía el `expected_state` que el usuario veía y, dentro de la transacción `SELECT ... FOR UPDATE`, si el estado real ya cambió (y no es el destino pedido) el servidor responde 409 con un mensaje amable en español y el estado real, sin sobrescribir.
+  - Etiquetas de ambiente dinámicas: `app.state.web_env_label` se deriva de `normalized_app_env` («Ambiente DEV», «Ambiente Local», «Ambiente Pruebas» o vacío en producción) y el asunto de SNS se deriva de `event.environment` (`[TPI DEV]`, `[TPI LOCAL]`, `[TPI TEST]` o `[TPI]`), eliminando el hardcodeo de DEV.
+
 - **Excepción acotada de `pip-audit` para 8 avisos de `pillow` 12.3.0** (corregidos solo en Pillow 13.0.0; `streamlit` exige `pillow<13`)
   - Ignorados por ID en `ci.yml` y `publish-dev-ecr-images.yml`, con vencimiento 2026-11-20 y condición de salida documentada en `docs/SEGURIDAD.md`. Motivo: la aplicación no recibe archivos de usuarios.
   - Prueba `tests/security/test_excepcion_pip_audit_pillow.py`: el CI falla si los workflows difieren de los 8 IDs, si aparece código que reciba archivos de usuarios, si cambia la versión de Pillow o si vence la fecha.

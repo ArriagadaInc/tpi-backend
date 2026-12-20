@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 
 from app.api.abuse import enforce_rate_limit
 from app.api.dependencies import (
@@ -46,6 +46,7 @@ def get_catalogs(
 def create_lead(
     payload: PublicLeadCreateRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     idempotency_key=Depends(require_idempotency_key),
     service: SolicitudService = Depends(get_solicitud_service),
 ) -> PublicLeadCreateResponse:
@@ -83,5 +84,11 @@ def create_lead(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="No fue posible registrar la solicitud. Intenta nuevamente.",
         ) from exc
+
+    # AC-2: SNS sale del camino critico de la respuesta. Solo un lead realmente
+    # creado (no un reintento idempotente ya persistido) programa el aviso, y lo
+    # hace en background para no retrasar el 201 ni duplicar avisos.
+    if result.created:
+        background_tasks.add_task(service.publish_lead_created_event, result.lead_id)
 
     return PublicLeadCreateResponse(lead_id=result.lead_id, request_id=request_id)

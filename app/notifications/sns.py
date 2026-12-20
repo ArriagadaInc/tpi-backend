@@ -7,11 +7,31 @@ from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 import boto3
+from botocore.config import Config
 
 from app.notifications.events import LeadCreatedEvent
 from app.notifications.publisher import PublishResult
 
-_SNS_SUBJECT = "[TPI DEV] Nuevo lead recibido"
+# AC-2/AC-5: el cliente SNS usa timeouts cortos y reintentos acotados para no
+# bloquear la respuesta; el asunto se deriva del ambiente del evento (sin
+# hardcodear DEV).
+_SNS_CONFIG = Config(
+    connect_timeout=2,
+    read_timeout=4,
+    retries={"max_attempts": 2, "mode": "standard"},
+)
+
+
+def _sns_subject(environment: str) -> str:
+    """Asunto del aviso SNS segun el ambiente real del evento."""
+    if environment == "aws-dev":
+        return "[TPI DEV] Nuevo lead recibido"
+    if environment == "local":
+        return "[TPI LOCAL] Nuevo lead recibido"
+    if environment == "testing":
+        return "[TPI TEST] Nuevo lead recibido"
+    return "[TPI] Nuevo lead recibido"
+
 
 # El aviso por correo muestra la fecha en la convención visible del CRM (dd/mm/aaaa)
 # y en la zona del negocio (America/Santiago), no en ISO UTC.
@@ -32,14 +52,16 @@ class SnsLeadEventPublisher:
 
     def __init__(self, topic_arn: str, client: SnsClient | None = None) -> None:
         self.topic_arn = topic_arn
-        self.client = client or boto3.client("sns", region_name=_topic_region(topic_arn))
+        self.client = client or boto3.client(
+            "sns", region_name=_topic_region(topic_arn), config=_SNS_CONFIG
+        )
 
     def publish(self, event: LeadCreatedEvent) -> PublishResult:
         """Publish safe default, email, and future SMS representations."""
         try:
             response = self.client.publish(
                 TopicArn=self.topic_arn,
-                Subject=_SNS_SUBJECT,
+                Subject=_sns_subject(event.environment),
                 MessageStructure="json",
                 Message=json.dumps(
                     {
