@@ -29,12 +29,12 @@
       hx-include="this"
     >
       <label class="search-field span-2">
-        Búsqueda
+        Buscar por nombre o RUT
         <input
           name="search"
           type="search"
           value="{{ current_filters.search }}"
-          placeholder="Buscar por nombre o RUT..."
+          placeholder="Ej: María Rojas o 14.017.892-3"
         >
       </label>
       <label>
@@ -71,6 +71,7 @@
           <option value="created_at" {% if current_filters.sort_by == 'created_at' %}selected{% endif %}>Más recientes</option>
           <option value="nombre_completo" {% if current_filters.sort_by == 'nombre_completo' %}selected{% endif %}>Nombre</option>
           <option value="rut" {% if current_filters.sort_by == 'rut' %}selected{% endif %}>RUT</option>
+          <option value="edad" {% if current_filters.sort_by == 'edad' %}selected{% endif %}>Edad</option>
         </select>
       </label>
       <label>

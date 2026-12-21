@@ -44,19 +44,16 @@ GENERO_ID = "66666666-6666-6666-6666-666666666661"
 ESTADO_CIVIL_ID = "77777777-7777-7777-7777-777777777771"
 ASESOR_ID = "44444444-4444-4444-4444-444444444441"
 
-# Fragmento de busqueda tal como lo emite el codigo original (multi-linea, con su
-# indentacion exacta): 7 marcadores %s y la lista de parametros repetida 7 veces.
-_SEARCH_FRAGMENT = (
-    "\n                (\n"
-    "                    p.rut ILIKE %s\n"
-    "                    OR p.nombre_completo ILIKE %s\n"
-    "                    OR p.email ILIKE %s\n"
-    "                    OR p.telefono ILIKE %s\n"
-    "                    OR l.estado_lead ILIKE %s\n"
-    "                    OR COALESCE(ca.nombre, '') ILIKE %s\n"
-    "                    OR COALESCE(l.comentarios, '') ILIKE %s\n"
-    "                )\n"
-    "                "
+# Fragmentos de busqueda tal como los emite el codigo (CRM-LEADS-BUSCADOR-1):
+# un marcador %s por prefijo de RUT o por token de nombre. La busqueda ya no
+# toca email, telefono, estado, AFP ni comentarios.
+_SEARCH_NAME_FRAGMENT = (
+    "translate(UPPER(p.nombre_completo), '"
+    "\u00c1\u00c9\u00cd\u00d3\u00da\u00dc\u00d1\u00e1\u00e9\u00ed\u00f3\u00fa\u00fc\u00f1', "
+    "'AEIOUUNAEIOUUN') LIKE %s ESCAPE '\\'"
+)
+_SEARCH_RUT_FRAGMENT = (
+    "LOWER(REPLACE(REPLACE(REPLACE(p.rut, '.', ''), '-', ''), ' ', ''))" " LIKE %s ESCAPE '\\'"
 )
 
 _EXISTS_ASESOR_FRAGMENT = (
@@ -81,9 +78,27 @@ def _d(day: int) -> date:
     [
         pytest.param(
             {"search": "juan"},
-            "WHERE " + _SEARCH_FRAGMENT,
-            ["%juan%"] * 7,
-            id="busqueda",
+            "WHERE (" + _SEARCH_NAME_FRAGMENT + ")",
+            ["%JUAN%"],
+            id="busqueda_nombre",
+        ),
+        pytest.param(
+            {"search": "14.017.892-3"},
+            "WHERE " + _SEARCH_RUT_FRAGMENT,
+            ["140178923%"],
+            id="busqueda_rut_con_puntos",
+        ),
+        pytest.param(
+            {"search": "14"},
+            "WHERE " + _SEARCH_RUT_FRAGMENT,
+            ["14%"],
+            id="busqueda_rut_prefijo",
+        ),
+        pytest.param(
+            {"search": "juan perez"},
+            "WHERE (" + _SEARCH_NAME_FRAGMENT + " AND " + _SEARCH_NAME_FRAGMENT + ")",
+            ["%JUAN%", "%PEREZ%"],
+            id="busqueda_nombre_multitoken",
         ),
         pytest.param(
             {"estado_lead": "nuevo"},
@@ -191,7 +206,7 @@ def test_build_crm_query_filters_combina_todos_los_filtros_en_orden() -> None:
 
     # El orden de los fragmentos es parte del contrato observable.
     ordered_fragments = [
-        _SEARCH_FRAGMENT,
+        "(" + _SEARCH_NAME_FRAGMENT + ")",
         "LOWER(TRIM(l.estado_lead)) IN (%s, %s)",
         "l.afp_id = %s",
         "l.genero_id = %s",
@@ -207,13 +222,7 @@ def test_build_crm_query_filters_combina_todos_los_filtros_en_orden() -> None:
     assert where == "WHERE " + " AND ".join(ordered_fragments)
 
     assert params == [
-        "%juan%",
-        "%juan%",
-        "%juan%",
-        "%juan%",
-        "%juan%",
-        "%juan%",
-        "%juan%",
+        "%JUAN%",
         "nuevo",
         "pendiente",
         AFP_ID,
@@ -231,27 +240,31 @@ def test_build_crm_query_filters_combina_todos_los_filtros_en_orden() -> None:
     ]
 
 
+def _rut_order(direction: str) -> str:
+    """Expresion ORDER BY numerica del RUT con desempate por ``p.rut``."""
+    numeric = SolicitudRepository._CRM_RUT_NUMERIC_ORDER
+    return f"{numeric} {direction} NULLS LAST, p.rut {direction} NULLS LAST"
+
+
 @pytest.mark.parametrize(
     ("sort_by", "direction", "expected"),
     [
-        pytest.param(None, "desc", ("l.created_at", "DESC"), id="default_completo"),
-        pytest.param("", "desc", ("l.created_at", "DESC"), id="vacio_cae_a_default"),
-        pytest.param("created_at", "desc", ("l.created_at", "DESC"), id="created_at"),
-        pytest.param("rut", "asc", ("p.rut", "ASC"), id="rut_asc"),
-        pytest.param("rut", "ASC", ("p.rut", "ASC"), id="rut_asc_mayusculas"),
-        pytest.param("rut", "bogus", ("p.rut", "DESC"), id="direccion_invalida_desc"),
-        pytest.param("nombre_completo", "asc", ("p.nombre_completo", "ASC"), id="nombre"),
-        pytest.param("telefono", "desc", ("p.telefono", "DESC"), id="telefono"),
-        pytest.param("afp", "asc", ("ca.nombre", "ASC"), id="afp"),
-        pytest.param("saldo_afp", "desc", ("l.saldo_afp", "DESC"), id="saldo_afp"),
-        pytest.param("estado_lead", "asc", ("l.estado_lead", "ASC"), id="estado_lead"),
-        pytest.param("columna_inexistente", "asc", ("l.created_at", "ASC"), id="desconocida"),
+        pytest.param(None, "desc", "l.created_at DESC", id="default_completo"),
+        pytest.param("", "desc", "l.created_at DESC", id="vacio_cae_a_default"),
+        pytest.param("created_at", "desc", "l.created_at DESC", id="created_at"),
+        pytest.param("rut", "asc", _rut_order("ASC"), id="rut_asc"),
+        pytest.param("rut", "ASC", _rut_order("ASC"), id="rut_asc_mayusculas"),
+        pytest.param("rut", "bogus", _rut_order("DESC"), id="direccion_invalida_desc"),
+        pytest.param("nombre_completo", "asc", "LOWER(p.nombre_completo) ASC", id="nombre"),
+        pytest.param("edad", "desc", "p.fecha_nacimiento ASC NULLS LAST", id="edad_desc"),
+        pytest.param("edad", "asc", "p.fecha_nacimiento DESC NULLS LAST", id="edad_asc"),
+        pytest.param("columna_inexistente", "asc", "l.created_at ASC", id="desconocida"),
     ],
 )
 def test_normalize_crm_sort_lista_blanca_y_default(
     sort_by: str | None,
     direction: str,
-    expected: tuple[str, str],
+    expected: str,
 ) -> None:
     assert SolicitudRepository._normalize_crm_sort(sort_by, direction) == expected
 
