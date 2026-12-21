@@ -13,6 +13,7 @@
     <script defer src="{{ versioned_static('js/menu.js') }}"></script>
     <script defer src="{{ versioned_static('js/adjuntos.js') }}"></script>
     <script defer src="{{ versioned_static('js/selector_fecha.js') }}"></script>
+    <script defer src="{{ versioned_static('js/asistente.js') }}"></script>
   </head>
   <body>
     {# Más de dos opciones: se juntan en un menú cuando no caben. Socio en tono contrario y Coordinador en verde. #}
@@ -103,5 +104,8 @@
       {% block content %}{% endblock %}
     </main>
     <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+    {% if selected_user and assistant_available(selected_user) %}
+      {% include "asistente_widget.html" %}
+    {% endif %}
   </body>
 </html>

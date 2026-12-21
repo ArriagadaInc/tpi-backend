@@ -31,6 +31,10 @@
 		X-Robots-Tag "noindex, nofollow"
 	}
 
+	handle /internal/* {
+		respond 404
+	}
+
 	reverse_proxy {$TPI_BACKOFFICE_UPSTREAM:backoffice:8501}
 }
 

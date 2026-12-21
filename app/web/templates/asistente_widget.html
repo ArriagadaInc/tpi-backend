@@ -1,0 +1,52 @@
+<div class="assistant-widget" id="assistant-widget"
+     data-csrf="{{ assistant_csrf_token(request) }}"
+     data-max-chars="{{ assistant_max_message_chars }}">
+  <button type="button" class="assistant-fab" id="assistant-fab"
+          aria-label="Abrir asistente" aria-expanded="false" aria-controls="assistant-panel"
+          title="Asistente TPI">
+    <svg class="assistant-fab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M9.5 3.2a3 3 0 0 0-3 3c0 .5.1.9.3 1.3A3.5 3.5 0 0 0 5 10.5c0 .9.3 1.7.9 2.3a3 3 0 0 0 1.1 6.2 3 3 0 0 0 4.5 2.5h1a3 3 0 0 0 4.5-2.5 3 3 0 0 0 1.1-6.2c.6-.6.9-1.4.9-2.3a3.5 3.5 0 0 0-1.8-3.2c.2-.4.3-.8.3-1.3a3 3 0 0 0-3-3h-.7a3 3 0 0 0-3.4-1.8Z"/>
+      <path d="M8.5 11.5c.7 1 1.3 1.6 3.5 1.6s2.8-.6 3.5-1.6"/>
+      <path d="M8.5 16c.7 1 1.3 1.6 3.5 1.6s2.8-.6 3.5-1.6"/>
+    </svg>
+  </button>
+  <section class="assistant-panel" id="assistant-panel" aria-label="Asistente TPI" hidden>
+    <header class="assistant-header">
+      <div class="assistant-header-title">
+        <span class="assistant-header-kicker">Asistente</span>
+        <h2 class="assistant-header-name">Asistente TPI</h2>
+      </div>
+      <div class="assistant-header-actions">
+        <button type="button" class="assistant-icon-button" id="assistant-clear"
+                aria-label="Limpiar conversación" title="Limpiar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>
+          </svg>
+        </button>
+        <button type="button" class="assistant-icon-button" id="assistant-close"
+                aria-label="Cerrar asistente" title="Cerrar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <div class="assistant-chips" role="group" aria-label="Preguntas sugeridas">
+      <button type="button" class="assistant-chip" data-question="¿Cómo va el embudo?">¿Cómo va el embudo?</button>
+      <button type="button" class="assistant-chip" data-question="Citas de hoy">Citas de hoy</button>
+      <button type="button" class="assistant-chip" data-question="Estimar pensión">Estimar pensión</button>
+    </div>
+    <div class="assistant-messages" id="assistant-messages" aria-live="polite"></div>
+    <form class="assistant-composer" id="assistant-composer">
+      <label class="assistant-composer-label" for="assistant-input">Escribe tu pregunta</label>
+      <textarea class="assistant-input" id="assistant-input" rows="1"
+                placeholder="Escribe tu pregunta…"></textarea>
+      <button type="submit" class="assistant-send" id="assistant-send"
+              aria-label="Enviar pregunta" title="Enviar">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="m3 11 18-7-7 18-2.5-7.5L3 11Z"/>
+        </svg>
+      </button>
+    </form>
+  </section>
+</div>

@@ -17,7 +17,7 @@ CADDY_IMAGE = (
     "sha256:30ace9145a21209f41799d345f4d6f641f0b882478fede76d0e19a575656aaaf"
 )
 RUNTIME_SHA = "43101be7835088f93267bee85b0f11c8bc879867"
-EXPECTED_BUNDLE_SHA256 = "506088af1596c6e9d4711376df7ac8e8ff47f6c448b796562ed6fc62aed0edcd"
+EXPECTED_BUNDLE_SHA256 = "2e1ca2f2d93803ea5d4bfbc780cedad0e8c038dde54adc054bfd298d9e56449b"
 
 DOMAIN_LOCK = {
     "TPI_PUBLIC_SITE_URL": "https://dev.tupensioninteligente.cl/",
@@ -104,6 +104,25 @@ def test_domain_locked_bundle_enables_attachments_only_in_backoffice(tmp_path: P
     assert "ATTACHMENTS_BUCKET" not in api
     assert "${ATTACHMENTS_ENABLED" not in compose
     assert "${ATTACHMENTS_BUCKET" not in compose
+
+
+def test_domain_locked_bundle_forwards_assistant_vars_only_to_backoffice(
+    tmp_path: Path,
+) -> None:
+    _, _, compose = _build(tmp_path)
+
+    backoffice = compose.split("  backoffice:", 1)[1].split("  caddy:", 1)[0]
+    api = compose.split("  api:", 1)[1].split("  backoffice:", 1)[0]
+
+    # El asistente nace apagado por defecto (ASSISTANT_ENABLED:-false) y sus vars
+    # solo llegan al backoffice; la API publica no debe recibirlas.
+    assert "ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-false}" in backoffice
+    assert (
+        "ASSISTANT_MCP_URL: ${ASSISTANT_MCP_URL:-http://127.0.0.1:8501/internal/mcp-demo}"
+        in backoffice
+    )
+    assert "ASSISTANT_ENABLED" not in api
+    assert "ASSISTANT_MCP_URL" not in api
 
 
 def test_domain_locked_bundle_manifest_and_reproducibility(tmp_path: Path) -> None:
