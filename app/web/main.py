@@ -36,6 +36,7 @@ from app.web.routes.leads import router as leads_router
 from app.web.routes.simulador import router as simulador_router
 from app.web.routes.usuarios import router as usuarios_router
 from app.web.static_assets import versioned_static_url
+from app.web.submission_idempotency import SubmissionDeduplicator
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -57,6 +58,17 @@ _WEB_CSP = (
     "frame-ancestors 'none'; "
     "form-action 'self'"
 )
+
+
+def _web_env_label(environment: str) -> str:
+    """Etiqueta de ambiente visible en la barra (sin hardcodear DEV en produccion)."""
+    if environment == "aws-dev":
+        return "Ambiente DEV"
+    if environment == "local":
+        return "Ambiente Local"
+    if environment == "testing":
+        return "Ambiente Pruebas"
+    return ""
 
 
 def _apply_security_headers(response: Response, settings: Settings) -> None:
@@ -198,6 +210,7 @@ def create_web_app() -> FastAPI:
         max_ip_failures=settings.web_login_rate_limit_ip_requests,
         window_seconds=settings.web_login_rate_limit_window_seconds,
     )
+    app.state.submission_deduplicator = SubmissionDeduplicator()
     try:
         app.state.auth_provider = build_auth_provider(settings)
     except Exception:
@@ -220,7 +233,7 @@ def create_web_app() -> FastAPI:
     # Ocultar el enlace «Usuarios» a los no Socios es solo conveniencia: la ruta
     # devuelve un 403 real del lado del servidor (CRM-USUARIOS-2-MODULO, AC-1).
     app.state.templates.env.globals["is_superuser"] = is_superuser
-    app.state.web_env_label = "Ambiente DEV"
+    app.state.web_env_label = _web_env_label(settings.normalized_app_env)
     app.state.web_cleanup_enabled = settings.is_test_lead_cleanup_enabled
     app.state.web_simulator_url = resolve_web_simulator_url()
     app.state.web_public_site_url = resolve_web_public_site_url()

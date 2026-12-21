@@ -46,9 +46,18 @@ def valid_payload(**overrides: object) -> dict[str, object]:
 
 
 class FakeSolicitudService:
-    def __init__(self, *, error: Exception | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        error: Exception | None = None,
+        created: bool = True,
+        publisher_error: Exception | None = None,
+    ) -> None:
         self.error = error
+        self.created = created
+        self.publisher_error = publisher_error
         self.calls: list[dict[str, object]] = []
+        self.published: list[object] = []
 
     def get_catalogo_genero(self) -> list[dict[str, object]]:
         return [{"id": CATALOG_ID, "nombre": "Femenino"}]
@@ -59,13 +68,18 @@ class FakeSolicitudService:
     def get_catalogo_afp(self) -> list[dict[str, object]]:
         return [{"id": CATALOG_ID, "nombre": "Habitat"}]
 
+    def publish_lead_created_event(self, lead_id: object) -> None:
+        self.published.append(lead_id)
+        if self.publisher_error:
+            raise self.publisher_error
+
     def registrar_solicitud_idempotente(self, request, **kwargs):  # type: ignore[no-untyped-def]
         self.calls.append({"request": request, **kwargs})
         if self.error:
             raise self.error
         return IdempotentSolicitudResult(
             lead_id=LEAD_ID,
-            created=True,
+            created=self.created,
             response=SolicitudResponse(
                 id_lead=LEAD_ID,
                 id_persona=PERSON_ID,
@@ -80,6 +94,8 @@ class FakeSolicitudService:
 
 def build_client(
     service: FakeSolicitudService | None = None,
+    *,
+    raise_server_exceptions: bool = True,
     **settings_overrides: object,
 ) -> tuple[TestClient, FakeSolicitudService]:
     fake_service = service or FakeSolicitudService()
@@ -90,7 +106,7 @@ def build_client(
         **settings_overrides,
     )
     app = create_api_app(settings=settings, service_factory=lambda: fake_service)  # type: ignore[arg-type]
-    return TestClient(app), fake_service
+    return TestClient(app, raise_server_exceptions=raise_server_exceptions), fake_service
 
 
 def post_lead(client: TestClient, payload: dict[str, object] | None = None, **headers: str):
@@ -185,6 +201,42 @@ def test_valid_public_lead_calls_service_once_and_returns_contract() -> None:
     assert service.calls[0]["request"].persona.email == "persona@example.test"
     assert response.headers["x-content-type-options"] == "nosniff"
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_new_lead_publishes_exactly_once() -> None:
+    # AC-2(b)/F-5: la ruta programa la publicacion en BackgroundTasks solo cuando
+    # result.created es True, exactamente una vez para un lead nuevo.
+    client, service = build_client()
+
+    response = post_lead(client)
+
+    assert response.status_code == 201
+    assert service.published == [LEAD_ID]
+
+
+def test_idempotent_replay_does_not_publish() -> None:
+    # AC-2(b)/F-5: un replay idempotente (created=False) no programa ningun aviso.
+    client, service = build_client(FakeSolicitudService(created=False))
+
+    response = post_lead(client)
+
+    assert response.status_code == 201
+    assert response.json()["lead_id"] == str(LEAD_ID)
+    assert service.published == []
+
+
+def test_201_does_not_wait_for_failing_publisher() -> None:
+    # AC-2(b)/F-5: un publicador que falla en background no convierte el 201 en 500
+    # ni retrasa la respuesta (el aviso sale del camino critico).
+    service = FakeSolicitudService(publisher_error=RuntimeError("SNS down"))
+    client, service = build_client(service, raise_server_exceptions=False)
+
+    response = post_lead(client)
+
+    assert response.status_code == 201
+    assert response.json()["lead_id"] == str(LEAD_ID)
+    # El publicador si fue programado (best-effort) aunque fallara.
+    assert service.published == [LEAD_ID]
 
 
 @pytest.mark.parametrize(

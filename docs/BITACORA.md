@@ -22,6 +22,32 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-20 - CRM-PROD-HARDENING-1: endurecimiento pre-producción (event loop, timeouts, idempotencia y colisiones)
+
+- Qué se hizo: blindar el backoffice y la API pública frente a concurrencia real en producción (10-25 asesores simultáneos
+  y degradaciones puntuales de S3/SNS/PostgreSQL), sin migraciones ni librerías nuevas (clase A).
+- Event loop no bloqueante (AC-1): las rutas POST `async def` de `app/web/routes/{leads,agenda,auth,usuarios,simulador}.py`
+  ejecutan las llamadas síncronas a servicios/BD (psycopg), S3 (boto3), Argon2 y generación PDF/XLSX con
+  `starlette.concurrency.run_in_threadpool`. Prueba dedicada `tests/unit/test_crm_prod_hardening_1.py` que verifica que un
+  POST de estado lento (0.4 s) no bloquea `GET /login` concurrente.
+- Timeouts y SNS fuera de la respuesta (AC-2): `S3AttachmentStorage` y `SnsLeadEventPublisher` construyen su cliente boto3
+  con `botocore.config.Config` (S3 3/10 s, SNS 2/4 s, 2 reintentos); `POST /api/v1/leads` programa la publicación del aviso
+  en `BackgroundTasks` solo cuando `result.created` es True. `DatabaseConnectionConfig` incorpora
+  `DATABASE_STATEMENT_TIMEOUT_MS` (10000) y `DATABASE_LOCK_TIMEOUT_MS` (3000) validados como enteros positivos e inyectados
+  en `options` de libpq y en `pool_signature()`.
+- Idempotencia de notas (AC-3): `lead_detail_panel.html` envía un `submission_token` UUID por render; un deduplicador
+  acotado en `app.state` (`app/web/submission_idempotency.py`, `threading.Lock`, TTL y tamaño máximo) indexado por
+  `(subject, lead_id, submission_token)` evita duplicar nota/objetos S3 por doble clic; se libera ante 400/error para
+  reintento y su ausencia es retrocompatible.
+- Colisión optimista (AC-4): el formulario de estado (y el tablero) envía `expected_state`; `update_lead_status` valida
+  dentro de la transacción `SELECT ... FOR UPDATE` y, si el estado real difiere del esperado (y no es el destino), responde
+  409 con mensaje amable y el estado real (`LeadStateConflictError` en `app/models/lead_state.py`), sin sobrescribir.
+- Etiquetas de ambiente dinámicas (AC-5): `app.state.web_env_label` se deriva de `normalized_app_env` y el asunto SNS de
+  `event.environment`; se elimina el hardcodeo de DEV.
+- Decisión: extraer la deduplicación y el mensaje de conflicto a helpers pequeños para no crecer el baseline de funciones
+  > 80 líneas (`test_quality_gates.py` sigue verde). La verificación en AWS DEV (AC-7) queda para el humano tras el despliegue.
+- Sin migraciones, sin tocar `Dockerfile`, `deployment/**`, `.github/**` ni `scripts/sql/**`.
+
 ### 2026-12-20 - CRM-EMBUDO-4-AJUSTES: «Todo el stock» por defecto, filtros plegables y armonía visual del funnel
 
 - Qué se hizo: ajustes de UX y armonía visual sobre el Dashboard Ejecutivo (`/dashboard`, solo CEO/CTO) tras la auditoría

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.api.abuse import resolve_client_ip
 from app.auth.models import AuthenticationResult
@@ -81,7 +82,9 @@ async def login_submit(request: Request):
         # Sin evaluar la clave y sin revelar si el usuario existe (AC-1).
         return _login_template_response(request, _RATE_LIMIT_MESSAGE, 429)
 
-    result: AuthenticationResult = provider.authenticate(username, password)
+    result: AuthenticationResult = await run_in_threadpool(
+        provider.authenticate, username, password
+    )
     if result.status == "authenticated" and result.user is not None:
         guard.reset_user(username, ip)
         request.session["web_user"] = {

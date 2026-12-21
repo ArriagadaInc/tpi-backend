@@ -21,6 +21,7 @@ from app.database.errors import DevLeadCleanupBlockedError
 from app.models.crm_states import (
     CRM_STATE_CONTRACT,
     crm_state_filter_terms,
+    normalize_crm_state_for_display,
     normalize_crm_state_for_write,
 )
 from app.models.crm_transitions import (
@@ -36,6 +37,7 @@ from app.models.lead_assignment import (
     LeadAssignmentConflictError,
     LeadAssignmentValidationError,
 )
+from app.models.lead_state import LeadStateConflictError
 from app.models.solicitud import (
     ConsentimientosData,
     PersonaData,
@@ -1468,6 +1470,22 @@ class SolicitudRepository:
         return normalized_estado, assigned_by
 
     @staticmethod
+    def _ensure_expected_state_matches(estado_anterior: str, expected_state: str | None) -> None:
+        """Lanza ``LeadStateConflictError`` si el estado esperado ya quedo obsoleto (AC-4).
+
+        El ``estado_anterior`` leido de BD puede ser un codigo historico (p. ej.
+        ``sin_contacto``) que la ficha ya normaliza a su equivalente canonico
+        (``asignado``) antes de emitir ``expected_state``. Se comparan estados
+        equivalentes para no bloquear con un falso conflicto permanente (F-4).
+        """
+        if expected_state is None:
+            return
+        normalized_expected = normalize_crm_state_for_write(expected_state)
+        normalized_anterior = normalize_crm_state_for_display(estado_anterior)
+        if normalized_anterior != normalized_expected:
+            raise LeadStateConflictError(estado_anterior)
+
+    @staticmethod
     def _update_lead_status_tx(
         cur: Any,
         id_lead: UUID,
@@ -1478,6 +1496,7 @@ class SolicitudRepository:
         motivo_perdida: str | None = None,
         detalle_perdida: str | None = None,
         enforce_transition_rules: bool = False,
+        expected_state: str | None = None,
     ) -> tuple[bool, str | None]:
         """Core status update on an open cursor (same transaction).
 
@@ -1514,6 +1533,9 @@ class SolicitudRepository:
         if estado_anterior == normalized_estado:
             # Idempotent no-op: no UPDATE, no audit.
             return True, estado_anterior
+
+        if expected_state is not None:
+            SolicitudRepository._ensure_expected_state_matches(estado_anterior, expected_state)
 
         current_motivo_perdida = current_row.get("motivo_perdida")
         SolicitudRepository._validate_embudo_transition(
@@ -1607,6 +1629,7 @@ class SolicitudRepository:
         advisor_scope: UUID | None = None,
         motivo_perdida: str | None = None,
         detalle_perdida: str | None = None,
+        expected_state: str | None = None,
     ) -> bool:
         """Update a lead status transactionally, auditing only effective changes.
 
@@ -1633,6 +1656,7 @@ class SolicitudRepository:
                         motivo_perdida=motivo_perdida,
                         detalle_perdida=detalle_perdida,
                         enforce_transition_rules=True,
+                        expected_state=expected_state,
                     )
                 conn.commit()
                 return ok

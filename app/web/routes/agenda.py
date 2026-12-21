@@ -16,6 +16,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.auth.models import AuthenticatedUser
 from app.database.errors import DatabaseAppError
@@ -234,7 +235,8 @@ async def agenda_agendar(request: Request, lead_id: str):
         if data["responsable_id"] is None or not data["fecha"] or not data["hora"]:
             raise AgendaValidationError("Completa fecha, hora y responsable")
         agenda = resolve_agenda_service(request)
-        agenda.agendar(
+        await run_in_threadpool(
+            agenda.agendar,
             lead_id=UUID(lead_id),
             responsable_id=data["responsable_id"],
             fecha=data["fecha"],
@@ -277,7 +279,8 @@ async def agenda_reagendar(request: Request, lead_id: str):
         if data["responsable_id"] is None or not data["fecha"] or not data["hora"]:
             raise AgendaValidationError("Completa fecha, hora y responsable")
         agenda = resolve_agenda_service(request)
-        agenda.reagendar(
+        await run_in_threadpool(
+            agenda.reagendar,
             cita_id=cita_id,
             responsable_id=data["responsable_id"],
             fecha=data["fecha"],
@@ -318,7 +321,7 @@ async def agenda_cancelar(request: Request, lead_id: str):
             raise AgendaValidationError("Falta la reunión a cancelar")
         motivo = str(form.get("motivo") or "").strip()
         agenda = resolve_agenda_service(request)
-        agenda.cancelar(cita_id=cita_id, motivo=motivo, actor=user)
+        await run_in_threadpool(agenda.cancelar, cita_id=cita_id, motivo=motivo, actor=user)
     except (
         AgendaNotFoundError,
         AgendaPermissionError,
@@ -358,9 +361,9 @@ async def _agenda_outcome(request: Request, lead_id: str, *, realizada: bool) ->
             raise AgendaValidationError("Falta la reunión a actualizar")
         agenda = resolve_agenda_service(request)
         if realizada:
-            agenda.marcar_realizada(cita_id=cita_id, actor=user)
+            await run_in_threadpool(agenda.marcar_realizada, cita_id=cita_id, actor=user)
         else:
-            agenda.marcar_no_asistio(cita_id=cita_id, actor=user)
+            await run_in_threadpool(agenda.marcar_no_asistio, cita_id=cita_id, actor=user)
     except (
         AgendaNotFoundError,
         AgendaPermissionError,

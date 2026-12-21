@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -190,6 +191,7 @@ class _FakeWebService:
         actor=None,
         motivo_perdida=None,
         detalle_perdida=None,
+        expected_state=None,
     ):
         if str(id_lead) != str(self._full_detail["id_lead"]):
             return False
@@ -260,12 +262,12 @@ class _FakeWebService:
         return masked
 
 
-def _build_client(
+def _build_app(
     service: object | None = None,
     *,
     auth_provider: object | None = None,
     settings: Settings | None = None,
-) -> TestClient:
+) -> Any:
     app = create_web_app()
     app.state.web_service = service or _FakeWebService()
     app.state.auth_provider = auth_provider or _FakeAuthProvider()
@@ -279,7 +281,16 @@ def _build_client(
     app.state.web_cleanup_enabled = app.state.settings.is_test_lead_cleanup_enabled
     app.state.web_simulator_url = get_public_simulator_url(app.state.settings)
     app.state.web_public_site_url = get_public_site_url(app.state.settings)
-    return TestClient(app)
+    return app
+
+
+def _build_client(
+    service: object | None = None,
+    *,
+    auth_provider: object | None = None,
+    settings: Settings | None = None,
+) -> TestClient:
+    return TestClient(_build_app(service=service, auth_provider=auth_provider, settings=settings))
 
 
 def _login(

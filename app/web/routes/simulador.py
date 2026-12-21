@@ -31,6 +31,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from starlette.concurrency import run_in_threadpool
 
 from app.auth.models import AuthenticatedUser, is_superuser
 from app.services.estudio_pension_service import EstudioPensionError, EstudioPensionService
@@ -1740,7 +1741,7 @@ async def _eliminar_estudio_guardado(
             return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
         # Mismo alcance del lead que abrir/listar/guardar (AC-11): cartera del Runner o del
         # Coordinador, todas para los Socios. Un lead fuera del alcance no revela su estudio.
-        if not _lead_en_alcance(request, lead_id, user):
+        if not await run_in_threadpool(_lead_en_alcance, request, lead_id, user):
             return PlainTextResponse(_ESTUDIO_NO_ENCONTRADO, status_code=404)
 
     form = await request.form()
@@ -1756,7 +1757,7 @@ async def _eliminar_estudio_guardado(
         return PlainTextResponse(_ESTUDIO_NO_ENCONTRADO, status_code=404)
 
     servicio = resolve_estudio_pension_service(request)
-    estudio = servicio.obtener(estudio_id)
+    estudio = await run_in_threadpool(servicio.obtener, estudio_id)
 
     # Visibilidad primero (404), permiso después (403) (AC-9, AC-10): un estudio que no
     # pertenece a la ruta o no es visible nunca revela su existencia con un 403.
@@ -1767,7 +1768,7 @@ async def _eliminar_estudio_guardado(
         return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
 
     try:
-        servicio.eliminar(estudio_id)
+        await run_in_threadpool(servicio.eliminar, estudio_id)
     except Exception:
         return PlainTextResponse(
             "No fue posible eliminar el estudio. Intenta nuevamente.", status_code=500
@@ -1788,7 +1789,7 @@ async def simulador_accion(request: Request, lead_id: str):
         return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
 
     service = _resolve_service(request)
-    lead = service.get_solicitud_detalle_masked(lead_id, user=user)
+    lead = await run_in_threadpool(service.get_solicitud_detalle_masked, lead_id, user=user)
     if lead is None:
         return PlainTextResponse("No encontramos el lead solicitado.", status_code=404)
 
@@ -1812,7 +1813,8 @@ async def simulador_accion(request: Request, lead_id: str):
             status_code=422,
         )
 
-    return _simulador_accion(
+    return await run_in_threadpool(
+        _simulador_accion,
         request,
         user,
         lead_id=lead_id,
@@ -1874,7 +1876,8 @@ async def simulador_sin_lead_accion(request: Request):
             sin_lead=True,
         )
 
-    return _simulador_accion(
+    return await run_in_threadpool(
+        _simulador_accion,
         request,
         user,
         lead_id="",

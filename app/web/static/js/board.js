@@ -326,9 +326,12 @@
     global.location.href = url + separator + "agendar=1#agendar-form";
   }
 
-  function moveLead(leadId, estado, onSuccess, onError, motivoPerdida, detallePerdida) {
+  function moveLead(leadId, estado, onSuccess, onError, motivoPerdida, detallePerdida, expectedState) {
     var body = "csrf_token=" + encodeURIComponent(boardCsrf());
     body += "&estado_lead=" + encodeURIComponent(estado);
+    if (expectedState) {
+      body += "&expected_state=" + encodeURIComponent(expectedState);
+    }
     if (motivoPerdida) {
       body += "&motivo_perdida=" + encodeURIComponent(motivoPerdida);
     }
@@ -471,7 +474,10 @@
         updateColumnTotal(target, -1);
         setColumnMoreOffset(source);
         setColumnMoreOffset(target);
-      }
+      },
+      null,
+      null,
+      sourceEstado
     );
   }
 
@@ -579,6 +585,7 @@
     if (!target || !source) {
       return;
     }
+    var sourceEstado = cardEstado(card);
     moveCardInto(card, target);
     ensureColumnEmptyState(source);
     updateColumnTotal(source, -1);
@@ -613,7 +620,8 @@
         }
       },
       motivo,
-      detalle
+      detalle,
+      sourceEstado
     );
   }
 

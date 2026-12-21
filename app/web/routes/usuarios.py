@@ -12,6 +12,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.api.abuse import resolve_client_ip
 from app.auth.models import AuthenticatedUser, is_superuser
@@ -139,7 +140,8 @@ async def usuarios_create(request: Request):
 
     service = _resolve_service(request)
     try:
-        service.create_user(
+        await run_in_threadpool(
+            service.create_user,
             user,
             nombre=str(form.get("nombre") or ""),
             usuario=str(form.get("usuario") or ""),
@@ -231,7 +233,7 @@ async def usuario_baja(request: Request, id_usuario: str):
 
     service = _resolve_service(request)
     try:
-        service.deactivate(user, parsed)
+        await run_in_threadpool(service.deactivate, user, parsed)
         _set_flash(request, "Usuario dado de baja.", "success")
     except UsuarioError as exc:
         _set_flash(request, exc.message, "error")
@@ -258,7 +260,7 @@ async def usuario_reactivar(request: Request, id_usuario: str):
 
     service = _resolve_service(request)
     try:
-        service.reactivate(user, parsed)
+        await run_in_threadpool(service.reactivate, user, parsed)
         _set_flash(request, "Usuario reactivado.", "success")
     except UsuarioError as exc:
         _set_flash(request, exc.message, "error")
@@ -285,7 +287,7 @@ async def usuario_cambiar_perfil(request: Request, id_usuario: str):
 
     service = _resolve_service(request)
     try:
-        service.change_profile(user, parsed, str(form.get("perfil") or ""))
+        await run_in_threadpool(service.change_profile, user, parsed, str(form.get("perfil") or ""))
         _set_flash(request, "Perfil actualizado.", "success")
     except UsuarioError as exc:
         _set_flash(request, exc.message, "error")
@@ -312,7 +314,7 @@ async def usuario_restablecer_clave(request: Request, id_usuario: str):
 
     service = _resolve_service(request)
     try:
-        service.reset_password(user, parsed, str(form.get("clave") or ""))
+        await run_in_threadpool(service.reset_password, user, parsed, str(form.get("clave") or ""))
         _set_flash(request, "Clave restablecida. Deberá cambiarla al entrar.", "success")
     except UsuarioError as exc:
         _set_flash(request, exc.message, "error")
@@ -398,7 +400,8 @@ async def cambiar_clave_submit(request: Request):
 
     service = _resolve_service(request)
     try:
-        result = service.change_own_password(
+        result = await run_in_threadpool(
+            service.change_own_password,
             user,
             clave_actual=str(form.get("clave_actual") or ""),
             clave=str(form.get("clave") or ""),

@@ -256,6 +256,7 @@ class _DetailRepo:
         advisor_scope: UUID | None = None,
         motivo_perdida: str | None = None,
         detalle_perdida: str | None = None,
+        expected_state: str | None = None,
     ) -> bool:
         if str(id_lead) != str(self.lead["id_lead"]):
             return False
@@ -320,10 +321,10 @@ def test_ficha_ofrece_solo_los_destinos_del_lead() -> None:
     client = _detail_client(_lead_detail("en_tramite"), role="ceo")
     body = client.get(f"/leads/{LEAD_ID}").text
 
-    assert 'value="cerrado"' in body
-    assert 'value="perdido"' in body
-    assert 'value="asignado"' not in body
-    assert 'value="en_tramite"' not in body
+    assert '<option value="cerrado">' in body
+    assert '<option value="perdido">' in body
+    assert '<option value="asignado">' not in body
+    assert '<option value="en_tramite">' not in body
     # Perdido es un destino posible: la ficha pide el motivo sin JavaScript.
     assert 'name="motivo_perdida"' in body
     # El motivo y el detalle se agrupan para la mejora progresiva (AC-3).
