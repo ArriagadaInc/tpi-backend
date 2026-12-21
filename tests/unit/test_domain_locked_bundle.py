@@ -17,7 +17,9 @@ CADDY_IMAGE = (
     "sha256:30ace9145a21209f41799d345f4d6f641f0b882478fede76d0e19a575656aaaf"
 )
 RUNTIME_SHA = "43101be7835088f93267bee85b0f11c8bc879867"
-EXPECTED_BUNDLE_SHA256 = "2e1ca2f2d93803ea5d4bfbc780cedad0e8c038dde54adc054bfd298d9e56449b"
+EXPECTED_BUNDLE_SHA256 = (
+    "2e1ca2f2d93803ea5d4bfbc780cedad0e8c038dde54adc054bfd298d9e56449b"  # pragma: allowlist secret
+)
 
 DOMAIN_LOCK = {
     "TPI_PUBLIC_SITE_URL": "https://dev.tupensioninteligente.cl/",
