@@ -11,6 +11,8 @@ from __future__ import annotations
 import pytest
 
 from app.repositories.solicitud_repository import (
+    _ACCENTED_CHARS,
+    _UNACCENTED_CHARS,
     SolicitudRepository,
     _crm_search_filter,
     _escape_like,
@@ -74,6 +76,19 @@ def test_search_name_normalizes_accents_and_case() -> None:
     assert _normalize_name_token("\u00e1lvaro") == "ALVARO"
     assert _normalize_name_token("P\u00e9rez") == "PEREZ"
     assert _normalize_name_token("MAR\u00cdA") == "MARIA"
+
+
+def test_search_name_fragment_translates_both_accent_cases() -> None:
+    # F-3: el mapeo de tildes incluye mayusculas Y minusculas para no depender
+    # del ctype de la BD (UPPER() no convierte minusculas acentuadas con ctype C).
+    assert "\u00c1" in _ACCENTED_CHARS and "\u00e1" in _ACCENTED_CHARS
+    assert "\u00d1" in _ACCENTED_CHARS and "\u00f1" in _ACCENTED_CHARS
+    assert len(_ACCENTED_CHARS) == len(_UNACCENTED_CHARS)
+
+    clause, params = _crm_search_filter("\u00e1lvaro")
+    assert "\u00e1" in clause
+    assert "\u00c1" in clause
+    assert params == ["%ALVARO%"]
 
 
 def test_search_name_multitoken_is_order_insensitive() -> None:

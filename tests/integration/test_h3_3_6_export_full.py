@@ -34,7 +34,10 @@ def verify_database() -> None:
 
 class _World:
     def __init__(self) -> None:
-        self.suffix = uuid4().hex[:8]
+        # Prefijo alfabetico fijo para que el token de busqueda siempre caiga en
+        # modo nombre (un hex de solo digitos se trataria como prefijo de RUT y
+        # no encontraria el nombre: CRM-LEADS-BUSCADOR-1, F-4).
+        self.suffix = "x" + uuid4().hex[:7]
         self.advisor_id: Any = None
         self.lead_ids: list[Any] = []
         self.persona_ids: list[Any] = []

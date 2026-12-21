@@ -49,7 +49,8 @@ ASESOR_ID = "44444444-4444-4444-4444-444444444441"
 # toca email, telefono, estado, AFP ni comentarios.
 _SEARCH_NAME_FRAGMENT = (
     "translate(UPPER(p.nombre_completo), '"
-    "\u00c1\u00c9\u00cd\u00d3\u00da\u00dc\u00d1', 'AEIOUUN') LIKE %s ESCAPE '\\'"
+    "\u00c1\u00c9\u00cd\u00d3\u00da\u00dc\u00d1\u00e1\u00e9\u00ed\u00f3\u00fa\u00fc\u00f1', "
+    "'AEIOUUNAEIOUUN') LIKE %s ESCAPE '\\'"
 )
 _SEARCH_RUT_FRAGMENT = (
     "LOWER(REPLACE(REPLACE(REPLACE(p.rut, '.', ''), '-', ''), ' ', ''))" " LIKE %s ESCAPE '\\'"

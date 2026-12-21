@@ -87,9 +87,13 @@ _LEAD_STATUS_TRACE_QUERY = """
 # (tokens, insensible a mayusculas y tildes). Nunca por email, telefono,
 # estado, AFP ni comentarios. Los comodines LIKE se escapan y los valores
 # viajan por parametros (%s); nada de aqui se interpola.
-_ACCENTED_UPPER = "\u00c1\u00c9\u00cd\u00d3\u00da\u00dc\u00d1"  # ÁÉÍÓÚÜÑ
-_UNACCENTED_UPPER = "AEIOUUN"
-_ACCENT_TRANSLATION = str.maketrans(_ACCENTED_UPPER, _UNACCENTED_UPPER)
+# El mapeo incluye mayusculas y minusculas acentuadas: translate() se aplica
+# tras UPPER(), y UPPER() puede no convertir las minusculas acentuadas cuando el
+# ctype de la BD es C. Cubrir ambos casos evita depender de la configuracion
+# regional (CRM-LEADS-BUSCADOR-1, F-3).
+_ACCENTED_CHARS = "\u00c1\u00c9\u00cd\u00d3\u00da\u00dc\u00d1\u00e1\u00e9\u00ed\u00f3\u00fa\u00fc\u00f1"  # ÁÉÍÓÚÜÑáéíóúüñ
+_UNACCENTED_CHARS = "AEIOUUNAEIOUUN"
+_ACCENT_TRANSLATION = str.maketrans(_ACCENTED_CHARS, _UNACCENTED_CHARS)
 _RUT_LIKE_RE = re.compile(r"^[0-9][0-9.\- ]*[kK]?$")
 
 _CRM_RUT_PREFIX_FRAGMENT = (
@@ -97,9 +101,9 @@ _CRM_RUT_PREFIX_FRAGMENT = (
 )
 _CRM_NAME_TOKEN_FRAGMENT = (
     "translate(UPPER(p.nombre_completo), '"
-    + _ACCENTED_UPPER
+    + _ACCENTED_CHARS
     + "', '"
-    + _UNACCENTED_UPPER
+    + _UNACCENTED_CHARS
     + "') LIKE %s ESCAPE '\\'"
 )
 
