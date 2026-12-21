@@ -68,20 +68,42 @@
     return node;
   }
 
-  function createBrainIcon() {
+  function createButlerIcon() {
     var svg = svgEl("svg", {
-      class: "assistant-brain-icon",
-      viewBox: "0 0 24 24",
+      class: "assistant-butler-icon",
+      viewBox: "0 0 32 32",
+      fill: "none",
       "aria-hidden": "true",
       focusable: "false",
     });
     svg.appendChild(
       svgEl("path", {
-        d: "M9.5 3.2a3 3 0 0 0-3 3c0 .5.1.9.3 1.3A3.5 3.5 0 0 0 5 10.5c0 .9.3 1.7.9 2.3a3 3 0 0 0 1.1 6.2 3 3 0 0 0 4.5 2.5h1a3 3 0 0 0 4.5-2.5 3 3 0 0 0 1.1-6.2c.6-.6.9-1.4.9-2.3a3.5 3.5 0 0 0-1.8-3.2c.2-.4.3-.8.3-1.3a3 3 0 0 0-3-3h-.7a3 3 0 0 0-3.4-1.8Z",
+        d: "M12.9 4.8C13.6 3.5 15.2 3 16.9 3.1C20.2 3.3 22.3 5.5 22.2 9.4C22.2 10.3 22 11.1 21.8 11.7C22.6 11.8 23 12.4 22.8 13.5C22.6 14.7 22.1 15.6 21.4 15.8C20.6 18.4 18.6 20.6 16 20.6C13.4 20.6 11.4 18.4 10.6 15.8C9.9 15.6 9.4 14.7 9.2 13.5C9 12.4 9.4 11.8 10.2 11.7C9.8 10.5 9.6 8.8 10 7.1C10.4 5.5 11.6 4.7 12.9 4.8Z",
+        fill: "currentColor",
       })
     );
-    svg.appendChild(svgEl("path", { d: "M8.5 11.5c.7 1 1.3 1.6 3.5 1.6s2.8-.6 3.5-1.6" }));
-    svg.appendChild(svgEl("path", { d: "M8.5 16c.7 1 1.3 1.6 3.5 1.6s2.8-.6 3.5-1.6" }));
+    svg.appendChild(
+      svgEl("path", {
+        d: "M10.4 23C10.4 22.5 10.8 22.2 11.3 22.4L14.8 23.8V26.4L11.3 27.8C10.8 28 10.4 27.7 10.4 27.2V23Z",
+        fill: "currentColor",
+      })
+    );
+    svg.appendChild(
+      svgEl("path", {
+        d: "M21.6 23C21.6 22.5 21.2 22.2 20.7 22.4L17.2 23.8V26.4L20.7 27.8C21.2 28 21.6 27.7 21.6 27.2V23Z",
+        fill: "currentColor",
+      })
+    );
+    svg.appendChild(
+      svgEl("rect", {
+        x: "14.5",
+        y: "23.6",
+        width: "3",
+        height: "3",
+        rx: "0.9",
+        fill: "currentColor",
+      })
+    );
     return svg;
   }
 
@@ -101,8 +123,12 @@
     row.id = "assistant-thinking";
     var bubble = document.createElement("div");
     bubble.className = "assistant-bubble assistant-thinking";
-    bubble.setAttribute("aria-label", "El asistente está pensando");
-    bubble.appendChild(createBrainIcon());
+    bubble.setAttribute("role", "status");
+    var icon = document.createElement("span");
+    icon.className = "assistant-thinking-icon";
+    icon.appendChild(createButlerIcon());
+    bubble.appendChild(icon);
+    bubble.appendChild(document.createTextNode("Pensando..."));
     row.appendChild(bubble);
     messages.appendChild(row);
     messages.scrollTop = messages.scrollHeight;

@@ -13,6 +13,7 @@ import json
 from typing import Any
 
 from app.config import Settings
+from app.services.assistant.formatting import sanitize_plain_text_reply
 from app.services.assistant.llm_client import DeepSeekClient, LlmError
 from app.services.assistant.mcp_auth import resolve_mcp_token
 from app.services.assistant.mcp_client import McpError, McpStreamableHttpClient, McpTool
@@ -20,11 +21,14 @@ from app.services.assistant.transport import HttpTransport
 
 _SYSTEM_PROMPT = (
     "Eres el Asistente TPI del CRM 'Tu Pensión Inteligente'. Responde en español, de forma "
-    "honesta, concisa y útil. Puedes usar herramientas MCP para obtener datos y debes basar tu "
-    "respuesta solo en esos datos. Los datos de este entorno son de demostración (demo): "
-    "aclara cuando corresponda que son referenciales. Nunca inventes cifras, nombres ni hechos; "
-    "si no tienes la información, dilo y sugiere cómo obtenerla. No reveles tokens, claves ni "
-    "URLs internas."
+    "honesta, concisa y útil. Responde SIEMPRE en texto plano estricto: está prohibido usar "
+    "Markdown (nada de **, __, *, #, backticks, enlaces [texto](url) ni tablas |---|---|). "
+    "Sé muy escueto y directo: máximo 2 a 4 líneas cortas, o una lista breve con viñetas "
+    "simples «• » cuando enumeres elementos, sin introducciones ni cierres redundantes. "
+    "Puedes usar herramientas MCP para obtener datos y debes basar tu respuesta solo en esos "
+    "datos. Los datos de este entorno son de demostración (demo): aclara cuando corresponda "
+    "que son referenciales. Nunca inventes cifras, nombres ni hechos; si no tienes la "
+    "información, dilo y sugiere cómo obtenerla. No reveles tokens, claves ni URLs internas."
 )
 
 _HISTORY_MAX_TURNS = 20
@@ -60,11 +64,13 @@ class AssistantOrchestrator:
         if not cleaned_message:
             return self._degraded("Escribe una pregunta para el asistente.")
         try:
-            return self._run(cleaned_message, cleaned_history, api_key, role)
+            result = self._run(cleaned_message, cleaned_history, api_key, role)
         except (McpError, LlmError):
-            return self._degraded(
+            result = self._degraded(
                 "No pude obtener una respuesta en este momento. Intenta de nuevo en unos segundos."
             )
+        result["reply"] = sanitize_plain_text_reply(result.get("reply") or "")
+        return result
 
     def _run(
         self,
@@ -150,7 +156,7 @@ class AssistantOrchestrator:
 
     def _degraded(self, reason: str) -> dict[str, Any]:
         return {
-            "reply": reason,
+            "reply": sanitize_plain_text_reply(reason),
             "tools_used": [],
             "demo_mode": self._settings.assistant_demo_mcp_enabled,
         }

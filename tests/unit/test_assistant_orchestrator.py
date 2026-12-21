@@ -234,3 +234,14 @@ def test_timeout_degrada() -> None:
 
     assert result["tools_used"] == []
     assert "No pude obtener una respuesta" in result["reply"]
+
+
+def test_sanitiza_respuesta_del_modelo_a_texto_plano() -> None:
+    llm = _FakeLlmTransport([_text_response("## Resumen\nEl embudo está **sano**.")])
+    orchestrator = AssistantOrchestrator(
+        _settings(), transport=_FakeMcpTransport(), llm_transport=llm
+    )
+
+    result = orchestrator.ask("¿Cómo va el embudo?")
+
+    assert result["reply"] == "Resumen\nEl embudo está sano."
