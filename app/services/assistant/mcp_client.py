@@ -112,7 +112,10 @@ class McpStreamableHttpClient:
         text = response.body.decode("utf-8", errors="replace")
         if content_type == "text/event-stream":
             return self._parse_sse(text)
-        return json.loads(text)
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise McpProtocolError("Respuesta MCP no es JSON válido") from exc
 
     @staticmethod
     def _parse_sse(text: str) -> Any:
@@ -122,7 +125,10 @@ class McpStreamableHttpClient:
                 data_lines.append(line[len("data:") :].strip())
         if not data_lines:
             raise McpProtocolError("Respuesta SSE sin datos")
-        return json.loads("\n".join(data_lines))
+        try:
+            return json.loads("\n".join(data_lines))
+        except json.JSONDecodeError as exc:
+            raise McpProtocolError("Respuesta SSE no es JSON válido") from exc
 
     def initialize(self) -> dict[str, Any]:
         """Negocia el protocolo y confirma con ``notifications/initialized``."""

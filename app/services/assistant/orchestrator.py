@@ -45,7 +45,12 @@ class AssistantOrchestrator:
         self._transport = transport
         self._llm_transport = llm_transport
 
-    def ask(self, message: str, history: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    def ask(
+        self,
+        message: str,
+        history: list[dict[str, Any]] | None = None,
+        role: str | None = None,
+    ) -> dict[str, Any]:
         """Responde una pregunta; devuelve ``{reply, tools_used, demo_mode}``."""
         cleaned_message = (message or "").strip()
         cleaned_history = self._sanitize_history(history)
@@ -55,13 +60,19 @@ class AssistantOrchestrator:
         if not cleaned_message:
             return self._degraded("Escribe una pregunta para el asistente.")
         try:
-            return self._run(cleaned_message, cleaned_history, api_key)
+            return self._run(cleaned_message, cleaned_history, api_key, role)
         except (McpError, LlmError):
             return self._degraded(
                 "No pude obtener una respuesta en este momento. Intenta de nuevo en unos segundos."
             )
 
-    def _run(self, message: str, history: list[dict[str, Any]], api_key: str) -> dict[str, Any]:
+    def _run(
+        self,
+        message: str,
+        history: list[dict[str, Any]],
+        api_key: str,
+        role: str | None,
+    ) -> dict[str, Any]:
         settings = self._settings
         llm = DeepSeekClient(
             settings.assistant_llm_base_url,
@@ -73,6 +84,7 @@ class AssistantOrchestrator:
         mcp = McpStreamableHttpClient(
             settings.assistant_mcp_url,
             token=resolve_mcp_token(settings),
+            role=role,
             transport=self._transport,
             timeout=settings.assistant_http_timeout_seconds,
         )
@@ -174,7 +186,10 @@ def _extract_assistant_message(data: dict[str, Any]) -> dict[str, Any] | None:
     choices = data.get("choices")
     if not isinstance(choices, list) or not choices:
         return None
-    message = choices[0].get("message")
+    first = choices[0]
+    if not isinstance(first, dict):
+        return None
+    message = first.get("message")
     if not isinstance(message, dict):
         return None
     content = message.get("content")

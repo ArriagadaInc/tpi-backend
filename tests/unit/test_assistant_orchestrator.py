@@ -175,3 +175,62 @@ def test_fallo_del_llm_degrada() -> None:
 
     assert result["tools_used"] == []
     assert "No pude obtener una respuesta" in result["reply"]
+
+
+def test_propaga_el_rol_al_transporte_mcp() -> None:
+    class _RoleCapturingMcpTransport(_FakeMcpTransport):
+        def __init__(self) -> None:
+            super().__init__()
+            self.role_headers: list[str | None] = []
+
+        def request(self, method, url, *, headers=None, body=None, timeout=20.0) -> HttpResponse:
+            self.role_headers.append((headers or {}).get("X-TPI-User-Role"))
+            return super().request(method, url, headers=headers, body=body, timeout=timeout)
+
+    mcp = _RoleCapturingMcpTransport()
+    llm = _FakeLlmTransport([_text_response("ok")])
+    orchestrator = AssistantOrchestrator(_settings(), transport=mcp, llm_transport=llm)
+
+    result = orchestrator.ask("¿Cómo va el embudo?", role="coordinator")
+
+    assert result["reply"] == "ok"
+    assert mcp.role_headers[0] == "coordinator"
+
+
+def test_respuesta_llm_no_json_degrada() -> None:
+    class _MalformedLlmTransport:
+        def request(self, method, url, *, headers=None, body=None, timeout=20.0):
+            return HttpResponse(200, _JSON, b"no-es-json")
+
+    orchestrator = AssistantOrchestrator(
+        _settings(), transport=_FakeMcpTransport(), llm_transport=_MalformedLlmTransport()
+    )
+    result = orchestrator.ask("hola")
+
+    assert result["tools_used"] == []
+    assert "No pude obtener una respuesta" in result["reply"]
+
+
+def test_respuesta_llm_con_choices_malformado_degrada() -> None:
+    llm = _FakeLlmTransport([{"choices": [None]}])
+    orchestrator = AssistantOrchestrator(
+        _settings(), transport=_FakeMcpTransport(), llm_transport=llm
+    )
+    result = orchestrator.ask("hola")
+
+    assert result["tools_used"] == []
+    assert "El modelo devolvió una respuesta vacía" in result["reply"]
+
+
+def test_timeout_degrada() -> None:
+    class _TimeoutTransport:
+        def request(self, method, url, *, headers=None, body=None, timeout=20.0):
+            raise TimeoutError("timeout")
+
+    orchestrator = AssistantOrchestrator(
+        _settings(), transport=_FakeMcpTransport(), llm_transport=_TimeoutTransport()
+    )
+    result = orchestrator.ask("hola")
+
+    assert result["tools_used"] == []
+    assert "No pude obtener una respuesta" in result["reply"]

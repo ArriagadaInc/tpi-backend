@@ -116,6 +116,30 @@ def test_x_forwarded_for_es_404() -> None:
     assert status == 404
 
 
+def test_peer_no_loopback_es_404() -> None:
+    app = create_web_app()
+    client = TestClient(app, client=("203.0.113.7", 50000))
+    status, _ = _post(
+        client,
+        {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}},
+        token=_token(client),
+    )
+    assert status == 404
+
+
+def test_loopback_127_0_0_1_es_admitido() -> None:
+    app = create_web_app()
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    status, data = _post(
+        client,
+        {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}},
+        token=_token(client),
+    )
+    assert status == 200
+    assert data is not None
+    assert data["result"]["serverInfo"]["name"] == "tpi-mcp-demo"
+
+
 def test_production_es_404() -> None:
     client = _client()
     client.app.state.settings.app_env = "production"

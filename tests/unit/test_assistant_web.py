@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any, cast
 
 from fastapi.testclient import TestClient
@@ -15,6 +16,8 @@ from fastapi.testclient import TestClient
 from app.api.abuse import InMemoryRateLimiter
 from app.auth.models import AuthenticatedUser, AuthenticationResult, UserRole
 from app.web.main import create_web_app
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class _FakeAuthProvider:
@@ -180,3 +183,94 @@ def test_widget_no_se_renderiza_si_flag_apagado() -> None:
     _login(client)
     resp = client.get("/usuarios")
     assert "assistant-widget" not in resp.text
+
+
+def test_preguntar_runner_403() -> None:
+    client = _client("advisor")
+    _login(client)
+    resp = client.post("/asistente/preguntar", json={"mensaje": "hola", "csrf_token": "cualquiera"})
+    assert resp.status_code == 403
+
+
+def test_preguntar_mensaje_demasiado_largo_400() -> None:
+    client = _client("ceo")
+    _login(client)
+    token = _csrf(client)
+    max_chars = client.app.state.settings.assistant_max_message_chars
+    resp = client.post(
+        "/asistente/preguntar",
+        json={"mensaje": "a" * (max_chars + 1), "csrf_token": token},
+    )
+    assert resp.status_code == 400
+
+
+def test_no_fuga_de_secretos_con_asistente_configurado(monkeypatch) -> None:
+    from pydantic import SecretStr
+
+    from app.services.assistant import orchestrator as orchestrator_mod
+    from app.services.assistant.mcp_client import McpError
+
+    client = _client("ceo")
+    settings = client.app.state.settings
+    settings.assistant_llm_api_key = SecretStr("sk-fake-secret-leak")
+    settings.assistant_mcp_token = SecretStr("mcp-fake-token-leak")
+    settings.assistant_mcp_url = "http://127.0.0.1:9999/internal/mcp-demo"
+    _login(client)
+
+    class _FailingMcp:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        def initialize(self) -> None:
+            raise McpError("mcp caido")
+
+    monkeypatch.setattr(orchestrator_mod, "McpStreamableHttpClient", _FailingMcp)
+
+    page = client.get("/usuarios")
+    assert "sk-fake-secret-leak" not in page.text
+    assert "mcp-fake-token-leak" not in page.text
+    assert "127.0.0.1:9999/internal/mcp-demo" not in page.text
+
+    estado = client.get("/asistente/estado")
+    assert "sk-fake-secret-leak" not in estado.text
+    assert "mcp-fake-token-leak" not in estado.text
+    assert "127.0.0.1:9999/internal/mcp-demo" not in estado.text
+
+    token = _csrf(client)
+    resp = client.post("/asistente/preguntar", json={"mensaje": "hola", "csrf_token": token})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["reply"]
+    assert "sk-fake-secret-leak" not in resp.text
+    assert "mcp-fake-token-leak" not in resp.text
+    assert "127.0.0.1:9999/internal/mcp-demo" not in resp.text
+
+
+def test_respuesta_con_marcado_html_se_sirve_como_json(monkeypatch) -> None:
+    from app.web.routes import asistente as asistente_mod
+
+    client = _client("ceo")
+    _login(client)
+
+    class _XssOrchestrator:
+        def __init__(self, settings) -> None:
+            pass
+
+        def ask(self, message, history=None, role=None):
+            return {"reply": "<script>alert(1)</script>", "tools_used": [], "demo_mode": True}
+
+    monkeypatch.setattr(asistente_mod, "AssistantOrchestrator", _XssOrchestrator)
+
+    token = _csrf(client)
+    resp = client.post("/asistente/preguntar", json={"mensaje": "hola", "csrf_token": token})
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("application/json")
+    body = resp.json()
+    assert body["reply"] == "<script>alert(1)</script>"
+
+
+def test_widget_construye_dom_sin_innerhtml() -> None:
+    js = (REPO_ROOT / "app" / "web" / "static" / "js" / "asistente.js").read_text(encoding="utf-8")
+    assert ".innerHTML" not in js
+    assert "textContent" in js
+    assert "createElement" in js

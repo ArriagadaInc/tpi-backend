@@ -48,6 +48,13 @@ def test_calcular_pension_referencial_rechaza_edad_invalida() -> None:
         call_demo_tool("calcular_pension_referencial", {"saldo_uf": 1000, "edad": 121})
 
 
+def test_calcular_pension_referencial_rechaza_valores_no_finitos() -> None:
+    with pytest.raises(DemoToolError):
+        call_demo_tool("calcular_pension_referencial", {"saldo_uf": float("nan"), "edad": 65})
+    with pytest.raises(DemoToolError):
+        call_demo_tool("calcular_pension_referencial", {"saldo_uf": 1000, "edad": float("inf")})
+
+
 def test_resumen_demo_embudo() -> None:
     text = call_demo_tool("resumen_demo_embudo")
     assert "demo" in text

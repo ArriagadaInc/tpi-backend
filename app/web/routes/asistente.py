@@ -106,5 +106,5 @@ async def asistente_preguntar(request: Request) -> JSONResponse:
 
     history = _safe_history(payload.get("historial"))
     orchestrator = AssistantOrchestrator(settings)
-    result = await run_in_threadpool(orchestrator.ask, message, history)
+    result = await run_in_threadpool(orchestrator.ask, message, history, user.role)
     return JSONResponse(result)

@@ -7,6 +7,7 @@ formato de contenido MCP.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -115,13 +116,16 @@ def _listar_citas_demo() -> str:
 
 def _coerce_number(value: Any) -> float:
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         raise DemoToolError("saldo_uf debe ser un número.") from None
+    if not math.isfinite(number):
+        raise DemoToolError("saldo_uf debe ser un número finito.") from None
+    return number
 
 
 def _coerce_int(value: Any) -> int:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise DemoToolError("edad debe ser un número entero.") from None

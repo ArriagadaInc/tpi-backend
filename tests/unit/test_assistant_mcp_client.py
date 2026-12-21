@@ -200,3 +200,19 @@ def test_error_de_transporte_lanza_mcp_transport_error() -> None:
 
     with pytest.raises(McpTransportError):
         client.initialize()
+
+
+def test_cuerpo_no_json_lanza_mcp_protocol_error() -> None:
+    transport = _FakeTransport([HttpResponse(200, _JSON, b"no-es-json")])
+    client = McpStreamableHttpClient("http://x", transport=transport)
+
+    with pytest.raises(McpProtocolError):
+        client.call_tool("t", {})
+
+
+def test_sse_no_json_lanza_mcp_protocol_error() -> None:
+    transport = _FakeTransport([HttpResponse(200, _SSE, b"data: no-es-json\n\n")])
+    client = McpStreamableHttpClient("http://x", transport=transport)
+
+    with pytest.raises(McpProtocolError):
+        client.call_tool("t", {})

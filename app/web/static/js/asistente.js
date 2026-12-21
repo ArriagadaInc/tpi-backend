@@ -118,7 +118,6 @@
       text = text.slice(0, maxChars);
     }
     addMessage("user", text, []);
-    history.push({ role: "user", content: text });
     input.value = "";
     setThinking(true);
 
@@ -140,8 +139,9 @@
       .then(function (result) {
         setThinking(false);
         if (result.ok && result.data && typeof result.data.reply === "string") {
-          addMessage("assistant", result.data.reply, result.data.tools_used || []);
+          history.push({ role: "user", content: text });
           history.push({ role: "assistant", content: result.data.reply });
+          addMessage("assistant", result.data.reply, result.data.tools_used || []);
         } else {
           var message = (result.data && result.data.error) || "No pude obtener una respuesta.";
           addMessage("assistant", message, []);
