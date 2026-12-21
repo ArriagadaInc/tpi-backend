@@ -8,6 +8,7 @@ Responsabilidades:
 """
 
 import json
+import re
 from datetime import UTC, date, datetime, time
 from typing import Any
 from uuid import UUID
@@ -81,20 +82,26 @@ _LEAD_STATUS_TRACE_QUERY = """
     VALUES (%s, %s, %s, %s, %s, %s)
 """
 
-# Fragmentos SQL del filtro del tablero CRM: constantes fijas con marcadores %s.
-# ``_build_crm_query_filters`` los compone en orden; ningun valor de filtro ni de
-# la base de datos se interpola aqui (los valores viajan por parametros).
-_CRM_SEARCH_FRAGMENT = """
-                (
-                    p.rut ILIKE %s
-                    OR p.nombre_completo ILIKE %s
-                    OR p.email ILIKE %s
-                    OR p.telefono ILIKE %s
-                    OR l.estado_lead ILIKE %s
-                    OR COALESCE(ca.nombre, '') ILIKE %s
-                    OR COALESCE(l.comentarios, '') ILIKE %s
-                )
-                """
+# Fragmentos SQL de la busqueda del CRM (CRM-LEADS-BUSCADOR-1, AC-1).
+# La busqueda es precisa: solo por RUT (prefijo normalizado) o por nombre
+# (tokens, insensible a mayusculas y tildes). Nunca por email, telefono,
+# estado, AFP ni comentarios. Los comodines LIKE se escapan y los valores
+# viajan por parametros (%s); nada de aqui se interpola.
+_ACCENTED_UPPER = "\u00c1\u00c9\u00cd\u00d3\u00da\u00dc\u00d1"  # ÁÉÍÓÚÜÑ
+_UNACCENTED_UPPER = "AEIOUUN"
+_ACCENT_TRANSLATION = str.maketrans(_ACCENTED_UPPER, _UNACCENTED_UPPER)
+_RUT_LIKE_RE = re.compile(r"^[0-9][0-9.\- ]*[kK]?$")
+
+_CRM_RUT_PREFIX_FRAGMENT = (
+    "LOWER(REPLACE(REPLACE(REPLACE(p.rut, '.', ''), '-', ''), ' ', ''))" " LIKE %s ESCAPE '\\'"
+)
+_CRM_NAME_TOKEN_FRAGMENT = (
+    "translate(UPPER(p.nombre_completo), '"
+    + _ACCENTED_UPPER
+    + "', '"
+    + _UNACCENTED_UPPER
+    + "') LIKE %s ESCAPE '\\'"
+)
 
 _CRM_ACTIVE_ASSIGNMENT_FRAGMENT = (
     "EXISTS ("
@@ -106,12 +113,49 @@ _CRM_ACTIVE_ASSIGNMENT_FRAGMENT = (
 )
 
 
+def _escape_like(value: str) -> str:
+    """Escapa los comodines LIKE (\\, %, _) para que se traten como literales."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _normalize_rut_clean(value: str) -> str:
+    """Reduce un termino tipo RUT a digitos y verificador opcional en minuscula."""
+    return "".join(ch for ch in value if ch not in ".- ").lower()
+
+
+def _normalize_name_token(value: str) -> str:
+    """Mayusculas y sin tildes/diacriticos (mismo mapeo que el ``translate`` SQL)."""
+    return value.upper().translate(_ACCENT_TRANSLATION)
+
+
 def _crm_search_filter(search: str | None) -> tuple[str, list[Any]] | None:
-    """Clausula de busqueda libre: un termino repetido en 7 marcadores %s."""
+    """Clausula de busqueda precisa por RUT (prefijo) o nombre (tokens AND).
+
+    - Termino tipo RUT (solo digitos, puntos, guiones, espacios y verificador
+      ``k``/``K`` final): se normaliza y busca como PREFIJO sobre el RUT
+      normalizado en BD.
+    - Cualquier otro termino: se divide en tokens; cada uno, insensible a
+      mayusculas y tildes, debe aparecer en ``p.nombre_completo`` (AND).
+    Nunca busca en email, telefono, estado, AFP ni comentarios.
+    """
     if not search:
         return None
-    search_term = f"%{search.strip()}%"
-    return _CRM_SEARCH_FRAGMENT, [search_term] * 7
+    term = search.strip()
+    if not term:
+        return None
+    if _RUT_LIKE_RE.match(term):
+        rut_limpio = _normalize_rut_clean(term)
+        return _CRM_RUT_PREFIX_FRAGMENT, [f"{_escape_like(rut_limpio)}%"]
+    tokens = [token for token in term.split() if token]
+    if not tokens:
+        return None
+    clauses: list[str] = []
+    params: list[Any] = []
+    for token in tokens:
+        normalized = _escape_like(_normalize_name_token(token))
+        clauses.append(_CRM_NAME_TOKEN_FRAGMENT)
+        params.append(f"%{normalized}%")
+    return "(" + " AND ".join(clauses) + ")", params
 
 
 def _crm_estado_lead_filter(estado_lead: str | None) -> tuple[str, list[Any]] | None:
@@ -315,14 +359,18 @@ def _assign_lead_tx(cur: Any, id_lead: UUID, id_asesor: UUID, assigned_by: str) 
 class SolicitudRepository:
     """Repositorio para operaciones de solicitudes en la BD."""
 
+    # Expresion numerica del RUT: extrae los digitos de la parte base (antes del
+    # guion) y ordena como numero; cae a NULL (y por tanto al final) ante
+    # formatos atipicos, sin romper la consulta.
+    _CRM_RUT_NUMERIC_ORDER = (
+        "NULLIF(REGEXP_REPLACE(SPLIT_PART(p.rut, '-', 1), '[^0-9]', '', 'g'), '')::NUMERIC"
+    )
+
     _CRM_SORT_COLUMNS = {
         "created_at": "l.created_at",
-        "nombre_completo": "p.nombre_completo",
+        "nombre_completo": "LOWER(p.nombre_completo)",
         "rut": "p.rut",
-        "telefono": "p.telefono",
-        "afp": "ca.nombre",
-        "saldo_afp": "l.saldo_afp",
-        "estado_lead": "l.estado_lead",
+        "edad": "p.fecha_nacimiento",
     }
 
     # Shared view model for the board and the executive XLSX export: both surfaces
@@ -433,10 +481,31 @@ class SolicitudRepository:
         cls,
         sort_by: str | None = None,
         sort_direction: str = "desc",
-    ) -> tuple[str, str]:
-        column = cls._CRM_SORT_COLUMNS.get((sort_by or "created_at").strip(), "l.created_at")
+    ) -> str:
+        """Devuelve la expresion ORDER BY (con direccion y NULLS) para una clave permitida.
+
+        - ``nombre_completo``: orden case-insensitive.
+        - ``rut``: orden numerico por el numero base del RUT (desempate por ``p.rut``).
+        - ``edad``: descendente = mayor edad primero (fecha_nacimiento ASC NULLS LAST),
+          ascendente = menor edad primero (fecha_nacimiento DESC NULLS LAST).
+        - cualquier otra clave cae a ``created_at`` (default).
+        """
+        key = (sort_by or "created_at").strip()
         direction = "ASC" if sort_direction.strip().lower() == "asc" else "DESC"
-        return column, direction
+
+        if key == "nombre_completo":
+            return f"LOWER(p.nombre_completo) {direction}"
+        if key == "rut":
+            return (
+                f"{cls._CRM_RUT_NUMERIC_ORDER} {direction} NULLS LAST, "
+                f"p.rut {direction} NULLS LAST"
+            )
+        if key == "edad":
+            if direction == "ASC":
+                return "p.fecha_nacimiento DESC NULLS LAST"
+            return "p.fecha_nacimiento ASC NULLS LAST"
+        column = cls._CRM_SORT_COLUMNS.get(key, "l.created_at")
+        return f"{column} {direction}"
 
     @staticmethod
     def get_persona_by_rut(rut: str) -> dict[str, Any] | None:
@@ -918,7 +987,7 @@ class SolicitudRepository:
             estancado=estancado,
             estancamiento_dias=estancamiento_dias,
         )
-        order_column, direction = cls._normalize_crm_sort(sort_by, sort_direction)
+        order_expression = cls._normalize_crm_sort(sort_by, sort_direction)
         query_count = sql.SQL("""
             SELECT COUNT(*) AS total
             FROM tpi.leads l
@@ -931,7 +1000,7 @@ class SolicitudRepository:
             " ORDER BY {order_clause} LIMIT %s OFFSET %s"
         ).format(
             where_clause=sql.SQL(where_clause),
-            order_clause=sql.SQL(f"{order_column} {direction}, l.created_at DESC, l.id_lead DESC"),
+            order_clause=sql.SQL(f"{order_expression}, l.created_at DESC, l.id_lead DESC"),
         )
         with get_db_connection() as conn:
             with conn.cursor() as cur:
@@ -1039,13 +1108,13 @@ class SolicitudRepository:
             estancado=estancado,
             estancamiento_dias=estancamiento_dias,
         )
-        order_column, direction = cls._normalize_crm_sort(sort_by, sort_direction)
+        order_expression = cls._normalize_crm_sort(sort_by, sort_direction)
         query_data = sql.SQL(
             "SELECT" + cls._CRM_BOARD_SELECT + cls._CRM_BOARD_FROM + "{where_clause}"
             " ORDER BY {order_clause}"
         ).format(
             where_clause=sql.SQL(where_clause),
-            order_clause=sql.SQL(f"{order_column} {direction}, l.created_at DESC, l.id_lead DESC"),
+            order_clause=sql.SQL(f"{order_expression}, l.created_at DESC, l.id_lead DESC"),
         )
         with get_db_connection(operation="get_crm_solicitudes_export") as conn:
             with conn.cursor() as cur:
@@ -1143,13 +1212,13 @@ class SolicitudRepository:
             estancado=estancado,
             estancamiento_dias=estancamiento_dias,
         )
-        order_column, direction = cls._normalize_crm_sort(sort_by, sort_direction)
+        order_expression = cls._normalize_crm_sort(sort_by, sort_direction)
         query = sql.SQL(
             "SELECT" + cls._CRM_BOARD_SELECT + cls._CRM_BOARD_FROM + "{where_clause}"
             " ORDER BY {order_clause} LIMIT %s OFFSET %s"
         ).format(
             where_clause=sql.SQL(where_clause),
-            order_clause=sql.SQL(f"{order_column} {direction}, l.created_at DESC, l.id_lead DESC"),
+            order_clause=sql.SQL(f"{order_expression}, l.created_at DESC, l.id_lead DESC"),
         )
         with get_db_connection(operation="get_crm_board_cards") as conn:
             with conn.cursor() as cur:

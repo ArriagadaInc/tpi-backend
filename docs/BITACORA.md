@@ -22,6 +22,37 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-21 - CRM-LEADS-BUSCADOR-1: buscador preciso por Nombre o RUT y ordenamiento por Edad y RUT numérico
+
+- Qué se hizo: hacer preciso el buscador de `/leads` y completar el selector de ordenamiento. Clase A: sin migraciones, sin
+  `CREATE EXTENSION unaccent`, sin librerías nuevas y sin tocar `scripts/sql/**`, `app/auth/**`, `Dockerfile`, `deployment/**`
+  ni `.github/**`.
+- Búsqueda (AC-1): `_crm_search_filter` (en `app/repositories/solicitud_repository.py`) ahora distingue dos modos y solo
+  consulta `p.rut` y `p.nombre_completo` (se retiran email, teléfono, estado, AFP y comentarios). Un término tipo RUT
+  (solo dígitos, puntos, guiones, espacios y verificador `k`/`K` final, con al menos un dígito) se normaliza (sin puntos,
+  guiones ni espacios, en minúscula) y se busca como **prefijo** con
+  `LOWER(REPLACE(REPLACE(REPLACE(p.rut, '.', ''), '-', ''), ' ', '')) LIKE %s`. Cualquier otro término se divide en tokens y
+  **todos** deben coincidir en `p.nombre_completo` (AND, en cualquier orden), normalizados a mayúsculas y sin tildes con
+  `translate()` nativo de PostgreSQL (`ÁÉÍÓÚÜÑ` → `AEIOUUN`), sin `unaccent`. Los comodines `LIKE` (`%`, `_`, `\`) se escapan
+  y todo queda 100 % parametrizado; aplica igual en `/leads`, `/leads/tablero`, `/leads/tablero/columna` y `/leads/export.xlsx`,
+  respetando siempre el alcance de cartera (`portfolio_asesor_id`).
+- Etiqueta (AC-2): en `app/web/templates/leads.html`, el campo pasa a «Buscar por nombre o RUT» con placeholder
+  «Ej: María Rojas o 14.017.892-3». Se conservan los filtros AFP/Estado/fechas/operacionales, el flujo HTMX/GET y el contador.
+- Ordenamiento (AC-3): `_normalize_crm_sort` devuelve ahora la expresión ORDER BY completa y `_CRM_SORT_COLUMNS` queda con 4
+  claves. «RUT» ordena por el número base con `NULLIF(REGEXP_REPLACE(SPLIT_PART(p.rut, '-', 1), '[^0-9]', '', 'g'), '')::NUMERIC`
+  (desempate por `p.rut`, sin fallar ante formatos atípicos). «Edad» (nueva) ordena por `p.fecha_nacimiento` con dirección
+  semántica: Descendente = mayores primero (`fecha_nacimiento ASC NULLS LAST`) y Ascendente = menores primero
+  (`fecha_nacimiento DESC NULLS LAST`). «Nombre» pasa a case-insensitive (`LOWER(p.nombre_completo)`). `sort_by=edad` se
+  preserva en paginación, tablero y exportación XLSX.
+- Pruebas: `tests/unit/test_crm_buscador_ordenamiento.py` (prefijo RUT con/sin puntos y guion, verificador K, nombre con/sin
+  tilde, multi-palabra en distinto orden, escape de `%`/`_`/`\`, retirada de columnas, orden numérico de RUT y Edad con
+  NULLS LAST) y caracterización actualizada `tests/unit/test_crm_calidad5_caracterizacion.py`. Suite de unidad relevante
+  verde (ruff/black/mypy/bandit verdes); la suite completa y la cobertura quedan al CI del SHA publicado.
+- Decisión: la normalización de tildes usa `translate()` nativo (sin `unaccent`, que exigiría `CREATE EXTENSION` y sale del
+  alcance de clase A); el mapeo `ÁÉÍÓÚÜÑ` → `AEIOUUN` se define una sola vez en Python (constante compartida) para que el
+  `str.maketrans` del lado del token y la expresión SQL usen exactamente el mismo alfabeto. La verificación en AWS DEV (AC-5)
+  queda para el humano tras el despliegue.
+
 ### 2026-12-21 - CRM-EMBUDO-5-LINEA-TIEMPO: línea de tiempo visual de los 7 estados del embudo en la ficha del lead
 
 - Qué se hizo: incorporar en la ficha del lead el bloque «Recorrido del lead», un stepper 100 % HTML/CSS server-side
