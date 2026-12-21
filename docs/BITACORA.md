@@ -22,6 +22,40 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-21 - CRM-ASISTENTE-MCP-1: asistente TPI con MCP Client (DeepSeek + burbuja flotante + mini MCP Server de prueba)
+
+- Qué se hizo: incorporar una base de asistente inteligente desacoplada y apagada por defecto para no impactar Producción v1,
+  dejándola lista para conectar el futuro MCP Server de RDS PostgreSQL cambiando solo configuración. Clase C acotada: reenvío de
+  variables `ASSISTANT_*` en `docker-compose.yml` y `deployment/aws/docker-compose.domainlocked.yml` (solo backoffice, con
+  `ASSISTANT_ENABLED:-false`) y bloqueo `respond 404` de `/internal/*` en `deployment/caddy/Caddyfile`. Sin tocar
+  `pyproject.toml`, `requirements/runtime.lock`, `Dockerfile`, `.github/**`, `scripts/sql/**` ni `app/auth/**`.
+- Configuración (AC-1): en `app/config/settings.py`, settings tipados con defaults seguros y un `model_validator` que fuerza
+  `assistant_demo_mcp_enabled=False` en producción. Las URLs salientes se validan con `_validate_assistant_url` (solo `https://`
+  externo o `http://` hacia loopback); la API key y el token del MCP son `SecretStr` y nunca se loguean ni renderizan.
+- Cliente y orquestador (AC-2): en `app/services/assistant/`, `McpStreamableHttpClient` (JSON-RPC 2.0 sobre `urllib3`, con SSE,
+  `Mcp-Session-Id`, `Authorization: Bearer` y `X-TPI-User-Role`), `DeepSeekClient` (compatible OpenAI) y `AssistantOrchestrator`
+  (descubre tools, bucle de `tool_calls` limitado a `assistant_max_tool_rounds`, prompt en español, degradación sin 5xx ni fuga de
+  secretos). Transporte HTTP inyectable para pruebas; sin dependencias nuevas.
+- Mini MCP Server (AC-3): ruta `POST /internal/mcp-demo` (montada solo con `assistant_demo_mcp_enabled`) con 4 tools sintéticas y
+  triple defensa: Caddy 404, rechazo de `X-Forwarded-For`/no-loopback y token interno (configurado o efímero por proceso).
+- Endpoints web (AC-4): `app/web/routes/asistente.py` con RBAC fail-closed (404/401/403/429), CSRF, rate limit por usuario,
+  validación de longitud y ejecución no bloqueante vía `run_in_threadpool`.
+- UX (AC-5): burbuja flotante + panel de chat en `app/web/templates/asistente_widget.html`, CSS con solo tokens del sistema de
+  diseño en `app/web/static/css/app.css` y script `app/web/static/js/asistente.js` (CSP `script-src 'self'`, DOM seguro con
+  `textContent`, animación de cerebro con `prefers-reduced-motion`). Render condicional solo para usuarios autenticados con rol
+  autorizado y flag encendido.
+- Pruebas: `tests/unit/test_assistant_{settings,mcp_client,orchestrator,demo_tools,internal_mcp_route,web}.py` (50+ casos) y
+  actualización de `tests/unit/test_domain_locked_bundle.py` (golden SHA del bundle + reenvío ASSISTANT_*). Auditoría CSS
+  `scripts/ui_css_audit.py` antes/después sin métricas que empeoren. Ruff/black/mypy/bandit/pip-audit y `docker compose config --quiet`
+  verdes; la suite completa y la cobertura (≥ 85 %) quedan al CI del SHA publicado.
+- Decisión: el cliente MCP y el DeepSeek usan `urllib3` + stdlib (sin dependencias nuevas) y un transporte HTTP inyectable
+  (`Protocol`) para testear sin red real; el token efímero del MCP es estable por proceso (`lru_cache`) para que cliente y server
+  compartan secreto sin configurar uno. El widget se renderiza server-side solo cuando corresponde y la ruta refuerza la misma
+  regla fail-closed (el `guard` visual nunca sustituye la autorización).
+- Verificación humana (AC-7): queda para el humano en AWS DEV tras el despliegue, con `ASSISTANT_ENABLED=true` y
+  `ASSISTANT_LLM_API_KEY` configurados, comprobando burbuja/palpitación/respuesta DeepSeek para Socio y Coordinador, 403 para
+  Runner, 404 de `/internal/mcp-demo` desde internet y 0 errores 5xx/Tracebacks en claro, oscuro y móvil.
+
 ### 2026-12-21 - CRM-LEADS-BUSCADOR-1: buscador preciso por Nombre o RUT y ordenamiento por Edad y RUT numérico
 
 - Qué se hizo: hacer preciso el buscador de `/leads` y completar el selector de ordenamiento. Clase A: sin migraciones, sin

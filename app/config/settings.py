@@ -201,6 +201,31 @@ class Settings(BaseSettings):
         default=600, alias="WEB_LOGIN_RATE_LIMIT_WINDOW_SECONDS"
     )
 
+    # Asistente inteligente (CRM-ASISTENTE-MCP-1). Nace apagado por defecto para no
+    # impactar Produccion v1. Las URLs salientes solo admiten https externo o http hacia
+    # loopback; la API key y el token del MCP son SecretStr y nunca se loguean ni renderizan.
+    assistant_enabled: bool = Field(default=False, alias="ASSISTANT_ENABLED")
+    assistant_llm_api_key: SecretStr | None = Field(default=None, alias="ASSISTANT_LLM_API_KEY")
+    assistant_llm_base_url: str = Field(
+        default="https://api.deepseek.com", alias="ASSISTANT_LLM_BASE_URL"
+    )
+    assistant_llm_model: str = Field(default="deepseek-chat", alias="ASSISTANT_LLM_MODEL")
+    assistant_mcp_url: str = Field(
+        default="http://127.0.0.1:8501/internal/mcp-demo", alias="ASSISTANT_MCP_URL"
+    )
+    assistant_mcp_token: SecretStr | None = Field(default=None, alias="ASSISTANT_MCP_TOKEN")
+    assistant_demo_mcp_enabled: bool = Field(default=True, alias="ASSISTANT_DEMO_MCP_ENABLED")
+    assistant_allowed_roles: str = Field(
+        default="ceo,cto,coordinator", alias="ASSISTANT_ALLOWED_ROLES"
+    )
+    assistant_http_timeout_seconds: int = Field(default=20, alias="ASSISTANT_HTTP_TIMEOUT_SECONDS")
+    assistant_max_tool_rounds: int = Field(default=4, alias="ASSISTANT_MAX_TOOL_ROUNDS")
+    assistant_rate_limit_requests: int = Field(default=20, alias="ASSISTANT_RATE_LIMIT_REQUESTS")
+    assistant_rate_limit_window_seconds: int = Field(
+        default=300, alias="ASSISTANT_RATE_LIMIT_WINDOW_SECONDS"
+    )
+    assistant_max_message_chars: int = Field(default=1000, alias="ASSISTANT_MAX_MESSAGE_CHARS")
+
     database_url: SecretStr | None = Field(default=None, alias="DATABASE_URL")
     database_host: str | None = Field(default=None, alias="DATABASE_HOST")
     database_port: int | None = Field(default=None, alias="DATABASE_PORT")
@@ -318,6 +343,11 @@ class Settings(BaseSettings):
         "web_login_rate_limit_requests",
         "web_login_rate_limit_ip_requests",
         "web_login_rate_limit_window_seconds",
+        "assistant_http_timeout_seconds",
+        "assistant_max_tool_rounds",
+        "assistant_rate_limit_requests",
+        "assistant_rate_limit_window_seconds",
+        "assistant_max_message_chars",
     )
     @classmethod
     def validate_positive_api_limit(cls, value: int) -> int:
@@ -333,6 +363,24 @@ class Settings(BaseSettings):
         if normalized not in valid_levels:
             raise ValueError(f"LOG_LEVEL must be one of: {sorted(valid_levels)}")
         return normalized
+
+    @field_validator("assistant_llm_base_url", "assistant_mcp_url", mode="before")
+    @classmethod
+    def validate_assistant_url(cls, value: str | None) -> str:
+        return _validate_assistant_url(value)
+
+    @model_validator(mode="after")
+    def _force_demo_mcp_off_in_production(self) -> Settings:
+        if self.normalized_app_env == "production":
+            self.assistant_demo_mcp_enabled = False
+        return self
+
+    @property
+    def assistant_allowed_roles_set(self) -> frozenset[str]:
+        """Roles autorizados a usar el asistente (parseado del string de config)."""
+        return frozenset(
+            role.strip() for role in self.assistant_allowed_roles.split(",") if role.strip()
+        )
 
     @property
     def normalized_app_env(self) -> AppEnvironment:
@@ -635,6 +683,29 @@ def _normalize_optional_sslmode(value: str | None) -> str | None:
         raise ValueError(f"Invalid sslmode in DATABASE_URL: {normalized}")
 
     return normalized
+
+
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _validate_assistant_url(value: str | None) -> str:
+    """Valida las URLs salientes del asistente (AC-1).
+
+    Solo se admiten ``https://`` hacia cualquier host (externo) o ``http://`` hacia
+    loopback (127.0.0.1/localhost/::1). Todo lo demas falla cerrado en el arranque.
+    """
+    if value is None or not str(value).strip():
+        raise ValueError("ASSISTANT URL cannot be empty")
+    raw = str(value).strip()
+    parsed = urlparse(raw)
+    if parsed.scheme not in {"http", "https"}:
+        raise ValueError("ASSISTANT URL must use http or https")
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme == "https":
+        return raw
+    if host in _LOOPBACK_HOSTS:
+        return raw
+    raise ValueError("ASSISTANT URL over http is only allowed to loopback (127.0.0.1/localhost)")
 
 
 @lru_cache(maxsize=1)

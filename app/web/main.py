@@ -29,9 +29,12 @@ from app.services.usuario_service import UsuarioService
 from app.web.dashboard_presentation import format_dias, format_int, format_percentage
 from app.web.dependencies import resolve_web_public_site_url, resolve_web_simulator_url
 from app.web.routes.agenda import router as agenda_router
+from app.web.routes.asistente import router as asistente_router
 from app.web.routes.auth import WEB_MUST_CHANGE_PASSWORD_KEY
 from app.web.routes.auth import router as auth_router
 from app.web.routes.dashboard import router as dashboard_router
+from app.web.routes.internal_mcp import router as internal_mcp_router
+from app.web.routes.leads import _get_csrf_token
 from app.web.routes.leads import router as leads_router
 from app.web.routes.simulador import router as simulador_router
 from app.web.routes.usuarios import router as usuarios_router
@@ -180,6 +183,35 @@ class _SessionGuardMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
+def _register_assistant(app: FastAPI, settings: Settings) -> None:
+    """Configura rate limiter, globals de plantilla y rutas del asistente.
+
+    El widget solo se renderiza para usuarios autenticados con rol autorizado y con
+    el flag encendido; la ruta refuerza la misma regla (fail-closed) server-side.
+    """
+    app.state.assistant_rate_limiter = InMemoryRateLimiter(
+        max_requests=settings.assistant_rate_limit_requests,
+        window_seconds=settings.assistant_rate_limit_window_seconds,
+    )
+
+    def assistant_available(user: object | None) -> bool:
+        if user is None:
+            return False
+        role = getattr(user, "role", None)
+        return bool(settings.assistant_enabled and role in settings.assistant_allowed_roles_set)
+
+    app.state.templates.env.globals["assistant_available"] = assistant_available
+    app.state.templates.env.globals["assistant_csrf_token"] = _get_csrf_token
+    app.state.templates.env.globals["assistant_max_message_chars"] = (
+        settings.assistant_max_message_chars
+    )
+    app.include_router(asistente_router)
+    # Mini MCP Server de prueba: solo en DEV cuando el demo esta habilitado (nunca en
+    # production; la ruta ademas rechaza con 404 si el flag se apaga en caliente).
+    if settings.assistant_demo_mcp_enabled:
+        app.include_router(internal_mcp_router)
+
+
 def create_web_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title="TPI Backoffice Web", docs_url=None, redoc_url=None, openapi_url=None)
@@ -233,6 +265,7 @@ def create_web_app() -> FastAPI:
     # Ocultar el enlace «Usuarios» a los no Socios es solo conveniencia: la ruta
     # devuelve un 403 real del lado del servidor (CRM-USUARIOS-2-MODULO, AC-1).
     app.state.templates.env.globals["is_superuser"] = is_superuser
+
     app.state.web_env_label = _web_env_label(settings.normalized_app_env)
     app.state.web_cleanup_enabled = settings.is_test_lead_cleanup_enabled
     app.state.web_simulator_url = resolve_web_simulator_url()
@@ -244,6 +277,7 @@ def create_web_app() -> FastAPI:
     app.include_router(simulador_router)
     app.include_router(agenda_router)
     app.include_router(usuarios_router)
+    _register_assistant(app, settings)
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
