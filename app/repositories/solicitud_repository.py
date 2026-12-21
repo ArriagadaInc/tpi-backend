@@ -740,6 +740,7 @@ class SolicitudRepository:
                 l.motivo_perdida,
                 l.detalle_perdida,
                 l.created_at,
+                l.fecha_ingreso,
                 ass.id_asesor,
                 ass.asesor_nombre,
                 ass.asignado_por,

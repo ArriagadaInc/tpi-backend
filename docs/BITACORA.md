@@ -22,6 +22,33 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-21 - CRM-EMBUDO-5-LINEA-TIEMPO: línea de tiempo visual de los 7 estados del embudo en la ficha del lead
+
+- Qué se hizo: incorporar en la ficha del lead el bloque «Recorrido del lead», un stepper 100 % HTML/CSS server-side
+  (sin JavaScript obligatorio) dentro de la tarjeta de identidad, para ver de un vistazo en qué estado está el lead, qué
+  etapas recorrió (con fecha corta y días por etapa) y cuáles faltan, con variante Perdido. Clase A: sin migraciones, sin
+  librerías nuevas, sin consultas SQL nuevas por render y sin tocar `scripts/sql/**`, `app/auth/**`, `Dockerfile`,
+  `deployment/**` ni `.github/**`.
+- Cálculo puro (AC-2/AC-3): el recorrido se calcula en `app/web/lead_funnel_timeline.py` (funciones pequeñas, complejidad
+  ≤ 15) a partir del estado actual, `fecha_ingreso` (o `created_at` como respaldo) para «Nuevo» y los eventos de historial
+  ya cargados para la ficha (`timeline_items` con `kind` event/state_change); normaliza los códigos históricos con
+  `normalize_crm_state_for_display`. Las etapas saltadas o sin evento de entrada se muestran con «—»; los retrocesos y la
+  ausencia de historial no lanzan errores. La duración por etapa usa el siguiente ingreso observado (o el nodo Perdido) y
+  «< 1 día» si fue menos de 24 h; la etapa actual muestra los días transcurridos hasta hoy y «Cerrado» (terminal) no acumula
+  tiempo. El resumen total es «X días en proceso», «Cerrado en X días» o «Perdido tras X días».
+- Render y sistema de diseño (AC-1/AC-4): el bloque vive en `lead_detail_panel.html` debajo de `.lead-identity` y se
+  presenta en `app/web/static/css/app.css` solo con tokens existentes (teal `--accent` para completadas, halo `--ring` para
+  la actual, `--danger` para el nodo Perdido); en ≤ 800 px pasa a línea de tiempo vertical compacta. Sin `style=""` ni
+  `!important`; semántica `ol/li` con `aria-current="step"` y textos de negocio sin PII. La auditoría
+  `scripts/ui_css_audit.py --json` no empeora ninguna métrica respecto a la línea base (colores sueltos 64, tamaños 13,
+  radios 11, sombras 6, espaciados 65, cortes responsive sin cambios, 0 `!important` nuevos, 0 estilos inline nuevos).
+- Pruebas: `tests/unit/test_lead_funnel_timeline.py` (cálculo puro: inicial, intermedia, cerrada, perdida con motivo,
+  retrocesos, saltos, alias históricos, sin historial) y `tests/unit/test_lead_funnel_timeline_web.py` (render,
+  accesibilidad y no-PII). Suite de unidad relevante verde; la suite completa y la cobertura quedan al CI del SHA publicado.
+- Decisión: `fecha_ingreso` se agrega como columna al `SELECT` existente de `get_solicitud_by_id` (no es una consulta
+  nueva), y el cálculo se extrae a un módulo dedicado para no crecer `_resolve_detail_context` ni el BASELINE de
+  `tests/unit/test_quality_gates.py`. La verificación visual en AWS DEV (AC-6) queda para el humano tras el despliegue.
+
 ### 2026-12-20 - CRM-PROD-HARDENING-1: endurecimiento pre-producción (event loop, timeouts, idempotencia y colisiones)
 
 - Qué se hizo: blindar el backoffice y la API pública frente a concurrencia real en producción (10-25 asesores simultáneos
