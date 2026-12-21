@@ -22,6 +22,30 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-21 - CRM-ASISTENTE-MCP-2-AJUSTES: icono de mayordomo (Variante A), respuestas escuetas en texto plano y pulido visual
+
+- Qué se hizo: ajuste de presentación del widget del asistente y del formateo/prompt de texto plano (clase A fast-path), sin
+  tocar infraestructura, BD, dependencias ni permisos; rollback version-only al LKG.
+- Texto plano (AC-1): en `app/services/assistant/orchestrator.py` se actualizó `_SYSTEM_PROMPT` para exigir al modelo respuestas
+  en español, escuetas (2 a 4 líneas o lista breve con «• ») y sin Markdown; se agregó `sanitize_plain_text_reply` (función pura y
+  determinista) en `app/services/assistant/formatting.py`, aplicada a toda respuesta de `AssistantOrchestrator.ask`: elimina
+  encabezados `#`, negritas/cursivas (`**`, `__`, `*`), backticks, enlaces `[texto](url)`, filas separadoras `|---|---|`, normaliza
+  listas `- `/`* ` a `• ` y filas de tabla a texto plano, y colapsa líneas en blanco preservando montos, porcentajes, fechas, horas
+  y tildes.
+- Icono de mayordomo (AC-2): se reemplazó el SVG de cerebro en `app/web/templates/asistente_widget.html` y
+  `app/web/static/js/asistente.js` por la silueta sólida exacta aprobada (viewBox 32×32, 4 primitivas con `fill="currentColor"`),
+  mostrada en la burbuja, en una insignia sobria del encabezado y en el estado «Pensando...» (pulso suave + halo y texto visible,
+  respetando `prefers-reduced-motion`); la clase `.assistant-butler-icon` no aplica `fill: none` ni `stroke`.
+- Pulido (AC-3): se reordenó el panel antes de la burbuja flotante en el DOM para que la burbuja quede anclada abajo a la derecha,
+  debajo del panel abierto (sin flotar arriba), y se aplicó `white-space: pre-line` a las burbujas de mensaje, manteniendo DOM
+  seguro (cero `innerHTML`, cero `style=""`, cero `!important`) y contraste AA en claro y oscuro.
+- Pruebas (AC-4): `tests/unit/test_assistant_plain_text.py` (limpiador), caso de orquestador que verifica sanitización y pruebas
+  de render del widget (SVG del mayordomo, orden panel-antes-de-fab, ausencia del SVG de cerebro anterior, cero `innerHTML`).
+  Auditoría CSS `scripts/ui_css_audit.py --json` antes/después idéntica (ninguna métrica empeora); ruff/black/mypy/bandit verdes.
+- Verificación humana (AC-5): queda para el humano en AWS DEV (1366, 768 y 375 px, claro y oscuro) confirmando burbuja con
+  mayordomo anclada bajo el panel, «Pensando...» palpitante, respuestas escuetas en texto plano sin Markdown con badges
+  «MCP · <herramienta>» y 0 errores 5xx/Traceback.
+
 ### 2026-12-21 - CRM-ASISTENTE-MCP-1: asistente TPI con MCP Client (DeepSeek + burbuja flotante + mini MCP Server de prueba)
 
 - Qué se hizo: incorporar una base de asistente inteligente desacoplada y apagada por defecto para no impactar Producción v1,

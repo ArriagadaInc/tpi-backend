@@ -274,3 +274,36 @@ def test_widget_construye_dom_sin_innerhtml() -> None:
     assert ".innerHTML" not in js
     assert "textContent" in js
     assert "createElement" in js
+
+
+def test_widget_renderiza_mayordomo_sin_cerebro_anterior() -> None:
+    client = _client("ceo")
+    _login(client)
+    resp = client.get("/usuarios")
+    html = resp.text
+
+    # Icono de mayordomo (Variante A): viewBox 32, cabeza peinada y corbatín.
+    assert 'viewBox="0 0 32 32"' in html
+    assert "M12.9 4.8" in html
+    assert "M10.4 23" in html
+    assert "M21.6 23" in html
+    # El SVG de cerebro anterior ya no existe.
+    assert "M9.5 3.2" not in html
+
+
+def test_widget_orden_panel_antes_de_fab() -> None:
+    client = _client("ceo")
+    _login(client)
+    resp = client.get("/usuarios")
+    html = resp.text
+
+    panel_pos = html.index('id="assistant-panel"')
+    fab_pos = html.index('id="assistant-fab"')
+    assert panel_pos < fab_pos
+
+
+def test_js_indica_pensando_y_sin_svg_de_cerebro() -> None:
+    js = (REPO_ROOT / "app" / "web" / "static" / "js" / "asistente.js").read_text(encoding="utf-8")
+    assert "Pensando..." in js
+    assert "M9.5 3.2" not in js
+    assert "M12.9 4.8" in js

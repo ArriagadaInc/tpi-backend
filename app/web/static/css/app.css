@@ -5969,27 +5969,12 @@ input[type="time"]::-webkit-date-and-time-value {
   box-shadow: var(--ring);
 }
 
-.assistant-fab-icon {
+/* Silueta solida del mayordomo (Variante A): fill heredado, sin fill:none ni stroke. */
+.assistant-butler-icon {
+  display: block;
   width: 26px;
   height: 26px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Destello sutil del icono de cerebro. */
-.assistant-fab::before {
-  content: "";
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--on-accent);
-  animation: assistant-twinkle 2s var(--ease) infinite;
+  fill: currentColor;
 }
 
 .assistant-panel {
@@ -6021,6 +6006,28 @@ input[type="time"]::-webkit-date-and-time-value {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+.assistant-header-name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.assistant-header-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.assistant-header-badge .assistant-butler-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .assistant-header-kicker {
@@ -6125,6 +6132,7 @@ input[type="time"]::-webkit-date-and-time-value {
   border-radius: var(--radius-control);
   font-size: var(--text-md);
   line-height: 1.45;
+  white-space: pre-line;
   word-break: break-word;
 }
 
@@ -6208,21 +6216,30 @@ input[type="time"]::-webkit-date-and-time-value {
   background: var(--accent-strong-hover);
 }
 
-/* Estado «pensando»: cerebro palpitante + halo concéntrico suave (CSS puro). */
+/* Estado «pensando»: mayordomo palpitante + halo y texto visible (CSS puro). */
 .assistant-thinking {
   position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
-  animation: assistant-brain-pulse 1.4s var(--ease) infinite;
+  color: var(--accent);
+  font-size: var(--text-sm);
 }
 
-.assistant-thinking::after {
+.assistant-thinking-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  animation: assistant-thinking-pulse 1.4s var(--ease) infinite;
+}
+
+.assistant-thinking-icon::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -6231,17 +6248,7 @@ input[type="time"]::-webkit-date-and-time-value {
   animation: assistant-halo 1.4s var(--ease) infinite;
 }
 
-.assistant-brain-icon {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-@keyframes assistant-brain-pulse {
+@keyframes assistant-thinking-pulse {
   0%,
   100% {
     transform: scale(1);
@@ -6262,20 +6269,9 @@ input[type="time"]::-webkit-date-and-time-value {
   }
 }
 
-@keyframes assistant-twinkle {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .assistant-fab::before,
-  .assistant-thinking,
-  .assistant-thinking::after {
+  .assistant-thinking-icon,
+  .assistant-thinking-icon::after {
     animation: none;
   }
 }
