@@ -32,6 +32,49 @@
           </span>
         </div>
       </div>
+
+      {% if funnel_timeline %}
+        <div class="lead-funnel" aria-label="Recorrido del lead">
+          <div class="lead-funnel-head">
+            <h3 class="lead-funnel-title">Recorrido del lead</h3>
+            <span class="lead-funnel-total">{{ funnel_timeline.resumen }}</span>
+          </div>
+          <ol class="funnel-stepper">
+            {% for stage in funnel_timeline.stages %}
+              <li class="funnel-step funnel-step-{{ stage.visual }}"{% if stage.visual == 'current' %} aria-current="step"{% endif %}>
+                <span class="funnel-step-node" aria-hidden="true">
+                  {% if stage.visual == 'completed' %}
+                    <svg class="icon funnel-node-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>
+                  {% elif stage.visual == 'current' %}
+                    <svg class="icon funnel-node-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="5"/></svg>
+                  {% endif %}
+                </span>
+                <span class="funnel-step-body">
+                  <span class="funnel-step-label">{{ stage.label }}</span>
+                  <span class="funnel-step-sub">
+                    {%- if stage.fecha_corta %}{{ stage.fecha_corta }}{% else %}—{% endif -%}
+                    {%- if stage.duracion_label %} · {{ stage.duracion_label }}{% endif -%}
+                  </span>
+                </span>
+              </li>
+            {% endfor %}
+            {% if funnel_timeline.perdido %}
+              <li class="funnel-step funnel-step-lost" aria-current="step">
+                <span class="funnel-step-node funnel-step-node-lost" aria-hidden="true">
+                  <svg class="icon funnel-node-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </span>
+                <span class="funnel-step-body">
+                  <span class="funnel-step-label">Perdido</span>
+                  <span class="funnel-step-sub">
+                    {%- if funnel_timeline.perdido.fecha_corta %}{{ funnel_timeline.perdido.fecha_corta }}{% else %}—{% endif -%}
+                    {%- if funnel_timeline.perdido.motivo %} · {{ funnel_timeline.perdido.motivo }}{% endif -%}
+                  </span>
+                </span>
+              </li>
+            {% endif %}
+          </ol>
+        </div>
+      {% endif %}
     </section>
 
     {% include "simulador_panel.html" %}

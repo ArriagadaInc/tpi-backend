@@ -257,7 +257,10 @@ def test_web_status_update_rejects_direct_transition_to_asignado(
         assert denied.status_code == 400
         assert "No fue posible actualizar el estado" in denied.text
         refreshed = web_client.get(f"/leads/{response.id_lead}")
-        assert "Asignado" not in refreshed.text
+        # El lead sigue en «nuevo»: la insignia de estado actual lo confirma. El
+        # bloque «Recorrido del lead» también muestra «Asignado» como etapa futura,
+        # por lo que no se puede afirmar la ausencia literal de la palabra.
+        assert 'class="badge-status badge-nuevo"' in refreshed.text
     finally:
         _cleanup(response.id_lead)
 

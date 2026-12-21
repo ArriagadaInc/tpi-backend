@@ -52,6 +52,7 @@ from app.models.lead_state import LeadStateConflictError
 from app.services.xlsx_export import ExportLimitExceededError
 from app.web.agenda_presentation import build_lead_agenda_context, resolve_agenda_service
 from app.web.dependencies import build_service_for_web, resolve_estudio_pension_service
+from app.web.lead_funnel_timeline import build_lead_funnel_timeline
 from app.web.presentation import (
     build_study_timeline_items,
     build_timeline_items,
@@ -842,6 +843,27 @@ def _build_detail_timeline(
     return timeline_items
 
 
+def _build_lead_funnel_timeline_context(
+    selected_lead: Any, timeline_items: list[dict[str, Any]]
+) -> Any:
+    """Recorrido del lead (CRM-EMBUDO-5-LINEA-TIEMPO) sin consultas nuevas a BD.
+
+    Reutiliza los eventos de historial ya presentes en ``timeline_items`` (asignaciones
+    y cambios de estado) y el ``fecha_ingreso``/``created_at`` del lead ya leído.
+    """
+    if selected_lead is None:
+        return None
+    return build_lead_funnel_timeline(
+        estado_lead=selected_lead.get("estado_lead"),
+        motivo_perdida=selected_lead.get("motivo_perdida"),
+        fecha_ingreso=selected_lead.get("fecha_ingreso"),
+        created_at=selected_lead.get("created_at"),
+        history_events=[
+            item for item in timeline_items if item.get("kind") in ("event", "state_change")
+        ],
+    )
+
+
 def _resolve_detail_context(
     request: Request,
     lead_id: str,
@@ -876,6 +898,8 @@ def _resolve_detail_context(
         estudios_error,
     )
 
+    funnel_timeline = _build_lead_funnel_timeline_context(selected_lead, timeline_items)
+
     app_settings = getattr(request.app.state, "settings", None)
     cutover = getattr(app_settings, "lead_state_history_cutover", None)
     context = {
@@ -901,6 +925,7 @@ def _resolve_detail_context(
         ),
         "comment_view": parsed_comments,
         "timeline_items": timeline_items,
+        "funnel_timeline": funnel_timeline,
         "estudios_pension": estudios_pension,
         "estudios_error": estudios_error,
         "state_history_cutover_notice": state_history_cutover_notice(cutover),

@@ -654,6 +654,184 @@ select:focus {
   color: var(--border);
 }
 
+/* Recorrido del lead (CRM-EMBUDO-5-LINEA-TIEMPO): stepper de los 7 estados
+   progresivos dentro de la tarjeta de identidad. Solo tokens del sistema. */
+.lead-funnel {
+  flex-basis: 100%;
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.lead-funnel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.lead-funnel-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.lead-funnel-total {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.funnel-stepper {
+  display: flex;
+  align-items: flex-start;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  margin-top: var(--space-4);
+}
+
+.funnel-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+}
+
+.funnel-step:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--border);
+}
+
+.funnel-step-completed::before,
+.funnel-step-current::before {
+  background: var(--accent);
+}
+
+.funnel-step-node {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  color: var(--muted);
+}
+
+.funnel-step-completed .funnel-step-node,
+.funnel-step-current .funnel-step-node {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.funnel-step-current .funnel-step-node {
+  box-shadow: var(--ring);
+}
+
+.funnel-step-lost .funnel-step-node {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-accent);
+}
+
+.funnel-node-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.funnel-step-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.funnel-step-label {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.funnel-step-current .funnel-step-label {
+  font-weight: var(--weight-bold);
+}
+
+.funnel-step-future .funnel-step-label {
+  color: var(--muted);
+}
+
+.funnel-step-sub {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.funnel-step-current .funnel-step-sub {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-radius: var(--radius-pill);
+  padding: 2px var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+@media (max-width: 800px) {
+  .funnel-stepper {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .funnel-step {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-3);
+    text-align: left;
+    padding-bottom: var(--space-4);
+  }
+
+  .funnel-step:last-child {
+    padding-bottom: 0;
+  }
+
+  .funnel-step:not(:first-child)::before {
+    content: none;
+  }
+
+  .funnel-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 22px;
+    bottom: 0;
+    width: 2px;
+    background: var(--border);
+  }
+
+  .funnel-step-completed::after {
+    background: var(--accent);
+  }
+
+  .funnel-step-body {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
 .lead-hero-actions {
   display: flex;
   align-items: center;
