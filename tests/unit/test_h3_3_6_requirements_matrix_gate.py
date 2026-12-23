@@ -44,7 +44,7 @@ _EXPECTED_FIELDS = [
     "saldo_afp",
     "comentarios",
     "estado_lead",
-    "created_at",
+    "fecha_ingreso",
     "id_asesor",
     "asesor_nombre",
 ]

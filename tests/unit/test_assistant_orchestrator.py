@@ -11,7 +11,7 @@ import json
 from pydantic import SecretStr
 
 from app.config import Settings
-from app.services.assistant.orchestrator import AssistantOrchestrator
+from app.services.assistant.orchestrator import AssistantOrchestrator, _collect_lead_ids
 from app.services.assistant.transport import HttpResponse
 
 _JSON = {"content-type": "application/json"}
@@ -288,3 +288,103 @@ def test_system_prompt_demo_solo_cuando_demo_habilitado() -> None:
     content_real = llm_real.calls[0]["messages"][0]["content"]
     assert "demostración" not in content_real
     assert "(oculto)" in content_real
+
+
+def test_system_prompt_pide_id_lead_completo_sin_abreviar() -> None:
+    llm = _FakeLlmTransport([_text_response("ok")])
+    AssistantOrchestrator(_settings(), transport=_FakeMcpTransport(), llm_transport=llm).ask("hola")
+
+    content = llm.calls[0]["messages"][0]["content"]
+    assert "id_lead completo y sin abreviar" in content
+
+
+# --------------------------------------------------------------------------- #
+# AC-3: lead_ids desde los resultados JSON de las herramientas
+# --------------------------------------------------------------------------- #
+
+_LEAD_A = "11111111-2222-4333-8444-555555555555"
+_LEAD_B = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+
+
+def _json_mcp(result_payload: dict) -> _FakeMcpTransport:
+    class _JsonMcpTransport(_FakeMcpTransport):
+        def request(self, method, url, *, headers=None, body=None, timeout=20.0):
+            payload = json.loads(body)
+            if payload.get("method") == "tools/call":
+                return HttpResponse(
+                    200,
+                    _JSON,
+                    json.dumps(
+                        {"jsonrpc": "2.0", "id": payload.get("id"), "result": result_payload}
+                    ).encode(),
+                )
+            return super().request(method, url, headers=headers, body=body, timeout=timeout)
+
+    return _JsonMcpTransport()
+
+
+def test_orquestador_recoge_lead_ids_desde_resultado_json() -> None:
+    payload = {
+        "content": [
+            {
+                "type": "text",
+                "text": json.dumps(
+                    {
+                        "leads": [
+                            {"id_lead": _LEAD_A, "id_asesor": "asesor-x"},
+                            {"id_lead": _LEAD_B},
+                            {"id_usuario": "usuario-y"},
+                        ]
+                    }
+                ),
+            }
+        ],
+        "isError": False,
+    }
+    llm = _FakeLlmTransport([_tool_call_response("listar_leads"), _text_response("ok")])
+    orchestrator = AssistantOrchestrator(
+        _settings(), transport=_json_mcp(payload), llm_transport=llm
+    )
+
+    result = orchestrator.ask("¿cuáles leads?")
+
+    assert set(result["lead_ids"]) == {_LEAD_A, _LEAD_B}
+    assert result["tools_used"] == ["listar_leads"]
+
+
+def test_lead_ids_vacio_para_resultado_no_json() -> None:
+    # Las herramientas demo devuelven texto plano (no JSON): se ignoran.
+    llm = _FakeLlmTransport([_tool_call_response("resumen_demo_embudo"), _text_response("ok")])
+    orchestrator = AssistantOrchestrator(
+        _settings(), transport=_FakeMcpTransport(), llm_transport=llm
+    )
+
+    result = orchestrator.ask("¿cómo va el embudo?")
+
+    assert result["lead_ids"] == []
+
+
+def test_lead_ids_vacio_en_respuesta_degradada() -> None:
+    settings = _settings(ASSISTANT_LLM_API_KEY=None)
+    result = AssistantOrchestrator(settings).ask("hola")
+    assert result["lead_ids"] == []
+
+
+def test_collect_lead_ids_ignora_otros_ids_y_deduplica() -> None:
+    value = {
+        "rows": [
+            {"id_lead": _LEAD_A, "id_asesor": "x", "id_usuario": "y"},
+            {"id_lead": _LEAD_A},
+            {"id_lead": "no-es-uuid"},
+            {"id_lead": 123},
+        ],
+        "content": [{"type": "text", "text": json.dumps({"id_lead": _LEAD_B})}],
+        "texto_plano": "id_lead: aaaa-bbbb-cccc-dddd-eeee",
+    }
+
+    assert _collect_lead_ids(value) == [_LEAD_A, _LEAD_B]
+
+
+def test_collect_lead_ids_limite_500() -> None:
+    ids = [f"00000000-0000-4000-8000-{i:012d}" for i in range(600)]
+    assert _collect_lead_ids({"leads": [{"id_lead": value} for value in ids]}) == ids[:500]

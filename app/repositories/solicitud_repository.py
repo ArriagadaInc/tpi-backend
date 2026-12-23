@@ -181,21 +181,21 @@ def _crm_equality_filter(column: str, value: UUID | None) -> tuple[str, list[Any
 
 
 def _crm_date_from_filter(date_from: datetime | date | None) -> tuple[str, list[Any]] | None:
-    """Cota inferior inclusiva de ``l.created_at`` (dia completo en UTC)."""
+    """Cota inferior inclusiva de ``l.fecha_ingreso`` (dia completo)."""
     if not date_from:
         return None
     if isinstance(date_from, date) and not isinstance(date_from, datetime):
         date_from = datetime.combine(date_from, time.min, tzinfo=UTC)
-    return "l.created_at >= %s", [date_from]
+    return "l.fecha_ingreso >= %s", [date_from]
 
 
 def _crm_date_to_filter(date_to: datetime | date | None) -> tuple[str, list[Any]] | None:
-    """Cota superior inclusiva de ``l.created_at`` (fin de dia en UTC)."""
+    """Cota superior inclusiva de ``l.fecha_ingreso`` (fin de dia)."""
     if not date_to:
         return None
     if isinstance(date_to, date) and not isinstance(date_to, datetime):
         date_to = datetime.combine(date_to, time.max, tzinfo=UTC)
-    return "l.created_at <= %s", [date_to]
+    return "l.fecha_ingreso <= %s", [date_to]
 
 
 def _crm_asesor_filter(asesor_id: UUID | None) -> tuple[str, list[Any]] | None:
@@ -371,7 +371,7 @@ class SolicitudRepository:
     )
 
     _CRM_SORT_COLUMNS = {
-        "created_at": "l.created_at",
+        "created_at": "l.fecha_ingreso",
         "nombre_completo": "LOWER(p.nombre_completo)",
         "rut": "p.rut",
         "edad": "p.fecha_nacimiento",
@@ -492,7 +492,8 @@ class SolicitudRepository:
         - ``rut``: orden numerico por el numero base del RUT (desempate por ``p.rut``).
         - ``edad``: descendente = mayor edad primero (fecha_nacimiento ASC NULLS LAST),
           ascendente = menor edad primero (fecha_nacimiento DESC NULLS LAST).
-        - cualquier otra clave cae a ``created_at`` (default).
+        - ``created_at`` (clave «Más recientes», por defecto) y cualquier otra clave
+          desconocida ordenan por ``l.fecha_ingreso`` (CRM-ASISTENTE-MCP-4-ENLACES, AC-2).
         """
         key = (sort_by or "created_at").strip()
         direction = "ASC" if sort_direction.strip().lower() == "asc" else "DESC"
@@ -508,7 +509,7 @@ class SolicitudRepository:
             if direction == "ASC":
                 return "p.fecha_nacimiento DESC NULLS LAST"
             return "p.fecha_nacimiento ASC NULLS LAST"
-        column = cls._CRM_SORT_COLUMNS.get(key, "l.created_at")
+        column = cls._CRM_SORT_COLUMNS.get(key, "l.fecha_ingreso")
         return f"{column} {direction}"
 
     @staticmethod

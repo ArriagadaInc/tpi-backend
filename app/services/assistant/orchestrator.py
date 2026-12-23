@@ -10,6 +10,7 @@ la fuga de secretos.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -42,8 +43,61 @@ _SYSTEM_PROMPT_DEMO = (
 
 _SYSTEM_PROMPT_OCULTO = (
     "Si el resultado de una herramienta muestra un cliente como «(oculto)», no inventes su "
-    "nombre ni sus datos: cita su id_lead y remite a la ficha del lead."
+    "nombre ni sus datos: cita su id_lead y remite a la ficha del lead. Cuando cites un lead, "
+    "escribe siempre su id_lead completo y sin abreviar."
 )
+
+# Forma canonica de un id_lead (UUID con guiones) y limite de identificadores por
+# respuesta. Los identificadores se recogen de los resultados JSON de las herramientas
+# y se entregan sin nombres ni otros datos del lead (CRM-ASISTENTE-MCP-4-ENLACES, AC-3).
+_ID_LEAD_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+_LEAD_IDS_LIMIT = 500
+
+
+def _collect_lead_ids(value: Any) -> list[str]:
+    """Recoge ``id_lead`` con forma de UUID de un resultado JSON (en profundidad).
+
+    Solo la clave ``id_lead`` entra (nunca ``id_asesor``/``id_usuario``), sin
+    repetidos y con un maximo de ``_LEAD_IDS_LIMIT``. Un valor que no sea JSON se
+    ignora; una cadena que no sea un documento JSON tampoco se recorre.
+    """
+    collected: dict[str, None] = {}
+
+    def _walk(node: Any) -> None:
+        if len(collected) >= _LEAD_IDS_LIMIT:
+            return
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if key == "id_lead" and isinstance(child, str) and _ID_LEAD_RE.fullmatch(child):
+                    collected.setdefault(child, None)
+                else:
+                    _walk(child)
+        elif isinstance(node, list):
+            for child in node:
+                _walk(child)
+        elif isinstance(node, str):
+            stripped = node.strip()
+            if stripped.startswith("{") or stripped.startswith("["):
+                try:
+                    parsed = json.loads(stripped)
+                except json.JSONDecodeError:
+                    return
+                if isinstance(parsed, (dict, list)):
+                    _walk(parsed)
+
+    _walk(value)
+    return list(collected)
+
+
+def _extend_lead_ids(target: list[str], found: list[str]) -> None:
+    """Anexa identificadores nuevos a ``target`` respetando el limite global."""
+    for value in found:
+        if value not in target:
+            target.append(value)
+            if len(target) >= _LEAD_IDS_LIMIT:
+                return
 
 
 def _fecha_hoy_santiago() -> str:
@@ -90,7 +144,7 @@ class AssistantOrchestrator:
         history: list[dict[str, Any]] | None = None,
         role: str | None = None,
     ) -> dict[str, Any]:
-        """Responde una pregunta; devuelve ``{reply, tools_used, demo_mode}``."""
+        """Responde una pregunta; devuelve ``{reply, tools_used, demo_mode, lead_ids}``."""
         cleaned_message = (message or "").strip()
         cleaned_history = self._sanitize_history(history)
         api_key = self._api_key()
@@ -142,6 +196,7 @@ class AssistantOrchestrator:
             {"role": "user", "content": message},
         ]
         tools_used: list[str] = []
+        lead_ids: list[str] = []
 
         for _ in range(settings.assistant_max_tool_rounds):
             data = llm.chat(messages, tools=tool_specs or None)
@@ -156,10 +211,13 @@ class AssistantOrchestrator:
                     "reply": _message_text(assistant_message),
                     "tools_used": tools_used,
                     "demo_mode": settings.assistant_demo_mcp_enabled,
+                    "lead_ids": lead_ids,
                 }
 
             for call in tool_calls:
-                messages.append(self._execute_tool(mcp, call, tools_used))
+                tool_message, found_ids = self._execute_tool(mcp, call, tools_used)
+                messages.append(tool_message)
+                _extend_lead_ids(lead_ids, found_ids)
 
         # Se agotaron las rondas de herramientas: pedir una respuesta final sin tools.
         final_message = _extract_assistant_message(llm.chat(messages))
@@ -168,22 +226,28 @@ class AssistantOrchestrator:
             "reply": reply,
             "tools_used": tools_used,
             "demo_mode": settings.assistant_demo_mcp_enabled,
+            "lead_ids": lead_ids,
         }
 
     def _execute_tool(
         self, mcp: McpStreamableHttpClient, call: Any, tools_used: list[str]
-    ) -> dict[str, Any]:
+    ) -> tuple[dict[str, Any], list[str]]:
         name = _tool_call_name(call)
         call_id = _tool_call_id(call)
         if not name:
-            return {"role": "tool", "tool_call_id": call_id, "content": "Herramienta inválida."}
+            return (
+                {"role": "tool", "tool_call_id": call_id, "content": "Herramienta inválida."},
+                [],
+            )
         try:
             result = mcp.call_tool(name, _tool_call_arguments(call))
             tools_used.append(name)
             text = _tool_result_text(result)
+            lead_ids = _collect_lead_ids(result)
         except McpError:
             text = "La herramienta no pudo ejecutarse."
-        return {"role": "tool", "tool_call_id": call_id, "content": text}
+            lead_ids = []
+        return {"role": "tool", "tool_call_id": call_id, "content": text}, lead_ids
 
     def _api_key(self) -> str | None:
         secret = self._settings.assistant_llm_api_key
@@ -197,6 +261,7 @@ class AssistantOrchestrator:
             "reply": sanitize_plain_text_reply(reason),
             "tools_used": [],
             "demo_mode": self._settings.assistant_demo_mcp_enabled,
+            "lead_ids": [],
         }
 
     @staticmethod

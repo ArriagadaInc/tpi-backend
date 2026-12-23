@@ -82,7 +82,7 @@ EXPORT_COLUMNS: tuple[ExportColumn, ...] = (
     ExportColumn("saldo_afp", "Saldo AFP (CLP)", _NUMBER, "#,##0"),
     ExportColumn("comentarios", "Comentarios", _TEXT),
     ExportColumn("estado_lead", "Estado", _TEXT),
-    ExportColumn("created_at", "Fecha Ingreso", _DATE, "dd/mm/yyyy"),
+    ExportColumn("fecha_ingreso", "Fecha Ingreso", _DATE, "dd/mm/yyyy"),
     ExportColumn("id_asesor", "ID Asesor", _TEXT),
     ExportColumn("asesor_nombre", "Asesor", _TEXT),
 )
@@ -99,7 +99,7 @@ _COLUMN_WIDTHS: dict[str, int] = {
     "saldo_afp": 16,
     "comentarios": 40,
     "estado_lead": 16,
-    "created_at": 14,
+    "fecha_ingreso": 14,
     "id_asesor": 38,
     "asesor_nombre": 24,
 }

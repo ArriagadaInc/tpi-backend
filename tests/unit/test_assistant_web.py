@@ -138,7 +138,7 @@ def test_preguntar_con_csrf_devuelve_json_estructurado() -> None:
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert set(body) == {"reply", "tools_used", "demo_mode"}
+    assert set(body) == {"reply", "tools_used", "demo_mode", "lead_ids"}
     assert "sk-" not in json.dumps(body)
     assert "127.0.0.1" not in json.dumps(body)
 
@@ -319,3 +319,52 @@ def test_js_indica_pensando_y_sin_svg_de_cerebro() -> None:
     assert "Pensando..." in js
     assert "M9.5 3.2" not in js
     assert "M12.9 4.8" in js
+
+
+def test_preguntar_propaga_lead_ids_del_orquestador(monkeypatch) -> None:
+    from app.web.routes import asistente as asistente_mod
+
+    client = _client("ceo")
+    _login(client)
+
+    lead_id = "11111111-2222-4333-8444-555555555555"
+
+    class _LeadsOrchestrator:
+        def __init__(self, settings) -> None:
+            pass
+
+        def ask(self, message, history=None, role=None):
+            return {
+                "reply": "Ver lead 11111111",
+                "tools_used": ["listar_leads"],
+                "demo_mode": False,
+                "lead_ids": [lead_id],
+            }
+
+    monkeypatch.setattr(asistente_mod, "AssistantOrchestrator", _LeadsOrchestrator)
+
+    token = _csrf(client)
+    resp = client.post(
+        "/asistente/preguntar",
+        json={"mensaje": "¿cuáles leads?", "csrf_token": token},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["lead_ids"] == [lead_id]
+
+
+def test_widget_enlaza_lead_ids_en_respuestas_del_asistente() -> None:
+    js = (REPO_ROOT / "app" / "web" / "static" / "js" / "asistente.js").read_text(encoding="utf-8")
+
+    # El enlace se arma con createElement/textContent (sin innerHTML) y abre la ficha
+    # en otra pestaña sin opener.
+    assert 'link.className = "assistant-lead-link"' in js
+    assert 'link.href = "/leads/" + id' in js
+    assert 'link.target = "_blank"' in js
+    assert 'link.rel = "noopener"' in js
+    assert '"Ver lead " + id.slice(0, 8)' in js
+    # Solo las respuestas del asistente se enlazan; los mensajes del usuario van como texto.
+    assert 'if (role === "assistant")' in js
+    assert "bubble.textContent = text;" in js
+    # «Limpiar conversación» olvida los identificadores acumulados.
+    assert "leadIds = [];" in js
+    assert "leadIds.indexOf(id) === -1" in js

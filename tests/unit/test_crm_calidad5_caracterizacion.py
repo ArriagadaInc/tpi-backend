@@ -126,7 +126,7 @@ def _d(day: int) -> date:
         ),
         pytest.param(
             {"date_from": _d(1), "date_to": _d(30)},
-            "WHERE l.created_at >= %s AND l.created_at <= %s",
+            "WHERE l.fecha_ingreso >= %s AND l.fecha_ingreso <= %s",
             [
                 datetime.combine(_d(1), time.min, tzinfo=UTC),
                 datetime.combine(_d(30), time.max, tzinfo=UTC),
@@ -211,8 +211,8 @@ def test_build_crm_query_filters_combina_todos_los_filtros_en_orden() -> None:
         "l.afp_id = %s",
         "l.genero_id = %s",
         "l.estado_civil_id = %s",
-        "l.created_at >= %s",
-        "l.created_at <= %s",
+        "l.fecha_ingreso >= %s",
+        "l.fecha_ingreso <= %s",
         _EXISTS_ASESOR_FRAGMENT,
         "LOWER(TRIM(l.origen_lead)) = LOWER(%s)",
         "LOWER(TRIM(l.fuente_actual)) = LOWER(%s)",
@@ -249,16 +249,16 @@ def _rut_order(direction: str) -> str:
 @pytest.mark.parametrize(
     ("sort_by", "direction", "expected"),
     [
-        pytest.param(None, "desc", "l.created_at DESC", id="default_completo"),
-        pytest.param("", "desc", "l.created_at DESC", id="vacio_cae_a_default"),
-        pytest.param("created_at", "desc", "l.created_at DESC", id="created_at"),
+        pytest.param(None, "desc", "l.fecha_ingreso DESC", id="default_completo"),
+        pytest.param("", "desc", "l.fecha_ingreso DESC", id="vacio_cae_a_default"),
+        pytest.param("created_at", "desc", "l.fecha_ingreso DESC", id="created_at"),
         pytest.param("rut", "asc", _rut_order("ASC"), id="rut_asc"),
         pytest.param("rut", "ASC", _rut_order("ASC"), id="rut_asc_mayusculas"),
         pytest.param("rut", "bogus", _rut_order("DESC"), id="direccion_invalida_desc"),
         pytest.param("nombre_completo", "asc", "LOWER(p.nombre_completo) ASC", id="nombre"),
         pytest.param("edad", "desc", "p.fecha_nacimiento ASC NULLS LAST", id="edad_desc"),
         pytest.param("edad", "asc", "p.fecha_nacimiento DESC NULLS LAST", id="edad_asc"),
-        pytest.param("columna_inexistente", "asc", "l.created_at ASC", id="desconocida"),
+        pytest.param("columna_inexistente", "asc", "l.fecha_ingreso ASC", id="desconocida"),
     ],
 )
 def test_normalize_crm_sort_lista_blanca_y_default(

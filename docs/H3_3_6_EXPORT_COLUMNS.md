@@ -20,7 +20,7 @@ que usa el tablero `/leads`), **no** sobre nombres asumidos:
 - Campos expuestos por esa consulta:
   `id_lead, id_persona, rut, nombre_completo, email, telefono, genero_id, genero,
   estado_civil_id, estado_civil, afp_id, afp, saldo_afp, comentarios, estado_lead,
-  created_at, id_asesor, asesor_nombre`.
+  created_at, fecha_ingreso, id_asesor, asesor_nombre`.
 - Visibilidad PII para CEO/CTO: `SolicitudService.can_view_full_pii` (ceo/cto ven
   PII completa; el resto no accede a la exportación por RBAC, ver F2).
 
@@ -44,7 +44,7 @@ detalle (`fecha_nacimiento`, consentimientos, `asignado_por`, `estado_asignacion
 | 9 | `saldo_afp` | `Saldo AFP (CLP)` | número | `#,##0` (CLP, sin decimales) | Información previsional/comercial |
 | 10 | `comentarios` | `Comentarios` | texto | texto | Información comercial |
 | 11 | `estado_lead` | `Estado` | texto | texto | Fecha y estado |
-| 12 | `created_at` | `Fecha Ingreso` | fecha | `dd/mm/yyyy` | Fecha y estado |
+| 12 | `fecha_ingreso` | `Fecha Ingreso` | fecha | `dd/mm/yyyy` | Fecha y estado |
 | 13 | `id_asesor` | `ID Asesor` | texto (UUID) | texto | Asignación actual / asesor |
 | 14 | `asesor_nombre` | `Asesor` | texto | texto | Asignación actual / asesor |
 
@@ -68,7 +68,7 @@ detalle (`fecha_nacimiento`, consentimientos, `asignado_por`, `estado_asignacion
   iterada en orden; jamás se itera sobre las claves de la fila de BD.
 - **Números**: `saldo_afp` se escribe como celda numérica nativa con formato
   `#,##0`. Nunca se neutraliza un número.
-- **Fechas**: `created_at` se escribe como celda de fecha nativa (`datetime`) con
+- **Fechas**: `fecha_ingreso` se escribe como celda de fecha nativa (`datetime`) con
   formato `dd/mm/yyyy`. Nunca se neutraliza una fecha.
 - **Zona horaria de fechas**: Excel no soporta datetimes con zona horaria. Un
   `TIMESTAMPTZ` (datetime *aware*) se convierte a `America/Santiago`
