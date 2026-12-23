@@ -209,7 +209,7 @@ class Settings(BaseSettings):
     assistant_llm_base_url: str = Field(
         default="https://api.deepseek.com", alias="ASSISTANT_LLM_BASE_URL"
     )
-    assistant_llm_model: str = Field(default="deepseek-chat", alias="ASSISTANT_LLM_MODEL")
+    assistant_llm_model: str = Field(default="deepseek-flash", alias="ASSISTANT_LLM_MODEL")
     assistant_mcp_url: str = Field(
         default="http://127.0.0.1:8501/internal/mcp-demo", alias="ASSISTANT_MCP_URL"
     )

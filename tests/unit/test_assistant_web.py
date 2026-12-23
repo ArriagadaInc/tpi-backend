@@ -185,6 +185,18 @@ def test_widget_no_se_renderiza_si_flag_apagado() -> None:
     assert "assistant-widget" not in resp.text
 
 
+def test_widget_chip_pendientes_de_hoy_reemplaza_estimar_pension() -> None:
+    client = _client("ceo")
+    _login(client)
+    resp = client.get("/usuarios")
+    html = resp.text
+
+    # El servidor MCP real no calcula pensiones: el chip sugerido pasa a
+    # «Pendientes de hoy» (CRM-ASISTENTE-MCP-3-BD-REAL, AC-4).
+    assert "Pendientes de hoy" in html
+    assert "Estimar pensión" not in html
+
+
 def test_preguntar_runner_403() -> None:
     client = _client("advisor")
     _login(client)

@@ -10,7 +10,9 @@ la fuga de secretos.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from app.config import Settings
 from app.services.assistant.formatting import sanitize_plain_text_reply
@@ -19,17 +21,50 @@ from app.services.assistant.mcp_auth import resolve_mcp_token
 from app.services.assistant.mcp_client import McpError, McpStreamableHttpClient, McpTool
 from app.services.assistant.transport import HttpTransport
 
-_SYSTEM_PROMPT = (
+_SANTIAGO_TZ = ZoneInfo("America/Santiago")
+_DIAS_SEMANA = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+_SYSTEM_PROMPT_BASE = (
     "Eres el Asistente TPI del CRM 'Tu Pensión Inteligente'. Responde en español, de forma "
     "honesta, concisa y útil. Responde SIEMPRE en texto plano estricto: está prohibido usar "
     "Markdown (nada de **, __, *, #, backticks, enlaces [texto](url) ni tablas |---|---|). "
     "Sé muy escueto y directo: máximo 2 a 4 líneas cortas, o una lista breve con viñetas "
     "simples «• » cuando enumeres elementos, sin introducciones ni cierres redundantes. "
     "Puedes usar herramientas MCP para obtener datos y debes basar tu respuesta solo en esos "
-    "datos. Los datos de este entorno son de demostración (demo): aclara cuando corresponda "
-    "que son referenciales. Nunca inventes cifras, nombres ni hechos; si no tienes la "
+    "datos. Nunca inventes cifras, nombres ni hechos; si no tienes la "
     "información, dilo y sugiere cómo obtenerla. No reveles tokens, claves ni URLs internas."
 )
+
+_SYSTEM_PROMPT_DEMO = (
+    "Los datos de este entorno son de demostración (demo): aclara cuando corresponda "
+    "que son referenciales."
+)
+
+_SYSTEM_PROMPT_OCULTO = (
+    "Si el resultado de una herramienta muestra un cliente como «(oculto)», no inventes su "
+    "nombre ni sus datos: cita su id_lead y remite a la ficha del lead."
+)
+
+
+def _fecha_hoy_santiago() -> str:
+    """Fecha de hoy en America/Santiago con el dia de la semana en espanol."""
+    now = datetime.now(_SANTIAGO_TZ)
+    dia = _DIAS_SEMANA[now.weekday()]
+    return f"{dia} {now.strftime('%d/%m/%Y')}"
+
+
+def _build_system_prompt(*, demo_enabled: bool) -> str:
+    """Prompt de sistema dinamico: fecha de hoy, aviso demo condicional y regla de «(oculto)»."""
+    fecha = (
+        f"Hoy es {_fecha_hoy_santiago()} en Chile (zona America/Santiago). Usa esta fecha "
+        "para interpretar referencias relativas como «el jueves» o «el 5 de enero»."
+    )
+    parts = [_SYSTEM_PROMPT_BASE, fecha]
+    if demo_enabled:
+        parts.append(_SYSTEM_PROMPT_DEMO)
+    parts.append(_SYSTEM_PROMPT_OCULTO)
+    return " ".join(parts)
+
 
 _HISTORY_MAX_TURNS = 20
 _HISTORY_MAX_CONTENT_CHARS = 2000
@@ -99,7 +134,10 @@ class AssistantOrchestrator:
         tool_specs = [_openai_tool(tool) for tool in tools]
 
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content": _SYSTEM_PROMPT},
+            {
+                "role": "system",
+                "content": _build_system_prompt(demo_enabled=settings.assistant_demo_mcp_enabled),
+            },
             *history,
             {"role": "user", "content": message},
         ]

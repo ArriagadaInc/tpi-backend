@@ -22,6 +22,36 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-23 - CRM-ASISTENTE-MCP-3-BD-REAL: conectar el asistente al MCP de la base real (loopback) y pasar a deepseek-flash
+
+- Qué se hizo: conectar el asistente del CRM al servidor MCP de solo lectura de la base real (contenedor junto al
+  backoffice, alcanzable solo por loopback) y migrar el modelo por defecto a deepseek-flash, sin cambiar el comportamiento
+  hasta que el humano active las propiedades de Elastic Beanstalk. Clase C acotada: en `deployment/**` solo se tocan
+  `aws/docker-compose.domainlocked.yml` e `iam/tpi-backoffice-dev-ecr-pull.json`; en `docker-compose.yml` solo la línea del modelo.
+- Contenedor MCP (AC-1): se agregó el servicio `mcp` a `deployment/aws/docker-compose.domainlocked.yml` (después de Caddy,
+  antes de `volumes:`): imagen `tpi-dev-mcp` fijada por sha256, `network_mode: "service:backoffice"` (loopback, no alcanzable
+  desde Caddy/API/Internet), `mem_limit: 300m`, variables `TPI_MCP_*` (token y base vía propiedades de EB;
+  `TPI_MCP_DB_USER=tpi_mcp_ro`, `TPI_MCP_MOSTRAR_NOMBRES="0"`) y healthcheck sobre `http://127.0.0.1:8600/health`. No va en
+  `docker-compose.ecr.yml`.
+- IAM y bundle (AC-2): `deployment/iam/tpi-backoffice-dev-ecr-pull.json` suma
+  `arn:aws:ecr:us-east-2:821656895812:repository/tpi-dev-mcp` a `PullOnlyTpiDevImages` (el humano ya lo aplicó en AWS).
+  `deployment/build_eb_ecr_bundle.py` no cambia; el paquete sigue reproducible y `tests/unit/test_domain_locked_bundle.py`
+  actualiza `EXPECTED_BUNDLE_SHA256` y agrega la prueba del servicio `mcp`.
+- Modelo (AC-3): `assistant_llm_model` por defecto pasa a `deepseek-flash` en `app/config/settings.py` y en la línea
+  `ASSISTANT_LLM_MODEL` de `docker-compose.domainlocked.yml` y `docker-compose.yml`. `app/services/assistant/llm_client.py`
+  envía `"thinking": {"type": "disabled"}` (deepseek-flash razona por defecto y con herramientas exigiría devolver
+  `reasoning_content`, que el orquestador descarta con error 400). Pruebas del cliente en
+  `tests/unit/test_assistant_llm_client.py` y `test_assistant_settings.py` actualizada.
+- Orquestador y widget (AC-4): `_SYSTEM_PROMPT` pasa a `_build_system_prompt` dinámico con la fecha de hoy en
+  `America/Santiago` y el día de la semana (calculada en cada consulta), aviso de demo solo si `assistant_demo_mcp_enabled`
+  y regla de «(oculto)» (citar `id_lead` y remitir a la ficha, sin inventar nombres). El chip «Estimar pensión» cambia por
+  «Pendientes de hoy» (el servidor real no calcula pensiones).
+- Pruebas (AC-5): suite completa verde con cobertura ≥ 85 %, ruff/black/mypy/bandit verdes; el BASELINE de
+  `tests/unit/test_quality_gates.py` no crece.
+- Verificación humana (AC-6): queda para el humano en AWS DEV tras el despliegue: definir `TPI_MCP_DB_PASSWORD`,
+  `ASSISTANT_MCP_TOKEN`, `ASSISTANT_MCP_URL=http://127.0.0.1:8600/mcp` y `ASSISTANT_DEMO_MCP_ENABLED=false` y, como Socio o
+  Coordinador, comprobar que las preguntas responden con insignia MCP real, sin nombres/datos de clientes y sin 5xx.
+
 ### 2026-12-21 - CRM-ASISTENTE-MCP-2-AJUSTES: icono de mayordomo (Variante A), respuestas escuetas en texto plano y pulido visual
 
 - Qué se hizo: ajuste de presentación del widget del asistente y del formateo/prompt de texto plano (clase A fast-path), sin

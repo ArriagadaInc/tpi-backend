@@ -13,7 +13,7 @@ def test_defaults_seguros() -> None:
     assert settings.assistant_enabled is False
     assert settings.assistant_llm_api_key is None
     assert settings.assistant_llm_base_url == "https://api.deepseek.com"
-    assert settings.assistant_llm_model == "deepseek-chat"
+    assert settings.assistant_llm_model == "deepseek-flash"
     assert settings.assistant_mcp_url == "http://127.0.0.1:8501/internal/mcp-demo"
     assert settings.assistant_demo_mcp_enabled is True
     assert settings.assistant_allowed_roles_set == {"ceo", "cto", "coordinator"}
