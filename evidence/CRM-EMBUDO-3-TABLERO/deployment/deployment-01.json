@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "kind": "deployment",
+  "task_id": "CRM-EMBUDO-3-TABLERO",
+  "created_at": "2026-12-18T16:35:41Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612181630-deployer-supa9fa9b",
+  "approved_commit": "f4b8909346193b5aace5dba6591cad837c095606",
+  "deployed_commit": "f4b8909346193b5aace5dba6591cad837c095606",
+  "application_version": "h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "update_accepted": true,
+  "result": "success",
+  "started_at": "2026-12-18T16:32:33Z",
+  "finished_at": "2026-12-18T16:33:10Z",
+  "failure_class": null,
+  "previous_version_label": "h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1",
+  "final_state": {
+    "version_label": "h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "observed_at": "2026-12-18T16:35:00Z"
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "application_version_status": "UNPROCESSED",
+    "s3_key": "tpi-backoffice/dev-releases/h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1/6ac7ada97961dfc5b2ea33dd1a4cbb30320748b212cf00cd184d8168ea6ca849.zip",
+    "s3_checksum_sha256_b64": "asetqXlh38Wy6jPdGky7MDIHSLISzwDNGE2BaOpsqEk=",
+    "s3_content_length": 4917,
+    "bundle_sha256": "6ac7ada97961dfc5b2ea33dd1a4cbb30320748b212cf00cd184d8168ea6ca849",
+    "note": "describe-environments tras el cutover: VersionLabel = aprobada. describe-application-versions (preflight inmediato): SourceBundle = key de candidate-01. head-object (preflight inmediato, objeto content-addressed inmutable): ChecksumSHA256 asetqXlh... = candidate-01 y = approval-01. Digests app f2a597e7... y caddy 369d37eb... presentes y ACTIVE en ECR, iguales a candidate-01 y approval-01. No se inspecciono el contenedor en ejecucion: la identidad de imagen se infiere de la cadena."
+  },
+  "preflight": {
+    "at": "2026-12-18T16:30Z",
+    "result": "PASS",
+    "checks": [
+      "sts get-caller-identity: cuenta 821656895812",
+      "environment Ready/Green/Ok con VersionLabel = LKG (h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1), sin update en curso",
+      "AV candidata UNPROCESSED con SourceBundle = key de candidate-01; AV del LKG UNPROCESSED con su SourceBundle",
+      "ECR describe-images: digests app y caddy de la candidata y del LKG presentes (ACTIVE)",
+      "S3 head-object de la candidata: ChecksumSHA256 = candidate-01, 4917 bytes",
+      "CodePipeline tpi-backoffice-dev-promotion: transicion inbound de Promote deshabilitada"
+    ]
+  },
+  "cutover": {
+    "mechanism": "update-environment version-label only via aws_guard, ejecutado por el Deployer",
+    "deployer_update_attempts": 1,
+    "updates_applied": 1,
+    "retries": 0,
+    "option_settings": false,
+    "restart_app_server": false,
+    "rollback_executed": false,
+    "convergence": "exitosa en ~37 s (aceptado 16:32:33Z, instance deployment completed 16:33:04Z, update completed 16:33:10Z, health Ok 16:34:16Z)."
+  },
+  "events": {
+    "levels_observed": [
+      "INFO"
+    ],
+    "errors": 0,
+    "note": "describe-events (ultimos 20): update starting, deploy All at Once a 1 instancia, instance deployment completed successfully, Environment update completed successfully, health Info -> Ok. Sin WARN ni error."
+  },
+  "warnings": [
+    "Conteos de logs (aws-observability) y smoke HTTP corresponden a VERIFYING; no se ejecutaron en DEPLOYING.",
+    "Migracion 014 no verificable por el Deployer; precondicion confirmada por el humano en el Human Gate.",
+    "Aceptacion humana AC-1 a AC-7 en computador y celular sigue pendiente."
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-5-LINEA-TIEMPO",
+  "created_at": "2026-12-21T02:48:03Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612210244-reviewer-sup53e0c0",
+  "reviewed_sha": "9609fb7ad85f735911a8fad026b69a34f13b9cb9",
+  "reviewed_tree": "09445c12cdaf02cabc8e937314a4c8ac11bb2ebe",
+  "pr_number": 227,
+  "ci": {
+    "status": "completed",
+    "conclusion": "success",
+    "run_id": 50715319055,
+    "head_sha": "9609fb7ad85f735911a8fad026b69a34f13b9cb9",
+    "jobs": {
+      "Docker Build": "pass",
+      "Lint & Format": "pass",
+      "Release Tooling Validation": "pass",
+      "Secret Scan": "pass",
+      "Security Audit": "pass",
+      "Tests": "pass"
+    }
+  },
+  "decision": "APPROVED",
+  "checks": [
+    {
+      "name": "AC-1: app/web/templates/lead_detail_panel.html:36-77 (bloque .lead-funnel dentro de section.lead-hero-card, debajo de .lead-identity, con h3 'Recorrido del lead' y resumen a la derecha) + app/web/static/css/app.css:659 (border-top sutil) + tests/unit/test_lead_funnel_timeline_web.py::test_ficha_renderiza_recorrido_del_lead (7 estados en orden)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1 (encabezado intacto, sin botones/rutas/permisos nuevos): diff de lead_detail_panel.html solo agrega el bloque; leads.py solo agrega funnel_timeline al contexto",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/web/lead_funnel_timeline.py:73-117 (dd/mm America/Santiago, '< 1 dia', '1 dia', 'N dias'), :163-193 (completed/current/future, futuras '—'), :86-97 (normalize_crm_state_for_display); routes/leads.py:846-864 reutiliza timeline_items (sin consultas nuevas; solo columna l.fecha_ingreso agregada al SELECT existente de get_solicitud_by_id, solicitud_repository.py:743); tests test_etapa_inicial_nuevo, test_etapa_intermedia_en_seguimiento, test_saltos_de_etapa_se_muestran_sin_fecha, test_retroceso_no_lanza_error_y_usa_primera_entrada, test_alias_historicos_normalizados, test_sin_historial_no_lanza_error",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2 (estilos de nodo): app.css .funnel-step-completed/.funnel-step-current con --accent y check SVG, halo --ring en actual, pill --accent-soft/--accent-strong, futuras con borde --border y texto --muted",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: app/web/lead_funnel_timeline.py:233-249 (frontier por ultima etapa alcanzada, FunnelPerdido con fecha y motivo), lead_detail_panel.html:61-75 (li funnel-step-lost con X), app.css:745 (--danger); tests test_perdida_con_motivo, test_perdida_sin_motivo_ni_fecha, test_ficha_perdida_renderiza_nodo_de_salida",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: render server-side Jinja sin JS; ol/li + aria-current='step' (lead_detail_panel.html:44,62); app.css:793 media (max-width: 800px) vertical; diff sin style=\"\", sin !important ni hex sueltos; tokens usados existen en app.css; test_recorrido_no_introduce_pii_nueva",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: 14 pruebas nuevas verdes localmente (+ test_quality_gates.py verde, BASELINE sin cambios); ruff/black locales verdes; ui_css_audit en el SHA: colores sueltos 64, tamanos 13, radios 11, sombras 6, espaciados 65, important 4, cortes responsive iguales; CI PR #227 verde (Tests con cobertura >= 85, Lint, Security); CHANGELOG.md:23 y docs/BITACORA.md:25 actualizados",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6 (human): codigo que soporta la verificacion visual existe (AC-1..AC-4); comprobacion visual en DEV a 1366/768/375 px claro/oscuro queda para la aceptacion humana tras el despliegue",
+      "result": "PASS"
+    },
+    {
+      "name": "Arquitectura: calculo puro en app/web/lead_funnel_timeline.py sin BD; ruta no accede a BD directo; sin cambios en scripts/sql, app/auth, Dockerfile, deployment, .github ni pyproject",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad/PII: bloque solo muestra etiquetas de estado, fechas cortas y motivo de perdida (ya visible en la ficha); masking y RBAC intactos; sin variables sensibles",
+      "result": "PASS"
+    },
+    {
+      "name": "Migraciones: ninguna (change_class A)",
+      "result": "PASS"
+    },
+    {
+      "name": "Casos borde: estado desconocido, sin historial, retrocesos, saltos, perdido sin fecha/motivo, cerrado terminal sin duracion acumulada",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "minor",
+      "file": "app/web/lead_funnel_timeline.py",
+      "summary": "Tras un retroceso, la etapa actual usa la primera entrada historica a esa etapa (no la reentrada), por lo que la fecha y los dias de la pill pueden incluir el tiempo pasado en etapas posteriores ya revertidas. Decision documentada en test_retroceso_no_lanza_error_y_usa_primera_entrada; no rompe el criterio (tolera retrocesos sin error).",
+      "required_action": "Opcional en una tarea futura: usar la ultima reentrada para la etapa actual."
+    },
+    {
+      "id": "F-2",
+      "severity": "info",
+      "file": "app/web/templates/lead_detail_panel.html",
+      "summary": "El nodo Perdido se agrega al final del stepper (despues de Cerrado) en lugar de insertarse en el punto de salida; el punto de salida se infiere por las etapas completadas. AC-3 admite 'inserta o destaca'; validar la lectura visual en AC-6.",
+      "required_action": "Ninguna; confirmar en la aceptacion humana."
+    },
+    {
+      "id": "F-3",
+      "severity": "info",
+      "file": "app/web/lead_funnel_timeline.py",
+      "summary": "El motivo se normaliza con _normalize_text propio en vez de normalize_motivo_perdida usado en el resto de la ficha; resultado equivalente para texto de negocio.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-4",
+      "severity": "info",
+      "file": "(checkout raiz)",
+      "summary": "El checkout de la raiz de control (bc1cbf0) esta atrasado respecto de origin/main (371e961); la comparacion de ui_css_audit se hizo contra el diff del SHA revisado, no contra el arbol raiz.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Cambio solo de presentacion server-side; rollback version-only al LKG.",
+    "Contraste y armonia visual en tema oscuro y movil solo verificables por el humano en AC-6."
+  ]
+}

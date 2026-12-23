@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-PROD-HARDENING-1",
+  "created_at": "2026-12-21T00:10:50Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612210008-reviewer-sup315b50",
+  "reviewed_sha": "1a59399a1a6790193afc145b7f11e750a838fd71",
+  "reviewed_tree": "a7736953ffdf828ed218d6831c6cbc612bdcd335",
+  "pr_number": 226,
+  "ci": {
+    "status": "PASS",
+    "conclusion": "success",
+    "run_id": 50697843537,
+    "head_sha": "1a59399a1a6790193afc145b7f11e750a838fd71",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-7",
+      "severity": "info",
+      "file": "app/config/settings.py",
+      "summary": "statement_timeout=10000 ms aplica a todas las conexiones del pool (exportaciones XLSX, dashboard). Es lo que pide AC-2; riesgo a observar en el diagnostico de AC-7.",
+      "required_action": "Ninguna; observar en AWS DEV."
+    },
+    {
+      "id": "F-8",
+      "severity": "info",
+      "file": "tests/unit/test_public_api.py",
+      "summary": "La prueba de no espera al publicador cubre un publicador que falla en background (201 sin 500); no se prueba un publicador lento con medicion de tiempo. El patron BackgroundTasks garantiza que corre tras enviar la respuesta.",
+      "required_action": "Ninguna en esta tarea."
+    },
+    {
+      "id": "F-9",
+      "severity": "info",
+      "file": "app/web/submission_idempotency.py",
+      "summary": "El deduplicador vive en memoria por proceso: un reenvio del mismo token que caiga en otro worker/instancia no se deduplica. Aceptable por diseno (token UUID por render) y declarado en supuestos del Developer.",
+      "required_action": "Ninguna; considerar en escalado horizontal."
+    }
+  ],
+  "checks": [
+    {
+      "name": "Rework F-1: app/web/routes/leads.py _comment_append_or_redirect (try/except Exception -> _release_submission_dedup + raise; >=400 libera); pruebas test_comment_submission_token_released_on_db_error y test_attachments_web.py::test_comment_submission_token_released_on_s3_error (reintento 303, una nota, un put S3)",
+      "result": "PASS"
+    },
+    {
+      "name": "Rework F-2: test_slow_status_post_does_not_block_login usa 'with TestClient(app)' (portal y event loop compartidos) via nuevo _build_app en test_web_app.py",
+      "result": "PASS"
+    },
+    {
+      "name": "Rework F-3: _status_error_response, _comment_error_response y ramas de error de lead_assign ejecutan _resolve_detail_context con run_in_threadpool; test_slow_status_conflict_does_not_block_login cubre el 409 con lectura lenta de ficha",
+      "result": "PASS"
+    },
+    {
+      "name": "Rework F-4: solicitud_repository.py _ensure_expected_state_matches normaliza estado_anterior con normalize_crm_state_for_display (sin_contacto->asignado, pendiente->nuevo, etc.); test_status_update_does_not_conflict_with_historical_state_alias",
+      "result": "PASS"
+    },
+    {
+      "name": "Rework F-5: test_public_api.py test_new_lead_publishes_exactly_once, test_idempotent_replay_does_not_publish, test_201_does_not_wait_for_failing_publisher pasan por la ruta real",
+      "result": "PASS"
+    },
+    {
+      "name": "Rework F-6: test_tablero_move_conflict_returns_409_json (409 JSON, mensaje amable, estado sin cambios)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: leads.py lead_status_update:1304, lead_tablero_move:1039, comments 1534/1629/1643, assign + _resolve_detail_context_in_thread:923, cleanup/attachment_delete con run_in_threadpool; agenda.py, auth.py, usuarios.py, simulador.py (revision 1); prueba real de no-bloqueo con loop compartido en camino feliz y 409",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2a: app/attachments/storage.py Config connect 3 / read 10 / retries 2 standard, client inyectable; test_s3_storage_builds_client_with_bounded_timeouts",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2b: app/notifications/sns.py Config 2/4/2 standard; app/api/routes.py BackgroundTasks solo si result.created; pruebas de ruta en test_public_api.py (una publicacion, ninguna en replay, 201 con publicador fallido)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2c: app/config/settings.py statement/lock timeout ms 10000/3000 positivos, options libpq y pool_signature; tests dedicados en test_crm_prod_hardening_1.py",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: submission_token en lead_detail_panel.html y SubmissionDeduplicator (Lock/TTL/max_size); duplicado -> 303 sin duplicar; libera en 400 y ante excepcion de S3/BD; sin token sigue funcionando; test_comment_submission_token_deduplicates_double_click + pruebas F-1",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: expected_state en lead_detail_panel.html y board.js; LeadStateConflictError bajo FOR UPDATE (solicitud_repository.py:1538) tras chequeo idempotente al destino; 409 amable en ficha y JSON en tablero; codigos historicos equivalentes; expected_state None compatible; expected_state invalido -> ValueError -> 400",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: app/web/main.py _web_env_label (DEV/Local/Pruebas/'' en production) y sns.py _sns_subject desde event.environment; test_web_env_label_derives_from_environment, test_sns_subject_derives_from_event_environment",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: CI run 50697843537 verde en 1a59399 (Tests con cobertura >= 85%, Lint, Security Audit, Secret Scan, Docker Build, Release Tooling); tests/unit/test_quality_gates.py sin cambios en el PR; CHANGELOG.md y docs/BITACORA.md actualizados",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: criterio human en AWS DEV tras despliegue; declarado pending_verification por el Developer; piezas de codigo cubiertas en AC-3/AC-4/AC-5",
+      "result": "PASS"
+    },
+    {
+      "name": "Restricciones clase A: sin cambios en pyproject.toml, scripts/sql, Dockerfile, deployment ni .github; sin migraciones",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad: CSRF y RBAC antes del deduplicador; clave con user.subject del servidor; sin PII nueva en logs ni mensajes; sin secretos",
+      "result": "PASS"
+    },
+    {
+      "name": "Pruebas locales en worktree del reviewed_sha: test_crm_prod_hardening_1, test_public_api, test_attachments_web, test_crm_ui5_tablero_mover_web, test_crm_embudo3_tablero_web -> 109 passed (--no-cov)",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "statement_timeout de 10 s podria cortar exportaciones o consultas pesadas del dashboard (observar en AC-7).",
+    "Deduplicacion de submission_token por proceso, no compartida entre instancias."
+  ]
+}

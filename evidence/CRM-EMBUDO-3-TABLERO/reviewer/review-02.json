@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-3-TABLERO",
+  "created_at": "2026-12-18T03:54:11Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612180351-reviewer-sup5ca5fc",
+  "reviewed_sha": "fda67c4018b1fb655ea97da06d6e981865e7e41f",
+  "reviewed_tree": "1c74a104b22fe4e08cd77fa7a1f466b87ee07e9a",
+  "pr_number": 220,
+  "ci": {
+    "run_id": "50219034330",
+    "conclusion": "success",
+    "head_sha": "fda67c4018b1fb655ea97da06d6e981865e7e41f",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ],
+    "notes": "6/6 jobs PASS en el SHA exacto. PR OPEN, MERGEABLE/CLEAN, al dia con origin/main bc1cbf0 (ancestro). Local en el worktree de revision fda67c4: 127 pruebas (embudo3_tablero_web, ui5_ajustes_web, crm_transitions, ui5_tablero_mover_web) PASS; ruff y black PASS; node --check board.js OK."
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R6",
+      "severity": "info",
+      "file": "app/web/templates/lead_detail_panel.html:124; app/web/routes/leads.py:1258-1260",
+      "summary": "R1 resuelto: la opcion por defecto es un placeholder sin valor (selected disabled) con el estado actual; un option disabled no se envia, asi que guardar sin elegir llega sin estado_lead y la ruta responde 400 sin llamar al servicio. No hay prueba web de la ficha que envie el formulario sin estado_lead y compruebe que no se mueve (la existe para el tablero en test_crm_ui5_tablero_mover_web.py:266). Ademas, el usuario ve una pagina de error 400 en vez de una validacion en el navegador.",
+      "required_action": "Opcional (tarea posterior): agregar required al select de la ficha y una prueba que POST /leads/{id}/status sin estado_lead devuelva 400 y no llame a update_lead_status."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: leads_tablero.html board-col-collapsed para cerrado/perdido (CRM_BOARD_INACTIVE_STATES, solicitud_service.py:84); app.css .board-kanban-scroll overflow-x:auto; orden por CRM_STATE_CONTRACT. Sin cambios en el retrabajo. Verificacion visual 375/768/1366 pendiente del humano",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: leads.py _move_targets_for_lead/_attach_card_move_targets (allowed_transition_targets); lead_board_card.html:40 menu solo con card.move_targets; leads.py:605-616 devuelve move_targets y board.js rebuildCardMoveMenu tras mover; test_tablero_runner_solo_ofrece_sus_destinos, test_move_route_returns_new_move_targets",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: board.js columnAccepts + markDropTargetsForCard (.board-col-no-drop); rechazo del servidor devuelve la tarjeta y muestra mensaje; NO_AGENDA_STATES=[cerrado,perdido] (board.js:21); pruebas de contenido en test_crm_ui5_ajustes_web.py y test_crm_ui5_tablero_mover_web.py",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: leads_tablero.html <dialog> con los seis MOTIVOS_PERDIDA, detalle maxlength=300 con otro, confirmar disabled sin motivo; Cancelar/Esc cierran sin moveLead; test_tablero_renderiza_dialogo_de_perdida_con_seis_motivos",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: showModal atrapa el foco; R3 resuelto con focusCard(card) en confirmPerdida (board.js:585, 307-316) y test_board_js_confirm_perdida_actualiza_motivo_y_devuelve_el_foco; R4 resuelto: cancel/close en captura (board.js:806-819) y test_board_js_dialog_cancel_y_close_se_escuchan_en_captura. Verificacion visual a 375 px pendiente del humano",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: lead_board_card.html:31-39 motivo y «No se vuelve a abrir»; sin destinos para perdido+no recontactar; R2 resuelto: updateCardPerdida (board.js:274-303) recrea o retira el bloque con motivo_perdida de la respuesta (leads.py:610, None fuera de perdido), en handleMove y confirmPerdida; NO_RECONTACTAR_MOTIVO coincide con MOTIVO_NO_RECONTACTAR (crm_transitions.py:27); test_board_js_update_card_perdida_muestra_aviso_de_no_recontactar",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: lead_detail_panel.html:124 placeholder «Estado actual: ...» sin valor, selected disabled (no se envia) + solo lead_transition_options; leads.py:1258-1260 rechaza estado vacio con 400 sin tocar el servicio; motivo/detalle sin JS cuando perdido es destino; sin formulario si no hay destinos; test_ficha_ofrece_solo_los_destinos_del_lead (value=\"\" selected y «Estado actual: En trámite»), test_ficha_perdido_muestra_motivo_y_detalle, test_ficha_perdido_no_contactar_no_tiene_formulario. Caso borde Runner en asignado: no se reenvia el no-op, evita el 403",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-8: pruebas nuevas por regla (ficha placeholder, board.js R2/R3/R4) y R5 test_allowed_transition_targets_espeja_validate_transition_exhaustivo (rol x estado x motivo) en test_crm_transitions.py; 127 PASS local; CI Tests PASS con gate de cobertura 85",
+      "result": "PASS"
+    },
+    {
+      "name": "Constraint unica fuente: board.js y plantillas consumen move_targets del servidor; NO_RECONTACTAR_MOTIVO en board.js solo decide el texto del aviso, no una regla de transicion",
+      "result": "PASS"
+    },
+    {
+      "name": "Server-side: el servicio y el repositorio siguen validando; el retrabajo no toca rutas ni servicios",
+      "result": "PASS"
+    },
+    {
+      "name": "CSP/UI: sin scripts ni manejadores inline; DOM construido con textContent (sin innerHTML con datos); sin librerias nuevas",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad/PII: el retrabajo no agrega datos personales; motivo_perdida no es PII",
+      "result": "PASS"
+    },
+    {
+      "name": "Migraciones: ninguna en el diff (014 la aplica el humano antes del deploy)",
+      "result": "PASS"
+    },
+    {
+      "name": "CI verde en el SHA exacto: run 50219034330, 6/6 jobs; PR al dia con main",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "El deploy publica tambien las reglas de CRM-EMBUDO-2 y requiere la migracion 014 aplicada en DEV por el humano antes de aprobar el despliegue.",
+    "AC-1 y AC-5 (375/768/1366 y el dialogo completo a 375 px) dependen de la verificacion visual humana (requires_human_acceptance)."
+  ]
+}

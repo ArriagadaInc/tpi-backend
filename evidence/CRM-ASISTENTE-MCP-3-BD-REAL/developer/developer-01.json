@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-ASISTENTE-MCP-3-BD-REAL",
+  "created_at": "2026-12-23T02:58:21Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612230228-developer-sup081c7c",
+  "head_sha": "a7c02c72aef36f2afda6ea16c24aa4ab12d55f24",
+  "branch": "harness/CRM-ASISTENTE-MCP-3-BD-REAL-bd-real",
+  "pr_number": 231,
+  "change_class": "C",
+  "tests": {
+    "command": "pytest tests/ --cov=app --cov-report=xml --cov-fail-under=85",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "FAIL",
+    "docker_build": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "En deployment/aws/docker-compose.domainlocked.yml se agrego el servicio mcp (despues de Caddy y antes de volumes), tal cual: imagen 821656895812.dkr.ecr.us-east-2.amazonaws.com/tpi-dev-mcp@sha256:66cbc2a19e0191aa96a4abc0b19cedbd9ba685197e5ced8bb28bf872ada27a51, network_mode 'service:backoffice', restart unless-stopped, mem_limit 300m, environment TPI_MCP_* (HTTP_HOST 127.0.0.1, HTTP_PORT 8600, HTTP_TOKEN ${ASSISTANT_MCP_TOKEN:-}, DB_HOST ${DATABASE_HOST:?...}, DB_PORT ${DATABASE_PORT:-5432}, DB_NAME ${DATABASE_NAME:?...}, DB_USER tpi_mcp_ro, DB_PASSWORD ${TPI_MCP_DB_PASSWORD:-}, DB_SSLMODE require, CUTOVER ${LEAD_STATE_HISTORY_CUTOVER:-2026-09-20}, MOSTRAR_NOMBRES '0'), healthcheck sobre http://127.0.0.1:8600/health y depends_on backoffice. No va en docker-compose.ecr.yml."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "(a) deployment/iam/tpi-backoffice-dev-ecr-pull.json suma arn:aws:ecr:us-east-2:821656895812:repository/tpi-dev-mcp en PullOnlyTpiDevImages, sin otro cambio (el humano ya lo aplico en AWS). (b) tests/unit/test_domain_locked_bundle.py actualiza EXPECTED_BUNDLE_SHA256 a eec1ea6e9f47e3514072ef26f09d9ca586d2a32907b30d1c61a019916c227e02 y agrega test_domain_locked_bundle_has_readonly_mcp_service que verifica imagen fijada por sha256, sin ports, network_mode 'service:backoffice', TPI_MCP_HTTP_HOST 127.0.0.1, TPI_MCP_DB_USER tpi_mcp_ro y TPI_MCP_MOSTRAR_NOMBRES '0'. (c) deployment/build_eb_ecr_bundle.py no cambia y el bundle sigue reproducible (test_domain_locked_bundle_manifest_and_reproducibility verde)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "assistant_llm_model por defecto pasa de deepseek-chat a deepseek-flash en app/config/settings.py y en la linea ASSISTANT_LLM_MODEL de deployment/aws/docker-compose.domainlocked.yml y docker-compose.yml. app/services/assistant/llm_client.py agrega al cuerpo de la peticion 'thinking': {'type': 'disabled'} (deepseek-flash razona por defecto y con tools exigiria reasoning_content, descartado por el orquestador con error 400). Pruebas del cliente en tests/unit/test_assistant_llm_client.py (9 casos: payload, thinking, tools, url/auth, errores) y tests/unit/test_assistant_settings.py actualizada (default deepseek-flash)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "app/services/assistant/orchestrator.py reemplaza _SYSTEM_PROMPT por _build_system_prompt(demo_enabled=...) que: (a) incluye la fecha de hoy en America/Santiago con el dia de la semana (calculada en cada consulta con datetime.now(ZoneInfo('America/Santiago'))), para convertir «el jueves» o «el 5 de enero» en fechas; (b) solo agrega el aviso de datos demo cuando assistant_demo_mcp_enabled es verdadero; (c) pide que ante un cliente «(oculto)» no se inventen nombres y se cite el id_lead remitiendo a la ficha. En app/web/templates/asistente_widget.html el chip «Estimar pension» cambia por «Pendientes de hoy». Pruebas: test_assistant_orchestrator.py (fecha+dia y regla oculto; demo solo con flag) y test_assistant_web.py (chip reemplazado)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "CI del PR #231 verde en Lint & Format (ruff/black/mypy), Tests (pytest con cobertura >=85 y PostgreSQL), Docker Build, Secret Scan y Release Tooling Validation. bandit local PASS. test_quality_gates.py verde (BASELINE sin crecer). CHANGELOG.md y docs/BITACORA.md actualizados. Unica excepcion: pip-audit (Security Audit) FALLA por pillow 13.0.0 CVE-2026-137940, sin Fix Versions, preexistente y ajena a esta tarea (no se tocan requirements/** ni pyproject.toml, prohibido por constraints)."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_verification",
+      "evidence": "Verificacion humana en AWS DEV tras el despliegue: sin cambiar propiedades el CRM y el asistente siguen como antes; luego el humano define TPI_MCP_DB_PASSWORD, ASSISTANT_MCP_TOKEN, ASSISTANT_MCP_URL=http://127.0.0.1:8600/mcp y ASSISTANT_DEMO_MCP_ENABLED=false y, como Socio o Coordinador, comprueba que las preguntas responden con insignia MCP real y cifras coherentes, sin nombres/datos de clientes y sin errores 5xx."
+    }
+  ],
+  "files_changed": [
+    "app/config/settings.py",
+    "app/services/assistant/llm_client.py",
+    "app/services/assistant/orchestrator.py",
+    "app/web/templates/asistente_widget.html",
+    "deployment/aws/docker-compose.domainlocked.yml",
+    "deployment/iam/tpi-backoffice-dev-ecr-pull.json",
+    "docker-compose.yml",
+    "tests/unit/test_assistant_llm_client.py",
+    "tests/unit/test_assistant_orchestrator.py",
+    "tests/unit/test_assistant_settings.py",
+    "tests/unit/test_assistant_web.py",
+    "tests/unit/test_domain_locked_bundle.py",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "La imagen tpi-dev-mcp se construyo fuera de este repositorio y ya esta en ECR; no se consulta AWS ni se reconstruye (aws_guard solo admite tpi-dev-app y tpi-dev-caddy).",
+    "El paquete se arma con la plantilla del commit del release (worktree creado desde origin/main 926c04f, no desde el checkout local atrasado); el bundle reproducido en el test contiene api, backoffice, caddy y mcp.",
+    "pip-audit FALLA por pillow 13.0.0 CVE-2026-137940 (sin Fix Versions), hallazgo preexistente y ajeno a esta tarea: no se modificaron requirements/** ni pyproject.toml (prohibido por constraints, sin allow_lockfile_update).",
+    "En local, la suite unitaria tiene 12 fallos preexistentes no relacionados: 11 por falta de PostgreSQL (DATABASE_HOST en executive_dashboard_*) y 1 por el MIME font/woff2 en Windows; las pruebas del asistente y del bundle pasan todas. La suite completa y la cobertura (>=85%) las valida el CI (Linux + PostgreSQL), que quedo verde.",
+    "No cambia el protocolo del cliente MCP (ya probado contra ese servidor), ni RBAC ni CSRF."
+  ],
+  "migrations_included": false
+}

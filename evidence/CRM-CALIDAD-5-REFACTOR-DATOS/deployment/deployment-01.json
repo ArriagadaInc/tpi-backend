@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "kind": "deployment",
+  "task_id": "CRM-CALIDAD-5-REFACTOR-DATOS",
+  "created_at": "2026-12-19T19:10:50Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612191902-deployer-supbda679",
+  "approved_commit": "4e4b6a80f0cba1e83958242f580160ff587ac1bd",
+  "deployed_commit": "4e4b6a80f0cba1e83958242f580160ff587ac1bd",
+  "application_version": "h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "update_accepted": true,
+  "result": "success",
+  "started_at": "2026-12-19T19:05:32Z",
+  "finished_at": "2026-12-19T19:06:10Z",
+  "failure_class": null,
+  "previous_version_label": "h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1",
+  "final_state": {
+    "version_label": "h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "observed_at": "2026-12-19T19:08:00Z"
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "application_version_status": "UNPROCESSED",
+    "s3_key": "tpi-backoffice/dev-releases/h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1/ab1a59e530936b6b0a3074e50c6e14d0da7240ff4c3d26faf53f005c9142c852.zip",
+    "s3_checksum_sha256_b64": "qxpZ5TCTa2sKMHTlDG4U0NpyQP9MPSb69T8AXJFCyFI=",
+    "s3_content_length": 4917,
+    "bundle_sha256": "ab1a59e530936b6b0a3074e50c6e14d0da7240ff4c3d26faf53f005c9142c852",
+    "note": "Observado tras el cutover: describe-environments VersionLabel = aprobada; describe-application-versions SourceBundle = key aprobada; s3api head-object ChecksumSHA256 = qxpZ5TCT... (== candidate-01 y approval-01). Digests app 72bcb30f... / caddy cad9ce08... ACTIVE en ECR en el preflight y fijados en el compose del bundle por candidate-01 (dos construcciones reproducibles + reconstruccion independiente del Reviewer). No se inspecciono el contenedor en ejecucion: la identidad de imagen se infiere de la cadena."
+  },
+  "preflight": {
+    "at": "2026-12-19T19:04Z",
+    "result": "PASS",
+    "checks": [
+      "sts get-caller-identity: cuenta 821656895812",
+      "environment Ready/Green/Ok con VersionLabel = LKG observado (h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1), sin update en curso",
+      "AV candidata UNPROCESSED con SourceBundle = key aprobada; head-object ChecksumSHA256 = aprobado",
+      "AV del LKG UNPROCESSED con su SourceBundle",
+      "ECR: digests app y caddy del candidate y del LKG ACTIVE",
+      "approval-01 coincide con candidate-01 (commit, digests, bundle, key, AV, LKG)"
+    ]
+  },
+  "cutover": {
+    "mechanism": "update-environment version-label only via aws_guard, ejecutado por el Deployer",
+    "deployer_update_attempts": 1,
+    "updates_applied": 1,
+    "retries": 0,
+    "option_settings": false,
+    "restart_app_server": false,
+    "rollback_executed": false,
+    "convergence": "exitosa en ~38 s (aceptado 19:05:32Z, Environment update completed successfully 19:06:10Z); transicion transitoria Ok a Info y retorno a Ok a las 19:07:41Z"
+  },
+  "events": {
+    "levels_observed": [
+      "INFO"
+    ],
+    "errors": 0,
+    "note": "describe-events (ultimos 12): update starting, deploy All at Once a 1 instancia, instance deployment completed, new version deployed, update completed successfully, health Ok a Info transitoria y retorno a Ok. Sin WARN ni error."
+  },
+  "warnings": [
+    "Conteos de logs (aws-observability) y smoke HTTP corresponden a VERIFYING; no se ejecutaron en DEPLOYING.",
+    "AC-5 (aceptacion humana en AWS DEV) sigue pendiente.",
+    "Hallazgo F-1 (minor) del Reviewer: assign_lead hace commit tambien cuando devuelve False (antes rollback), sin efecto observable; no motiva rollback."
+  ]
+}

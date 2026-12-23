@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-LEADS-BUSCADOR-1",
+  "created_at": "2026-12-21T13:06:40Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612211305-deployer-sup99d82a",
+  "pr_number": 228,
+  "reviewed_sha": "12bd4d082629b0fda9f03e7b61109a61ea7ce0ad",
+  "reviewed_tree": "36cab3126f6eb8f48f3859edab9e953c274545a9",
+  "release_sha": "644cf6cef951d03d3701e3541bf6a5bd9a5f51a3",
+  "release_tree": "36cab3126f6eb8f48f3859edab9e953c274545a9",
+  "main_parent_sha": "e2f2714fa933e73ecf0d57b6228cd65d46412c3d",
+  "method": "squash",
+  "match_head_commit_used": true
+}

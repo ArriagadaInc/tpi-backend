@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-EMBUDO-4-DASHBOARD",
+  "created_at": "2026-12-20T05:35:26Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612200526-deployer-sup41b590",
+  "verification_scope": "VERIFYING del release 1773220: infraestructura, identidad de runtime, smoke sin credenciales y conteos de logs PASS; AC-7 pendiente de aceptacion humana en AWS DEV.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "17732207fd59c3ca814c6d7846e6554032097a2a",
+  "deployed_commit": "17732207fd59c3ca814c6d7846e6554032097a2a",
+  "application_version": "h3-crm-embudo-4-dashboard-1773220-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-embudo-4-dashboard-1773220-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-20T05:29:30Z",
+    "observed_at": "2026-12-20T05:31:30Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "update completed successfully 05:29:30Z; health Ok a Info transitoria durante el update y retorno a Ok; sin WARN ni error."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "describe-environments: VersionLabel = aprobada. AV SourceBundle = key del candidate-01. head-object ChecksumSHA256 rPjLrltpM6IIb/jrsFIQrRwuPmTNtEUREI7DjRMS4hU= = base64 del bundle_sha256 aprobado, cuyo compose fija los digests app fed30648... / caddy 7c56e7c6... segun approval-01 y candidate-01; ambos ACTIVE en ECR. No se inspecciono el contenedor en ejecucion."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "dashboard_requires_auth",
+      "result": "PASS",
+      "observed": "403 sin sesion (nunca 200)"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta, cuerpo ni cabecera Location referencia dominios legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-20T05:28:52Z",
+    "method": "aws_guard logs filter-log-events con --query length(events); sin leer lineas. Traceback: 0 coincidencias (vigilancia del riesgo informativo de 20 consultas en /dashboard: sin trazas)."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: CI verde en 1ebcda1; funnel secuencial monotono con pruebas de salto de etapa."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: tarjeta Motivos de perdida y estado vacio con pruebas."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: Casos por estado en orden con ceros y subtitulo de Cartera activa."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02: render 100% server-side sin JS de graficos ni estilos inline (el chequeo de 0 px de desborde queda en AC-7 humano)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada; smoke en AWS DEV: /dashboard sin sesion responde 403 (fail-closed)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada (CI verde, cobertura >= 85%); publish run 50546414674 success, scan HIGH/CRITICAL = 0."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Con sesion de Socio en AWS DEV a 1366, 768 y 375 px (tema claro y oscuro): embudo secuencial de 8 estados con salida Perdido y desplegable de transiciones; tarjeta Motivos de perdida con destaque de pidio no ser contactado; Casos por estado en el orden del embudo con ceros y subtitulo de Cartera activa; 0 px de desborde horizontal; Coordinador recibe 403 en /dashboard. Requiere sesion."
+    }
+  ],
+  "warnings": [
+    "AC-7 requiere aceptacion humana (approve.py accept); el Deployer no declara DONE sin ella.",
+    "Riesgo informativo del Reviewer: el render del dashboard queda en el limite de 20 consultas; sin trazas en logs en la ventana observada."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": true,
+    "update_environment_note": "El unico update-environment se ejecuto en la etapa DEPLOYING de esta misma sesion (deployment-01); en VERIFYING no hubo escrituras.",
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

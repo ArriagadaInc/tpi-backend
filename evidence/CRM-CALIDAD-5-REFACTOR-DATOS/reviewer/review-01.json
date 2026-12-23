@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-CALIDAD-5-REFACTOR-DATOS",
+  "created_at": "2026-12-19T18:32:25Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612191828-reviewer-sup118da0",
+  "reviewed_sha": "52135261402191cd3247023c7c1805c75bd28064",
+  "reviewed_tree": "e0dd7ff62d7beea90432d7476f04f44273646cae",
+  "pr_number": 222,
+  "ci": {
+    "run_id": "50522400320",
+    "conclusion": "success",
+    "head_sha": "52135261402191cd3247023c7c1805c75bd28064",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ],
+    "tests_summary": "3000 passed, 17 skipped; cobertura 91.26% (minimo 85%); las 7 pruebas de integracion de caracterizacion corrieron PASSED contra PostgreSQL en CI"
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "minor",
+      "file": "app/repositories/solicitud_repository.py:1657-1659 (assign_lead) y :267/:283 (_assign_lead_tx)",
+      "summary": "En origin/main, las ramas que devolvian False (lead inexistente; UPDATE con rowcount != 1) salian sin conn.commit() y la transaccion terminaba en rollback via _reset_connection_state. Tras el refactor, assign_lead hace conn.commit() y luego return ok tambien cuando ok es False. No hay efecto observable: en la rama de lead inexistente solo se ejecuto un SELECT FOR UPDATE sin filas, y la rama de rowcount != 1 es inalcanzable (UPDATE por PK de una fila ya bloqueada). Es el mismo patron que ya usa update_lead_status en main. Pero se pierde la propiedad defensiva 'False = nada persiste' si en el futuro se agrega una escritura antes de un return False, y ninguna prueba de caracterizacion fija el cierre (commit/rollback) en las ramas False.",
+      "required_action": "En una tarea futura (no bloquea): volver a no confirmar en las ramas False (p. ej. 'if not ok: return False' antes de conn.commit(), o conn.rollback()) y agregar una prueba que fije que no se confirma nada cuando assign_lead devuelve False."
+    },
+    {
+      "id": "F-2",
+      "severity": "info",
+      "file": "app/services/executive_dashboard_service.py:_snapshot_kpis",
+      "summary": "La conversion int(kpis['sin_asignar']) se adelanta de la construccion final del snapshot a _snapshot_kpis. El orden de las llamadas al repositorio y el valor resultante no cambian; solo cambiaria el momento de una excepcion por un dato no numerico, que la seccion de resumen ya cubre con su fallback.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-3",
+      "severity": "info",
+      "file": "docs/BITACORA.md",
+      "summary": "AC-4 pide entrada en docs/BITACORA.md; el PR no la agrega y el Developer la delega al cierre automatico del Harness, igual que CRM-CALIDAD-4-REFACTOR-LEADS (entrada de cierre en BITACORA.md linea 731). CHANGELOG.md si se actualiza.",
+      "required_action": "Confirmar que el cierre del Harness agrega la entrada de BITACORA."
+    },
+    {
+      "id": "F-4",
+      "severity": "info",
+      "file": "tests/unit/test_crm_calidad5_caracterizacion.py:493",
+      "summary": "La caracterizacion de executive_dashboard fija status y filtros recibidos por rol, no el contenido del contexto renderizado; las rutas 400 y 503 y el render quedan cubiertos por pruebas existentes sin cambios (tests/unit/test_executive_dashboard_render.py, tests/unit/test_web_app.py). El bloque de contexto se movio literal a _build_dashboard_render_context.",
+      "required_action": "Ninguna; AC-5 (humano) confirma la vista en DEV."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1 (caracterizacion primero): commit 76fef42 solo agrega tests/unit/test_crm_calidad5_caracterizacion.py y tests/integration/test_crm_calidad5_caracterizacion.py sobre 1122fa8, antes del refactor 585925d; el refactor no toca esos archivos (git diff 76fef42 585925d sin cambios en ellos)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1 assign_lead (integracion PostgreSQL): test_assign_lead_normal_asigna_y_audita_en_la_misma_transaccion, test_assign_lead_rechaza_segunda_asignacion_activa, test_assign_lead_rechaza_asesor_inexistente, test_assign_lead_rechaza_asesor_que_no_es_asesor, test_assign_lead_lead_inexistente_retorna_false, test_assign_lead_concurrencia_una_sola_gana (Barrier, una ok y una conflict), test_assign_lead_fallo_de_auditoria_retrocede_la_asignacion (trigger que falla en tpi.auditoria; 0 asignaciones, estado intacto); 7/7 PASSED en el job Tests del run 50522400320",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1 _build_crm_query_filters: tests/unit/test_crm_calidad5_caracterizacion.py:79-232, 13 casos parametrizados + combinacion completa en orden (busqueda, estado con alias, AFP, genero, estado civil, fechas, asesor, cartera, origen/fuente, sin asignar, estancado default/custom, sin filtros); orden con lista blanca y default en test_normalize_crm_sort_lista_blanca_y_default (12 casos)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1 _build_snapshot y executive_dashboard: test_build_snapshot_mapea_y_propaga_filtros (4 combinaciones), test_build_snapshot_degradacion_de_seccion_no_produce_cero_falso, test_executive_dashboard_respuesta_por_filtros_y_rol (ceo, cto, ceo con rango/asesor/afp, advisor 403)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2 limites: ruff C901 (max-complexity 15), PLR0912 (15 ramas), PLR0915 (60 sentencias) en pyproject.toml pasan sin noqa; test_funciones_de_mas_de_80_lineas_no_crecen pasa sin las 4 entradas del BASELINE",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2 SQL: app/repositories/solicitud_repository.py:82-191 fragmentos desde constantes (_CRM_SEARCH_FRAGMENT, _CRM_ACTIVE_ASSIGNMENT_FRAGMENT), nombres de columna literales fijos en _build_crm_query_filters y valores solo por %s; mismo orden de clausulas y parametros que main (prueba de combinacion completa)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2 transacciones/bloqueos/orden/auditoria de assign_lead: _assign_lead_tx (solicitud_repository.py:262-310) conserva SELECT FOR UPDATE, validacion de asesor, chequeo de asignacion activa, UPDATE, INSERT asignacion y INSERT auditoria en el mismo cursor y orden; manejo UniqueViolation/rollback identico; diferencia sin efecto observable en las ramas False (ver F-1, minor)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2 _build_snapshot/executive_dashboard: executive_dashboard_service.py:145 delega en helpers con el mismo orden de secciones; dashboard.py:223-316 extrae _render_filter_error (400), _render_dashboard_unavailable (503, mismo mensaje y log) y _build_dashboard_render_context (claves identicas)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: noqa retirado de _build_crm_query_filters (solicitud_repository.py:375); 4 entradas retiradas del BASELINE en tests/unit/test_quality_gates.py; sin lineas noqa nuevas en el diff contra origin/main; test_quality_gates.py 4 passed",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: CI 6/6 verde en 5213526 (3000 passed, cobertura 91.26%); sin cambios en requirements/, pyproject.toml, scripts/, app/auth/ ni plantillas; ninguna prueba existente modificada salvo el BASELINE exigido por AC-3; ruff y black locales pasan; CHANGELOG.md actualizado; BITACORA via cierre (F-3)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5 (humano): verificacion en AWS DEV de asignacion, tablero y dashboard con Socio y Coordinador; el codigo que lo soporta esta revisado en AC-2; queda para VERIFYING",
+      "result": "PASS"
+    },
+    {
+      "name": "Local reviewer: pytest tests/unit/test_crm_calidad5_caracterizacion.py tests/unit/test_quality_gates.py tests/unit/test_solicitud_assignment_service.py tests/unit/test_h3_3_1_rbac_pii_assignment.py --no-cov -> 54 passed",
+      "result": "PASS"
+    },
+    {
+      "name": "Rama: merge de origin/main 5e291a8 (fix docker #223) en 5213526; merge-base == origin/main actual; el merge solo trae CHANGELOG y tests/security/test_app_image_supply_chain.py de main",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad/PII: sin secretos ni datos reales; datos de prueba ficticios; RBAC del dashboard intacto (advisor 403); sin cambios de permisos ni de masking",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Refactor de la asignacion y de las consultas del tablero/dashboard: cubierto por caracterizacion previa (incluida concurrencia) y por la comparacion humana en DEV (AC-5). Rollback version-only.",
+    "F-1: assign_lead ahora confirma tambien cuando devuelve False; hoy sin efecto observable, pero conviene restaurar el rollback en una tarea futura."
+  ]
+}

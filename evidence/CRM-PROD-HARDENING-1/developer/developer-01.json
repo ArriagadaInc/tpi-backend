@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-PROD-HARDENING-1",
+  "created_at": "2026-12-20T23:34:36Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612202225-developer-supe88cd2",
+  "head_sha": "bbf794e23ae7e9aa5e8496b214fd8ee1ff708455",
+  "branch": "harness/CRM-PROD-HARDENING-1-hardening",
+  "pr_number": 226,
+  "change_class": "A",
+  "tests": {
+    "command": "pytest tests/ --cov=app --cov-report=xml --cov-fail-under=85",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_prod_hardening_1.py::test_slow_status_post_does_not_block_login"
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_prod_hardening_1.py (SNS/S3 Config y opciones de PostgreSQL); tests/unit/test_public_api.py"
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_prod_hardening_1.py::test_comment_submission_token_deduplicates_double_click y tests del deduplicador"
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_prod_hardening_1.py (colision optimista) y tests/integration/test_web_crm_lite.py"
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_prod_hardening_1.py (web_env_label y asunto SNS)"
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "CI PR #226 verde (Lint, Tests con cobertura >=85, Security Audit, Secret Scan, Docker Build, Release Tooling)"
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_verification",
+      "evidence": "verificacion visual y diagnostico de concurrencia en AWS DEV tras despliegue (humano)"
+    }
+  ],
+  "files_changed": [
+    "app/api/routes.py",
+    "app/attachments/storage.py",
+    "app/config/settings.py",
+    "app/models/lead_state.py",
+    "app/notifications/sns.py",
+    "app/repositories/solicitud_repository.py",
+    "app/services/solicitud_service.py",
+    "app/web/main.py",
+    "app/web/routes/agenda.py",
+    "app/web/routes/auth.py",
+    "app/web/routes/leads.py",
+    "app/web/routes/simulador.py",
+    "app/web/routes/usuarios.py",
+    "app/web/static/js/board.js",
+    "app/web/submission_idempotency.py",
+    "app/web/templates/lead_detail_panel.html",
+    "CHANGELOG.md",
+    "docs/BITACORA.md",
+    "tests/integration/test_public_api_idempotency.py",
+    "tests/integration/test_web_crm_lite.py",
+    "tests/unit/test_crm_embudo3_tablero_web.py",
+    "tests/unit/test_crm_perfiles_rbac.py",
+    "tests/unit/test_crm_prod_hardening_1.py",
+    "tests/unit/test_crm_ui5_tablero_mover_web.py",
+    "tests/unit/test_estudio_pension_web.py",
+    "tests/unit/test_h3_3_5_advisor_service.py",
+    "tests/unit/test_public_api.py",
+    "tests/unit/test_solicitud_assignment_service.py",
+    "tests/unit/test_web_app.py"
+  ],
+  "assumptions": [
+    "El CI (GitHub Actions) ejecuta la suite completa con PostgreSQL y cobertura >= 85%; los 12 fallos locales de tests/unit son ambientales (sin PostgreSQL local en test_executive_dashboard_* y MIME type de .woff2 en Windows en test_typography_*) y no se reproducen en CI.",
+    "La publicacion del aviso SNS sale del camino critico solo para POST /api/v1/leads; registrar_solicitud (no idempotente) conserva su publicacion sincronica para no romper contratos existentes.",
+    "El deduplicador de submission_token vive en app.state por proceso; al ser el token UUID unico por render, no requiere almacenamiento compartido entre workers.",
+    "AC-7 (verificacion visual y diagnostico de concurrencia en AWS DEV) queda pendiente de la aceptacion humana tras el despliegue."
+  ],
+  "migrations_included": false
+}

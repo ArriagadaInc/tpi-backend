@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "approval",
+  "task_id": "CRM-CALIDAD-5-REFACTOR-DATOS",
+  "created_at": "2026-12-19T19:02:15Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "approved_commit": "4e4b6a80f0cba1e83958242f580160ff587ac1bd",
+  "app_digest": "sha256:72bcb30f8322bbb2a1971a9c1bff014cadd23d2485c3a6120dfa5f29bea3b5bf",
+  "caddy_digest": "sha256:cad9ce08523f5be127e08cb0048b6b519a95d66c18bfcdc72ea1ed549462d085",
+  "bundle_sha256": "ab1a59e530936b6b0a3074e50c6e14d0da7240ff4c3d26faf53f005c9142c852",
+  "s3_key": "tpi-backoffice/dev-releases/h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1/ab1a59e530936b6b0a3074e50c6e14d0da7240ff4c3d26faf53f005c9142c852.zip",
+  "application_version": "h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "lkg_version_label": "h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1",
+  "candidate_evidence": {
+    "path": "evidence/CRM-CALIDAD-5-REFACTOR-DATOS/deployment/candidate-01.json",
+    "sha256": "331bb0b8e34c43938494c76149964a722966f70a2dbd00629548cfe0f59e031a"
+  },
+  "rollback_authorization": {
+    "scope": "single_version_only_rollback_to_named_lkg",
+    "max_attempts": 1,
+    "lkg_version_label": "h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1",
+    "conditions": [
+      "update_environment_accepted",
+      "environment_degraded_inconsistent_or_not_expected_state",
+      "lkg_application_version_usable",
+      "lkg_images_present_in_ecr",
+      "no_option_settings_required",
+      "not_purely_functional_defect",
+      "no_previous_rollback_attempt"
+    ]
+  },
+  "decision": "approved"
+}

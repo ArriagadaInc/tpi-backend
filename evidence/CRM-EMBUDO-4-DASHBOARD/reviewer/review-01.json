@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-4-DASHBOARD",
+  "created_at": "2026-12-19T21:49:17Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612192145-reviewer-supdff5fd",
+  "reviewed_sha": "78a83bbcc77e0f20f2da92f66f843d9ae0ad11e6",
+  "reviewed_tree": "3aa09148c38ca768a4976903183e1dfdc481484c",
+  "pr_number": 224,
+  "ci": {
+    "status": "PASS",
+    "conclusion": "success",
+    "run_id": 50542903324,
+    "head_sha": "78a83bbcc77e0f20f2da92f66f843d9ae0ad11e6",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "major",
+      "file": "app/services/executive_dashboard_service.py:537-591",
+      "summary": "El embudo 'secuencial' cuenta por etapa los leads que visitaron exactamente ese estado (set de estados alcanzados), no los que alcanzaron esa etapa o una posterior. El propio contrato de transiciones permite saltos frecuentes: Runner y Coordinador mueven asignado -> reunion_agendada sin pasar por en_seguimiento (RUNNER_SOURCE/TARGET_STATES, COORDINATOR_TRANSITIONS en app/models/crm_transitions.py) y el Socio puede fijar cualquier destino (p. ej. nuevo -> en_tramite/cerrado). Con datos reales el embudo deja de ser monotono: 'Reunion agendada' puede superar a 'En seguimiento', la tasa paso a paso supera 100 % y la tasa acumulada sube y baja entre etapas. Esto contradice la exigencia de AC-1 de un embudo secuencial con tasa paso a paso respecto a la etapa anterior y tasa acumulada desde ingreso. Ninguna prueba cubre un lead que salta etapas.",
+      "required_action": "Contar cada etapa progresiva como los leads de la cohorte cuya etapa progresiva maxima alcanzada (indice en CRM_STATE_CONTRACT[:-1], con legacy colapsado via crm_state_aggregate_key) es >= a esa etapa, de modo que n sea no creciente, step_rate <= 100 % y cumulative_rate monotona; Perdido sigue aparte. Agregar pruebas unitarias con un lead asignado -> reunion_agendada (salto) y uno nuevo -> cerrado que fallen con la implementacion actual, y documentar la semantica ('alcanzo esta etapa o una posterior') en la tarjeta/docstring."
+    },
+    {
+      "id": "F-2",
+      "severity": "minor",
+      "file": "app/services/executive_dashboard_service.py:257-300; app/web/templates/executive_dashboard.html:348",
+      "summary": "_build_motivos_perdida siempre devuelve los 6 motivos canonicos aunque no haya leads perdidos, por lo que el estado vacio 'Sin leads en estado Perdido' es inalcanzable en produccion: con 0 perdidos la tarjeta muestra 6 filas '0/0'. La prueba test_motivos_perdida_empty_state_when_no_lost_leads inyecta motivos_perdida=[], una entrada que el servicio nunca produce.",
+      "required_action": "Devolver [] cuando el total de perdidos sea 0 (o condicionar la plantilla al denominador) y ajustar la prueba para que ejerza el camino real del servicio."
+    },
+    {
+      "id": "F-3",
+      "severity": "minor",
+      "file": "tests/unit/test_executive_dashboard_service.py:367-392",
+      "summary": "La prueba de 'sin doble conteo con legacy' del embudo solo usa un lead con el codigo legacy sin su canonico; no cubre el caso que de verdad podria duplicar (el mismo lead con codigo legacy y canonico de la misma etapa, p. ej. sin_contacto y asignado).",
+      "required_action": "Agregar ese caso a la prueba del embudo (y verificar n de la etapa = 1 para ese lead)."
+    },
+    {
+      "id": "F-4",
+      "severity": "info",
+      "file": "app/web/templates/dashboard_macros.html:78,90",
+      "summary": "La nueva macro funnel_stage_list usa style=\"--bar-fill: N%\" igual que el bar_list existente (propiedad geometrica acotada, admitida por la CSP vigente con style-src 'unsafe-inline'). Es el patron previo del dashboard, no una regresion.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-5",
+      "severity": "info",
+      "file": "tests/unit/test_executive_dashboard_service.py",
+      "summary": "En el entorno del Reviewer 11 pruebas fallan por falta de configuracion de base de datos (DatabaseConfigurationError); el resto (126) pasa. El CI del SHA exacto (run 50542903324) esta verde con la suite completa y cobertura.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI verde en el SHA exacto 78a83bb (gh pr checks 224, gh run view 50542903324)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: funnel secuencial - orden de 7 etapas + Perdido aparte (executive_dashboard_service.py:537-591), COUNT(DISTINCT) via _funnel_reach (repository:850) con colapso legacy, desplegable <details> de transiciones (executive_dashboard.html:367), fail-closed via Funnel.disponible (executive_dashboard.html:358)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: tasa paso a paso y acumulada coherentes con un embudo secuencial cuando hay saltos de etapa permitidos por crm_transitions",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-2: tarjeta Motivos de perdida en bloque Analisis (executive_dashboard.html:305), 6 motivos de MOTIVOS_PERDIDA + Sin motivo solo si aplica (service:257-300), destaque motivo-row--alert, enlace /leads?estado_lead=perdido (routes/dashboard.py _motivos_perdida_href), tabla en <details>, aislamiento SECTION_MOTIVOS; pruebas test_motivos_perdida_*",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: Casos por estado 8 etapas en orden con ceros, legacy sumado, desconocidos al final (service:212-246; test_casos_por_estado_zero_fills_8_stages_and_sums_legacy); subtitulo 'Excluye Cerrado y Perdido' (executive_dashboard.html:136)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: server-side sin JS de graficos, solo tokens existentes (--tone-danger-*, --surface-muted, --slate definidos en claro y oscuro en app.css), sin PII; desborde 0 px a verificar en AC-7",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: require_executive_access (routes/dashboard.py:68,335) sin cambios; lectura dentro de dashboard_read_snapshot (service:106); SQL nuevo parametrizado con sql.SQL y placeholders %s",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: pruebas nuevas por regla, CI verde con cobertura, test_quality_gates sin cambio de BASELINE, CHANGELOG.md y docs/BITACORA.md actualizados; falta prueba de salto de etapa (F-1) y de doble codigo en mismo lead (F-3)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-7: soporte de codigo para la verificacion humana (render responsive en app.css media query, 403 Coordinador via require_executive_access routes/dashboard.py:68); la comprobacion visual en AWS DEV queda pendiente del humano",
+      "result": "PASS"
+    },
+    {
+      "name": "Clase A: sin migraciones ni cambios en scripts/sql, app/auth, Dockerfile, deployment, .github",
+      "result": "PASS"
+    },
+    {
+      "name": "Fuente unica de verdad: estados desde CRM_STATE_CONTRACT y motivos desde MOTIVOS_PERDIDA/MOTIVO_NO_RECONTACTAR, sin listas duplicadas",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Con datos reales de DEV el embudo actual mostraria tasas paso a paso > 100 % (F-1), engañando a la lectura ejecutiva.",
+    "El numero de consultas del render queda exactamente en el limite de 20 del test de query count; cualquier seccion futura lo excedera."
+  ]
+}

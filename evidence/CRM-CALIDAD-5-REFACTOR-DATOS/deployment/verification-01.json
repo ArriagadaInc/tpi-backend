@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-CALIDAD-5-REFACTOR-DATOS",
+  "created_at": "2026-12-19T19:13:52Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612191902-deployer-supbda679",
+  "verification_scope": "VERIFYING del release 4e4b6a8: infraestructura, identidad de runtime, smoke sin credenciales y conteos de logs PASS; AC-5 pendiente de aceptacion humana en AWS DEV.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "4e4b6a80f0cba1e83958242f580160ff587ac1bd",
+  "deployed_commit": "4e4b6a80f0cba1e83958242f580160ff587ac1bd",
+  "application_version": "h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-19T19:06:10Z",
+    "observed_at": "2026-12-19T19:13Z"
+  },
+  "events": {
+    "observed": 12,
+    "levels": {
+      "INFO": 12
+    },
+    "errors": 0,
+    "note": "update completed successfully 19:06:10Z; health Ok a Info transitoria 19:05:41Z y retorno a Ok 19:07:41Z; sin WARN ni error."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "describe-environments: VersionLabel = aprobada. AV SourceBundle = key del candidate-01. head-object ChecksumSHA256 qxpZ5TCTa2sKMHTlDG4U0NpyQP9MPSb69T8AXJFCyFI= = base64 del bundle_sha256 aprobado, cuyo compose fija los digests app 72bcb30f... / caddy cad9ce08... segun approval-01 y candidate-01; ambos ACTIVE en ECR. No se inspecciono el contenedor en ejecucion."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200 con Cache-Control: no-cache"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta, cuerpo ni cabecera Location referencia dominios legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-19T19:05:32Z",
+    "method": "aws_guard logs filter-log-events con --query length(events); sin leer lineas. Traceback: 0 coincidencias."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada: CI 6/6 verde en 5213526, 7/7 pruebas de integracion de caracterizacion PASSED contra PostgreSQL."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada con CI verde."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada (3000 passed, cobertura 91.26%); publish run 50524897969 success, scan HIGH/CRITICAL = 0."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Con sesion en AWS DEV: asignar un lead a un asesor y ver que aparece en su cartera y en el historial; el tablero con busqueda, filtros, orden y paginacion se ve igual; el dashboard ejecutivo carga con los filtros de siempre para un Socio y para un Coordinador. Requiere sesion."
+    }
+  ],
+  "warnings": [
+    "AC-5 requiere aceptacion humana (approve.py accept); el Deployer no declara DONE sin ella.",
+    "Hallazgo F-1 (minor) del Reviewer: assign_lead hace commit tambien cuando devuelve False (antes rollback), sin efecto observable; restaurar en tarea futura."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": true,
+    "update_environment_note": "El unico update-environment se ejecuto en la etapa DEPLOYING de esta misma sesion (deployment-01); en VERIFYING no hubo escrituras.",
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

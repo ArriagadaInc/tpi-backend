@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-3-AJUSTES",
+  "created_at": "2026-12-18T18:50:35Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612181848-reviewer-sup9a7d6b",
+  "reviewed_sha": "cc793f9e5817202aabb3cd7740c0879c6813c937",
+  "reviewed_tree": "6d38793982f12108853e8f780c8c9f792e73739d",
+  "pr_number": 221,
+  "ci": {
+    "status": "PASS",
+    "conclusion": "success",
+    "run_id": 50362594393,
+    "head_sha": "cc793f9e5817202aabb3cd7740c0879c6813c937",
+    "checks": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-5",
+      "severity": "info",
+      "file": "app/repositories/solicitud_repository.py:1643 + app/web/presentation.py:50",
+      "summary": "Si tpi.leads.comentarios esta vacio, el primer fragmento (con o sin texto) queda como bloque unico y parse_lead_comments lo trata como solicitud original (marcas eliminadas). Comportamiento preexistente, no introducido por esta tarea; los leads siempre llegan con solicitud original.",
+      "required_action": "Ninguna en esta tarea; considerar en backlog si aparecen leads sin solicitud original."
+    },
+    {
+      "id": "F-6",
+      "severity": "info",
+      "file": "app/web/static/css/app.css:2225,4348",
+      "summary": "F-3 resuelto con el token --board-kanban-chrome; el scroll vertical es del contenedor del tablero (no por columna), admitido por el 'y/o' de AC-1. La comprobacion de 0 px de desborde a 375/768/1366 px y del dialogo centrado queda para la aceptacion humana.",
+      "required_action": "Validar visualmente en el smoke humano de DEV."
+    }
+  ],
+  "checks": [
+    {
+      "name": "Retrabajo R1: F-1..F-4 de review-01 resueltos en cc793f9 (diff f11177a..cc793f9: 6 archivos, +94/-2)",
+      "result": "PASS",
+      "notes": "F-1 solicitud_service.py:1527-1531; F-2 pruebas de ida y vuelta; F-3 token CSS; F-4 fallback de closePerdidaDialog."
+    },
+    {
+      "name": "AC-1: app/web/static/css/app.css:4338-4348 (.board-kanban-scroll overflow-y:auto + max-height calc(100dvh - var(--board-kanban-chrome))) y :2225 (token) + test_crm_embudo3_ajustes.py::test_board_kanban_scroll_tiene_altura_controlada, test_board_kanban_scroll_max_height_usa_token_no_tamano_suelto",
+      "result": "PASS",
+      "notes": "0 px de desborde a 375/768/1366 y Cerrado/Perdido plegadas: verificacion humana (both)."
+    },
+    {
+      "name": "AC-2: app/web/static/css/app.css (radio tamano natural en .perdida-dialog) + app/web/static/js/board.js:547-564 (closePerdidaDialog con fallback que limpia pendingPerdidaCard y devuelve foco) y :843 (evento close -> focusCard(card)) + test_perdida_radio_conserva_tamano_natural, test_board_js_close_devuelve_foco_a_la_tarjeta, test_board_js_close_perdida_limpia_referencia_en_fallback_sin_close",
+      "result": "PASS",
+      "notes": "focusCard es null-safe (board.js:308)."
+    },
+    {
+      "name": "AC-3: app/web/templates/lead_detail_panel.html (.state-perdida-fields[data-state-perdida-fields]) + app/web/static/js/app.js (is-js/is-visible segun #estado_lead) + app.css:2848-2858 y 4756-4766 (.card.perdida-summary) + test_state_perdida_fields_tiene_mejora_progresiva, test_app_js_muestra_perdida_solo_al_elegir_perdido, test_perdida_summary_tiene_padding_de_tarjeta",
+      "result": "PASS",
+      "notes": "Sin JS los campos quedan visibles (mejora progresiva); sin cambios respecto de review-01."
+    },
+    {
+      "name": "AC-4: app/models/crm_transitions.py:164-165 (rechazo de nuevo), :185 (potential_target_states), :227 (allowed_transition_targets), no-op si target == current (:105-107) + test_crm_transitions.py::test_socio_no_puede_fijar_nuevo, test_potential_target_states_por_perfil, test_crm_ui5_tablero_mover_web.py::test_move_socio_targets_are_role_aware, test_crm_perfiles_rbac.py",
+      "result": "PASS",
+      "notes": "Reglas centralizadas; plantillas y board.js no las duplican."
+    },
+    {
+      "name": "AC-5: app/web/static/js/board.js:687 (column === source se omite antes de .board-col-no-drop) + test_board_js_no_marca_columna_origen_como_no_drop",
+      "result": "PASS",
+      "notes": ""
+    },
+    {
+      "name": "AC-6: app/web/routes/leads.py:1604 (rechazo solo sin nota y sin archivos) + app/services/solicitud_service.py:1121-1122 y :1527-1531 (fragmento sin texto = encabezado + marcas en un bloque) + test_attachments_service.py::test_empty_note_with_attachment_round_trips_through_parser, test_attachments_web.py::test_upload_empty_note_then_ficha_renders_attachment_and_prior_notes, test_upload_with_empty_note_is_allowed, test_append_with_attachments_without_note_nor_files_is_rejected",
+      "result": "PASS",
+      "notes": "Verificado contra parse_lead_comments (presentation.py:37-104): bloque '[ts] autor\\n[adjunto:...]' calza con el encabezado y las marcas finales; is_fallback False y notas previas intactas. append_lead_comment (sin adjuntos) sigue rechazando nota vacia. Validacion/escaneo de adjuntos sin cambios."
+    },
+    {
+      "name": "AC-7: pruebas que fallan sin cada ajuste (las nuevas de AC-6 fallarian con el fragmento anterior por fallback); 264 passed local --no-cov en 8 archivos del cambio en el reviewed_sha; CI Tests SUCCESS (cobertura >= 85%) en run 50362594393",
+      "result": "PASS",
+      "notes": "Lint & Format verde: baseline de calidad no crece."
+    },
+    {
+      "name": "CI verde en SHA exacto",
+      "result": "PASS",
+      "notes": "gh pr view 221 headRefOid = cc793f9; gh run view 50362594393 headSha = cc793f9, conclusion success; 6/6 checks pass."
+    },
+    {
+      "name": "Alcance: sin migraciones, infra, Docker, CI ni politicas de escaneo; docs/BITACORA.md actualizado",
+      "result": "PASS",
+      "notes": "Diff total contra f4b8909: 16 archivos de app/tests/docs."
+    },
+    {
+      "name": "Seguridad: CSRF, RBAC, escaneo y validacion de adjuntos intactos; sin JS inline; sin secretos ni PII real en pruebas",
+      "result": "PASS",
+      "notes": "El texto del usuario sigue escapado y neutralizado antes de concatenar marcas."
+    }
+  ],
+  "risks": [
+    "AC-1/AC-2/AC-3 dependen de verificacion visual humana a 375/768/1366 px en DEV.",
+    "Notas previas ya persistidas en DEV con el formato defectuoso no existen: f11177a no fue desplegado."
+  ]
+}

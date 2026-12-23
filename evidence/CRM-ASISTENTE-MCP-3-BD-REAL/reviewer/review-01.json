@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-ASISTENTE-MCP-3-BD-REAL",
+  "created_at": "2026-12-23T03:48:52Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612230346-reviewer-supae01fb",
+  "reviewed_sha": "1b6cd8da1ef8e94248f5207f1d7f976c627dcdff",
+  "reviewed_tree": "4b387b219ecd35807a20e4119aa9a0bbffec92e6",
+  "pr_number": 231,
+  "ci": {
+    "run_id": 51238607647,
+    "head_sha": "1b6cd8da1ef8e94248f5207f1d7f976c627dcdff",
+    "conclusion": "success",
+    "checks": {
+      "Docker Build": "pass",
+      "Lint & Format": "pass",
+      "Release Tooling Validation": "pass",
+      "Secret Scan": "pass",
+      "Security Audit": "pass",
+      "Tests": "pass"
+    }
+  },
+  "decision": "APPROVED",
+  "checks": [
+    {
+      "name": "AC-1: deployment/aws/docker-compose.domainlocked.yml:109-135 servicio mcp identico al texto de la tarea (comentario, imagen tpi-dev-mcp@sha256:66cbc2a1..., network_mode service:backoffice, restart, mem_limit 300m, environment TPI_MCP_*, healthcheck loopback 8600, depends_on backoffice), despues de caddy (l.87) y antes de volumes (l.137); docker-compose.ecr.yml sin cambios",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: (a) deployment/iam/tpi-backoffice-dev-ecr-pull.json suma solo el ARN repository/tpi-dev-mcp en PullOnlyTpiDevImages; (b) tests/unit/test_domain_locked_bundle.py EXPECTED_BUNDLE_SHA256=eec1ea6e... y test_domain_locked_bundle_has_readonly_mcp_service (sha256, sin ports, network_mode, HOST 127.0.0.1, DB_USER tpi_mcp_ro, MOSTRAR_NOMBRES 0); (c) deployment/build_eb_ecr_bundle.py sin cambios y test de reproducibilidad verde",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: app/config/settings.py:212 default deepseek-flash; docker-compose.domainlocked.yml:72 y docker-compose.yml:62 deepseek-flash (unica linea cambiada en docker-compose.yml); app/services/assistant/llm_client.py:48 thinking disabled; tests/unit/test_assistant_llm_client.py:75 y tests/unit/test_assistant_settings.py actualizada",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: app/services/assistant/orchestrator.py:_build_system_prompt (l.56) invocado en ask (l.139) por consulta: (a) fecha America/Santiago con dia de semana; (b) aviso demo solo si assistant_demo_mcp_enabled; (c) regla (oculto)/id_lead/ficha; asistente_widget.html:38 chip Pendientes de hoy; pruebas test_system_prompt_incluye_fecha_de_hoy_y_regla_de_oculto, test_system_prompt_demo_solo_cuando_demo_habilitado, test_widget_chip_pendientes_de_hoy_reemplaza_estimar_pension",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: CI run 51238607647 en el SHA exacto verde (Tests con cobertura >=85 y PostgreSQL, Lint & Format ruff/black/mypy, Security Audit, Secret Scan); ruff/black locales PASS en archivos tocados; tests/unit/test_quality_gates.py sin cambios y verde (BASELINE no crece); CHANGELOG.md:27 y docs/BITACORA.md:33 actualizados",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: verificacion humana en AWS DEV post despliegue; codigo de soporte presente (servicio mcp opcional con TPI_MCP_HTTP_OPCIONAL=1, propiedades por defecto mantienen ASSISTANT_MCP_URL demo y ASSISTANT_DEMO_MCP_ENABLED=true, por lo que sin cambiar propiedades el comportamiento no cambia)",
+      "result": "PASS"
+    },
+    {
+      "name": "Restricciones de alcance: diff vs main (e388294) toca solo los 14 archivos declarados; sin cambios en Dockerfile, docker-compose.ecr.yml, .github, .ebextensions, Caddy, requirements, pyproject, scripts/sql, app/auth; protocolo cliente MCP, RBAC y CSRF intactos",
+      "result": "PASS"
+    },
+    {
+      "name": "Pruebas locales del reviewer: 60 passed (bundle, llm_client, orchestrator, settings, web, quality_gates) con --no-cov",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad/secretos: credenciales del MCP solo por interpolacion de propiedades EB con default vacio; ningun valor secreto en repo; MCP sin ports y en loopback del backoffice; nombres enmascarados por defecto",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "R-1",
+      "severity": "info",
+      "file": "deployment/aws/docker-compose.domainlocked.yml",
+      "summary": "network_mode service:backoffice acopla el ciclo de vida de red del mcp al backoffice: si el backoffice se recrea, el mcp pierde el namespace hasta reiniciarse (restart unless-stopped lo mitiga). Es el diseno exigido por AC-1.",
+      "required_action": "Ninguna; observar en AC-6."
+    },
+    {
+      "id": "R-2",
+      "severity": "info",
+      "file": "app/services/assistant/orchestrator.py",
+      "summary": "La prueba de fecha compara con datetime.now en el momento de la aserción; una ejecucion justo en el cambio de dia en Santiago podria dar un falso negativo puntual.",
+      "required_action": "Ninguna obligatoria; opcionalmente congelar el reloj en una tarea futura."
+    },
+    {
+      "id": "R-3",
+      "severity": "info",
+      "file": "(control root)",
+      "summary": "El main local del control root esta atrasado respecto de origin/main; la revision se hizo en un worktree del SHA exacto y el Deployer debe armar el paquete con la plantilla del commit del release.",
+      "required_action": "Deployer: verificar que el docker-compose.yml del candidato tenga api, backoffice, caddy y mcp."
+    }
+  ],
+  "risks": [
+    "Contenedor adicional en la instancia t3.small (limite 300 MB); si la imagen tpi-dev-mcp no se pudiera descargar el despliegue falla y corresponde rollback al LKG.",
+    "Si se revierte tras cambiar ASSISTANT_MCP_URL hay que quitar esa propiedad.",
+    "Digest de la imagen tpi-dev-mcp no verificable por agentes (aws_guard no admite ese repositorio); depende de lo declarado por el humano."
+  ]
+}

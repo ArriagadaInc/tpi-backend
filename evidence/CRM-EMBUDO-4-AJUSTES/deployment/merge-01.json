@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-EMBUDO-4-AJUSTES",
+  "created_at": "2026-12-20T17:15:48Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612201714-deployer-sup89a500",
+  "pr_number": 225,
+  "reviewed_sha": "6c92cef75401541d9963434a099b142175f7a19f",
+  "reviewed_tree": "e09c0f2dbadf139be793b1e89908faa0c08c846b",
+  "release_sha": "26184e96e3b50a2c645a7606c1e8140d366e93a1",
+  "release_tree": "e09c0f2dbadf139be793b1e89908faa0c08c846b",
+  "main_parent_sha": "17732207fd59c3ca814c6d7846e6554032097a2a",
+  "method": "squash",
+  "match_head_commit_used": true
+}

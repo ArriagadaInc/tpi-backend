@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-3-AJUSTES",
+  "created_at": "2026-12-18T18:22:45Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612181749-developer-supe910b5",
+  "head_sha": "f11177a3a3b98ee84938dcf04831330dcc295f16",
+  "branch": "harness/CRM-EMBUDO-3-AJUSTES-ajustes",
+  "pr_number": 221,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit/test_crm_embudo3_ajustes.py tests/unit/test_crm_transitions.py tests/unit/test_crm_embudo3_tablero_web.py tests/unit/test_crm_ui5_tablero_mover_web.py tests/unit/test_crm_ui5_ajustes_web.py tests/unit/test_crm_perfiles_rbac.py tests/unit/test_attachments_service.py tests/unit/test_attachments_web.py tests/unit/test_crm_ui4_ajustes_css.py tests/unit/test_crm_ui5_ajustes_css.py tests/unit/test_crm_ui7_adjuntos_fechas.py tests/unit/test_crm_calidad4_caracterizacion.py --no-cov",
+    "result": "PASS",
+    "notes": "264 passed en la bateria especifica; la suite completa de tests/unit corre en local (1787 passed) con 12 fallos preexistentes de entorno ajenos a este cambio (11 de dashboard por falta de PostgreSQL/DATABASE_* y 1 de mimetype woff2 en Windows). La suite y la cobertura >= 85% las valida el CI (Tests SUCCESS del PR #221)."
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pytest_coverage": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": ".board-kanban-scroll declara max-height y overflow-y: auto (test_board_kanban_scroll_tiene_altura_controlada en tests/unit/test_crm_embudo3_ajustes.py), de modo que la barra horizontal queda accesible sin bajar al final de la columna mas larga. La comprobacion visual de 0 px de desborde a 375/768/1366 px queda para el smoke del humano."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "El radio del dialogo revierte min-height/padding/background de la regla generica de input (test_perdida_radio_conserva_tamano_natural) y al cerrar con Cancelar/Esc el foco vuelve a la tarjeta que abrio el dialogo: el listener 'close' captura pendingPerdidaCard y llama focusCard(card) (test_board_js_close_devuelve_foco_a_la_tarjeta)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "#motivo_perdida y #detalle_perdida quedan dentro de .state-perdida-fields[data-state-perdida-fields]; app.js agrega .is-js y alterna .is-visible segun el valor de #estado_lead (mejora progresiva, sin JavaScript los campos siguen visibles). .card.perdida-summary comparte padding var(--space-5). Pruebas: test_state_perdida_fields_tiene_mejora_progresiva, test_app_js_muestra_perdida_solo_al_elegir_perdido, test_perdida_summary_tiene_padding_de_tarjeta y el wrapper en test_ficha_ofrece_solo_los_destinos_del_lead."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "validate_transition (_validate_permissive), allowed_transition_targets y potential_target_states rechazan 'nuevo' para ceo/cto y roles tecnicos de escritura, conservando el no-op si el lead ya esta en nuevo. La columna Nuevo muestra «No disponible como destino» y 'nuevo' no aparece en «Mover a…» ni en el selector de la ficha. Pruebas: test_socio_no_puede_fijar_nuevo, test_potential_target_states_por_perfil, test_allowed_transition_targets_socio, test_move_socio_targets_are_role_aware, test_coordinator_and_socio_state_matrix."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "markDropTargetsForCard omite la columna de origen (column === source) antes de marcar .board-col-no-drop. Prueba: test_board_js_no_marca_columna_origen_como_no_drop."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "La ruta /leads/{id}/comments extrae primero los archivos y solo rechaza cuando faltan nota y archivos; el servicio append_lead_comment_with_attachments acepta comentario vacio cuando hay adjuntos (if not normalized_comment and not attachments). Se conservan validaciones, escaneo y vista/descarga. Pruebas: test_upload_with_empty_note_is_allowed, test_append_with_attachments_and_empty_note_is_allowed, test_append_with_attachments_without_note_nor_files_is_rejected y la existente test_comment_append_empty_note_is_400."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "Cada ajuste tiene una prueba que falla sin el: AC-1/AC-2/AC-3/AC-5 en tests/unit/test_crm_embudo3_ajustes.py (contenido sobre app.css/board.js/app.js), AC-4 en test_crm_transitions.py + test_crm_perfiles_rbac.py + test_crm_ui5_tablero_mover_web.py, AC-6 en test_attachments_web.py + test_attachments_service.py. Las pruebas existentes pasan sin debilitarse y el CI del PR #221 esta verde."
+    }
+  ],
+  "files_changed": [
+    "app/models/crm_transitions.py",
+    "app/services/solicitud_service.py",
+    "app/web/routes/leads.py",
+    "app/web/static/css/app.css",
+    "app/web/static/js/app.js",
+    "app/web/static/js/board.js",
+    "app/web/templates/lead_detail_panel.html",
+    "docs/BITACORA.md",
+    "tests/unit/test_attachments_service.py",
+    "tests/unit/test_attachments_web.py",
+    "tests/unit/test_crm_embudo3_ajustes.py",
+    "tests/unit/test_crm_embudo3_tablero_web.py",
+    "tests/unit/test_crm_perfiles_rbac.py",
+    "tests/unit/test_crm_transitions.py",
+    "tests/unit/test_crm_ui5_ajustes_web.py",
+    "tests/unit/test_crm_ui5_tablero_mover_web.py"
+  ],
+  "assumptions": [
+    "Ajuste acotado a UI, regla de bloqueo de destino nuevo y validacion de nota vacia con adjuntos; no se tocan la base de datos, Docker, CI, infraestructura ni las politicas de escaneo de adjuntos.",
+    "Sin migraciones de base de datos (migrations_included=false).",
+    "Los 12 fallos locales de tests/unit (11 de dashboard por ausencia de PostgreSQL/DATABASE_* y 1 de mimetype woff2 en Windows) son preexistentes y ajenos a este cambio; los valida el CI en Linux (6/6 SUCCESS).",
+    "La verificacion visual final (desborde a 375/768/1366, dialogo centrado y foco en navegador real) queda para el smoke del humano en DEV.",
+    "La cobertura >= 85% la garantiza el CI (Tests SUCCESS del PR #221)."
+  ],
+  "migrations_included": false
+}

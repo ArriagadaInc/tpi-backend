@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-ASISTENTE-MCP-2-AJUSTES",
+  "created_at": "2026-12-21T19:58:01Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612211930-developer-supe436e2",
+  "head_sha": "deed1b656714f3c2dd2a771b21e752c39248ccfe",
+  "branch": "harness/CRM-ASISTENTE-MCP-2-AJUSTES-asistente-mcp-2",
+  "pr_number": 230,
+  "change_class": "A",
+  "tests": {
+    "command": "pytest tests/ --cov=app --cov-report=xml --cov-fail-under=85",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "_SYSTEM_PROMPT en app/services/assistant/orchestrator.py exige respuestas en espanol, escuetas (2-4 lineas o lista breve con «• ») y sin Markdown (prohibido **, __, *, #, backticks, enlaces y tablas). Nueva funcion pura y determinista sanitize_plain_text_reply en app/services/assistant/formatting.py, aplicada a toda respuesta de AssistantOrchestrator.ask: elimina encabezados #, negritas/cursivas (**texto**, __texto__, *texto*), backticks, enlaces [etiqueta](url) -> etiqueta, filas separadoras |---|---|, normaliza listas - / * a «• » y filas de tabla a texto plano, y colapsa lineas en blanco preservando montos ($85.000.000), UF, porcentajes, fechas, horas y tildes. Cubierto por tests/unit/test_assistant_plain_text.py (15 casos) y test_assistant_orchestrator.py::test_sanitiza_respuesta_del_modelo_a_texto_plano."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Silueta solida del mayordomo (Variante A) con viewBox='0 0 32 32', fill='none' en la raiz y 4 primitivas fill='currentColor' (cabeza peinada, ala izquierda corbatin, ala derecha corbatin y nudo central) reemplaza al cerebro en app/web/templates/asistente_widget.html (burbuja y badge del encabezado junto a «Asistente TPI») y app/web/static/js/asistente.js (estado «Pensando...»). La clase .assistant-butler-icon en app.css aplica fill:currentColor y NO fill:none ni stroke (silueta solida blanca sobre la burbuja teal). El indicador .assistant-thinking muestra el mayordomo palpitando + halo y texto visible «Pensando...», respetando prefers-reduced-motion. Cubierto por test_assistant_web.py (mayordomo presente, cerebro anterior ausente) y test_js_indica_pensando_y_sin_svg_de_cerebro."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Se reordeno el panel (.assistant-panel) antes de la burbuja (.assistant-fab) en asistente_widget.html, de modo que la burbuja queda anclada abajo a la derecha, debajo del panel abierto (sin flotar arriba). Se aplico white-space: pre-line a .assistant-bubble para respetar saltos de linea y vinetas, manteniendo DOM seguro (textContent/createElement, cero innerHTML, cero style=\"\", cero !important). Solo tokens del sistema de diseno (contraste AA en claro y oscuro). Auditoria CSS antes/despues identica (ninguna metrica empeora). Cubierto por test_assistant_web.py::test_widget_orden_panel_antes_de_fab y test_widget_construye_dom_sin_innerhtml."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Auditoria scripts/ui_css_audit.py --json antes y despues identica: reglas 972, colores_sueltos_distintos 64 (124 usos), tamanos_de_letra 13, pesos {bold 68, semibold 66, medium 8, '200 800' 1, regular 7}, radios 11, sombras 6, espaciados 65, cortes_responsive [640,700,800,900,1100,1200], tema_oscuro 35, important 4, estilos_en_linea 8. Ninguna metrica empeora. Pruebas unitarias completas del limpiador (negritas, cursivas, encabezados, backticks, enlaces, tablas, listas -> •, preservacion de $85.000.000 y tildes), de orquestador y de render HTML del widget (SVG mayordomo, orden panel-antes-de-fab, ausencia del cerebro, cero innerHTML). ruff/black/mypy/bandit verdes en local; CI del PR #230 verde (6/6: lint+format, tests con cobertura>=85 y PostgreSQL, security audit pip-audit+bandit, secret scan, docker build, release tooling). BASELINE de tests/unit/test_quality_gates.py sin crecer. CHANGELOG.md y docs/BITACORA.md actualizados."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_verification",
+      "evidence": "Verificacion visual y funcional humana en AWS DEV (1366, 768 y 375 px, tema claro y oscuro): burbuja con mayordomo solido anclada abajo a la derecha debajo del panel, mayordomo palpitando con «Pensando...» al enviar, respuestas escuetas en texto plano sin **, # ni tablas rotas con badges «MCP · <herramienta>», y 0 desbordes ni errores 5xx/Traceback. Requiere ASSISTANT_ENABLED=true y ASSISTANT_LLM_API_KEY configurados en DEV."
+    }
+  ],
+  "files_changed": [
+    "app/services/assistant/formatting.py",
+    "app/services/assistant/orchestrator.py",
+    "app/web/static/css/app.css",
+    "app/web/static/js/asistente.js",
+    "app/web/templates/asistente_widget.html",
+    "tests/unit/test_assistant_plain_text.py",
+    "tests/unit/test_assistant_orchestrator.py",
+    "tests/unit/test_assistant_web.py",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "La sanitizacion es defensiva e idempotente; los mensajes degradados (estaticos) ya son texto plano y pasan sin cambios por sanitize_plain_text_reply.",
+    "El icono del mayordomo usa fill='currentColor' heredado del contexto: blanco sobre la burbuja teal (--on-accent) y acento sobre los fondos suaves del encabezado y del estado «Pensando...».",
+    "Se elimino el destello ::before del cerebro (keyframes assistant-twinkle) porque era un adorno del cerebro reemplazado; la silueta solida no lo necesita.",
+    "La verificacion visual (contraste AA, 0 desborde a 1366/768/375 px, claro/oscuro) es humana en DEV (AC-5), conforme al skill tpi-ui-design.",
+    "La suite completa y la cobertura (>=85%) se validan en CI (Linux + PostgreSQL). En local, 12 pruebas preexistentes no relacionadas fallan por falta de configuracion de base de datos (DATABASE_HOST) y 1 por el MIME de la fuente en Windows; las pruebas del asistente y del limpiador pasan todas (45 casos)."
+  ],
+  "migrations_included": false
+}

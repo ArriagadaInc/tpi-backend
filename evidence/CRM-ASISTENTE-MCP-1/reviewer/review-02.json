@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-ASISTENTE-MCP-1",
+  "created_at": "2026-12-21T16:51:47Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612211649-reviewer-sup12f9e3",
+  "reviewed_sha": "fe04ee34f7ffbba8dff1cbfe0f1292d4502d7933",
+  "reviewed_tree": "a4a6700b047136f01639723db9a37f00b08e6239",
+  "pr_number": 229,
+  "ci": {
+    "run_id": 50848624828,
+    "head_sha": "fe04ee34f7ffbba8dff1cbfe0f1292d4502d7933",
+    "conclusion": "success",
+    "jobs": {
+      "Lint & Format": "pass",
+      "Tests": "pass",
+      "Security Audit": "pass",
+      "Secret Scan": "pass",
+      "Docker Build": "pass",
+      "Release Tooling Validation": "pass"
+    }
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R2-F1",
+      "severity": "info",
+      "file": "app/web/routes/internal_mcp.py:47",
+      "summary": "Riesgo heredado de la ronda 1 (no bloqueante): el token MCP efimero por proceso asume un unico worker de uvicorn; con varios workers el loopback podria caer en otro proceso con otro token. Mitigable configurando el token MCP explicito.",
+      "required_action": "Ninguna en esta tarea; considerar token configurado si se escalan workers."
+    },
+    {
+      "id": "R2-F2",
+      "severity": "info",
+      "file": "tests/unit/test_assistant_web.py:270",
+      "summary": "La prueba no-XSS verifica JSON en el servidor y ausencia de .innerHTML en asistente.js por inspeccion estatica; la comprobacion visual en navegador queda cubierta por la verificacion humana de AC-5/AC-7.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI verde en el SHA exacto (run 50848624828, headSha fe04ee3, 6/6 jobs pass; PR 229 OPEN y MERGEABLE)",
+      "result": "PASS"
+    },
+    {
+      "name": "Alcance clase C: diff contra main sin pyproject.toml, requirements/runtime.lock, Dockerfile, .github, scripts/sql ni app/auth; deployment solo compose domainlocked, docker-compose.yml y Caddyfile",
+      "result": "PASS"
+    },
+    {
+      "name": "Pruebas afectadas locales en worktree del reviewed_sha: 73 passed (test_assistant_*, test_quality_gates, test_domain_locked_bundle) con --no-cov",
+      "result": "PASS"
+    },
+    {
+      "name": "R1-F1 resuelto: asistente.py:109 pasa user.role a orchestrator.ask; orchestrator.py:87 role=role a McpStreamableHttpClient; mcp_client.py:74 cabecera X-TPI-User-Role; prueba test_assistant_orchestrator.py::test_propaga_el_rol_al_transporte_mcp",
+      "result": "PASS"
+    },
+    {
+      "name": "R1-F2 resuelto: mcp_client.py:115-118 y :128-131 envuelven JSON/SSE en McpProtocolError; orchestrator.py:189-192 valida choices[0]; llm_client.py:61-68 LlmError ante no-JSON/no-dict; pruebas test_cuerpo_no_json_lanza_mcp_protocol_error, test_sse_no_json_lanza_mcp_protocol_error, test_respuesta_llm_no_json_degrada, test_respuesta_llm_con_choices_malformado_degrada",
+      "result": "PASS"
+    },
+    {
+      "name": "R1-F3 resuelto: tests/unit/test_assistant_internal_mcp_route.py:119 test_peer_no_loopback_es_404 (peer 203.0.113.7, token valido, sin X-Forwarded-For) y :130 test_loopback_127_0_0_1_es_admitido",
+      "result": "PASS"
+    },
+    {
+      "name": "R1-F4 resuelto: test_assistant_web.py test_no_fuga_de_secretos_con_asistente_configurado (clave LLM, token MCP y URL interna ficticios ausentes en HTML, /asistente/estado y respuesta degradada), test_respuesta_con_marcado_html_se_sirve_como_json y test_widget_construye_dom_sin_innerhtml",
+      "result": "PASS"
+    },
+    {
+      "name": "R1-F5 resuelto: test_preguntar_runner_403 (rol advisor = Runner en POST), test_preguntar_mensaje_demasiado_largo_400 y test_assistant_orchestrator.py::test_timeout_degrada",
+      "result": "PASS"
+    },
+    {
+      "name": "R1-F6 resuelto: asistente.js:142-143 registra turno user y assistant en history solo tras respuesta exitosa; el envio usa el historial previo",
+      "result": "PASS"
+    },
+    {
+      "name": "R1-F7 resuelto: developer-02.json incluye css_audit before/after; ninguna metrica empeora (colores 64, tamanos 13, radios 11, sombras 6, espaciados 65, important 4, estilos en linea 8 sin cambios)",
+      "result": "PASS"
+    },
+    {
+      "name": "R1-F8 resuelto: demo_tools.py:117-124 rechaza no finitos y OverflowError con DemoToolError; test_calcular_pension_referencial_rechaza_valores_no_finitos",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: app/config/settings.py:207 (assistant_enabled default False, SecretStr), :373 (_force_demo_mcp_off_in_production), :691 (_validate_assistant_url); docker-compose.yml:59 y deployment/aws/docker-compose.domainlocked.yml:69 (ASSISTANT_ENABLED:-false); tests/unit/test_assistant_settings.py y test_domain_locked_bundle.py",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/services/assistant/mcp_client.py (initialize + notifications/initialized + tools/list + tools/call, Mcp-Session-Id, JSON y SSE, Bearer, X-TPI-User-Role), llm_client.py (chat/completions con tools), orchestrator.py (descubrimiento dinamico, prompt en espanol, limite de rondas, degradacion sin 500); test_assistant_mcp_client.py y test_assistant_orchestrator.py",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: app/web/routes/internal_mcp.py:47 (_is_loopback con X-Forwarded-For), :59 (_authorized token compare_digest); app/web/main.py:211 montaje condicional; deployment/caddy/Caddyfile:34 handle /internal/* respond 404; demo_tools.py 4 tools sinteticas; test_assistant_internal_mcp_route.py (XFF, no-loopback, production, flag, token invalido); verificacion humana pendiente",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: app/web/routes/asistente.py:30-40 (404 flag/401/403 rol), CSRF 403, rate limit 429, longitud 400, run_in_threadpool en :109; test_assistant_web.py cubre anon/runner/coordinator/socio, CSRF, 429, 404, 400",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: app/web/templates/asistente_widget.html incluido en base.html:108 con script defer versioned_static (base.html:16); asistente.js con createElement/textContent y Escape (:180); app.css prefers-reduced-motion:6275; sin style inline ni !important nuevos (auditoria CSS sin cambios); verificacion humana pendiente",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: pruebas exigidas presentes (cliente MCP JSON/SSE, 4 tools y bloqueos 404, orquestador, endpoints web, no-XSS/no-fuga); CI Tests con cobertura >= 85% verde; Lint/Security verdes; auditoria CSS --json antes/despues en evidencia; CHANGELOG.md:23 y docs/BITACORA.md:25 actualizados; BASELINE de test_quality_gates sin crecer (test pasa)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7 (human): soporte en codigo verificado (Runner 403 en POST, /internal/* 404 via Caddy y defensa loopback, degradacion sin 5xx); verificacion humana en AWS DEV pendiente tras despliegue",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "El asistente nace apagado (flag por defecto false), sin cambios de BD ni dependencias; rollback version-only al LKG.",
+    "AC-7 requiere configurar en AWS DEV el flag del asistente y la clave del LLM (variables sensibles gestionadas fuera del Harness).",
+    "Token MCP efimero por proceso asume un unico worker de uvicorn (R2-F1)."
+  ]
+}

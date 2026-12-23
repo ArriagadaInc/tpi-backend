@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-4-AJUSTES",
+  "created_at": "2026-12-20T17:10:38Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612201650-developer-supf5ecdf",
+  "head_sha": "6c92cef75401541d9963434a099b142175f7a19f",
+  "branch": "harness/CRM-EMBUDO-4-AJUSTES-dashboard",
+  "pr_number": 225,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (worktree, sin PostgreSQL): python -m pytest tests/unit/test_executive_dashboard_ajustes_css.py --no-cov -q -> 7 passed; python -m pytest tests/integration/test_executive_dashboard_repository.py --no-cov -q -> 32 skipped (requiere PostgreSQL; corren en CI). CI PR #225 sobre 6c92cef75401: job Tests PASS (pytest tests/ --cov=app --cov-fail-under=85 con PostgreSQL, incluye los 4 tests de integracion nuevos).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pytest_coverage": "PASS",
+    "docker_build": "PASS",
+    "ci_pr": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Repositorio sin fechas cubre todo el stock filtrado (tests de integracion nuevos: test_leads_ingresados_sin_fechas_cuenta_todo_el_stock, test_evolucion_sin_fechas_devuelve_buckets, test_funnel_sin_fechas_solo_post_corte_computa_rates, test_funnel_sin_fechas_con_pre_cutover_queda_cobertura_parcial). Cada uno falla si se restauran los early return de get_leads_ingresados/get_evolucion/get_funnel."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Sin cambios en esta ronda; tests/unit/test_executive_dashboard_render.py::test_detailed_filters_* siguen pasando en CI."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Sin cambios en esta ronda; tests/unit/test_executive_dashboard_ajustes_css.py (barra full width en 800px, columna numerica y Perdido en var(--danger)) siguen pasando."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "F-2: la pista .motivo-row .bar-track usa var(--border) (token definido en claro #d9e2ea y oscuro #334155) para no quedar invisible sobre el fondo --surface-muted de la fila; prueba nueva test_motivo_bar_track_contrasts_with_the_row_background."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Sin cambios en esta ronda; test_build_funnel_stages_nuevo_es_el_denominador_completo_de_la_cohorte sigue pasando."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "F-1: pruebas de integracion que fallan sin el cambio del repositorio (early return restaurado). Gates locales PASS (ruff, black, mypy app/, bandit) y CI 6/6 verde en el SHA. Sin migraciones ni librerias; CHANGELOG/docs ya actualizados en developer-01."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_verification",
+      "evidence": "Comprobacion visual en AWS DEV (1366/768/375 px, claro y oscuro) pendiente del humano."
+    }
+  ],
+  "files_changed": [
+    "tests/integration/test_executive_dashboard_repository.py (4 tests de integracion del stock sin fechas y fail-closed pre-cutover)",
+    "app/web/static/css/app.css (.motivo-row .bar-track con var(--border))",
+    "tests/unit/test_executive_dashboard_ajustes_css.py (test_motivo_bar_track_contrasts_with_the_row_background)",
+    "app/web/routes/dashboard.py (docstring de _filters_ui_state: granularidad no es filtro activo)"
+  ],
+  "assumptions": [
+    "«Todo el stock» es un ambito de periodo valido: sin fecha_desde/fecha_hasta get_leads_ingresados/get_evolucion/get_funnel calculan sobre todo el stock filtrado por dimension; los 4 tests nuevos fallan si se restauran los early return.",
+    "El token var(--border) es el elegido para la pista dentro de .motivo-row: da contraste contra --surface-muted (fila normal) y --tone-danger-bg (fila alerta) en claro y oscuro, sin color suelto nuevo.",
+    "La granularidad por si sola (valor no por defecto) no se considera filtro activo: cambia el tamano del bucket de la serie, no el alcance de los datos; documentado en _filters_ui_state (F-3, info).",
+    "Los 4 tests de integracion nuevos requieren PostgreSQL y se verifican en el job Tests del CI (verde en 6c92cef); localmente quedan skipped por falta de base."
+  ],
+  "migrations_included": false
+}

@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-EMBUDO-4-DASHBOARD",
+  "created_at": "2026-12-20T16:04:03Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612201603-deployer-sup632e4e",
+  "verification_scope": "VERIFYING final del release 1773220: infraestructura, identidad de runtime, smoke sin credenciales y conteos de logs PASS (verification-01); AC-7 aceptado por el humano via approve.py (acceptance-02); environment re-observado Ready/Green/Ok en la misma version tras la aceptacion.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "17732207fd59c3ca814c6d7846e6554032097a2a",
+  "deployed_commit": "17732207fd59c3ca814c6d7846e6554032097a2a",
+  "application_version": "h3-crm-embudo-4-dashboard-1773220-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-embudo-4-dashboard-1773220-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-20T05:29:30Z",
+    "observed_at": "2026-12-20T16:05:00Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Eventos de verification-01 (update completado 05:29:30Z, solo INFO). En esta sesion solo se re-observo describe-environments: DateUpdated sin cambios, sin update posterior."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Cadena verificada en deployment-01 y verification-01. Re-observacion final: VersionLabel del environment sigue siendo la aprobada y DateUpdated no cambio desde el cutover. No se inspecciono el contenedor en ejecucion."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects (smoke de verification-01)",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "dashboard_requires_auth",
+      "result": "PASS",
+      "observed": "403 sin sesion (nunca 200)"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta, cuerpo ni cabecera Location referencia dominios legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-20T05:28:52Z",
+    "method": "Conteos de verification-01 (aws_guard logs filter-log-events con --query length(events); sin leer lineas). No se repitio el escaneo en esta sesion."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: CI verde en 1ebcda1; funnel secuencial monotono con pruebas de salto de etapa. Aceptado ademas por el humano (acceptance-02)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: tarjeta Motivos de perdida y estado vacio con pruebas. Aceptado ademas por el humano (acceptance-02)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: Casos por estado en orden con ceros y subtitulo de Cartera activa. Aceptado ademas por el humano (acceptance-02)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02: render 100% server-side sin JS de graficos ni estilos inline. Aceptado ademas por el humano (acceptance-02), incluida la comprobacion visual."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada; smoke en AWS DEV: /dashboard sin sesion responde 403 (fail-closed). Aceptado ademas por el humano (acceptance-02)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada (CI verde, cobertura >= 85%); publish run 50546414674 success, scan HIGH/CRITICAL = 0."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "method": "human",
+      "evidence": "Aceptado por el humano con approve.py (evidence/CRM-EMBUDO-4-DASHBOARD/approvals/acceptance-02.json, 2026-12-20T16:01:41Z); observaciones de UX y vista Todo el stock pasan a la tarea CRM-EMBUDO-4-AJUSTES."
+    }
+  ],
+  "warnings": [
+    "Riesgo informativo del Reviewer: el render del dashboard queda en el limite de 20 consultas; sin trazas en logs en la ventana observada (verification-01).",
+    "Observaciones UX del humano diferidas a CRM-EMBUDO-4-AJUSTES; no bloquean esta tarea."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": false,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

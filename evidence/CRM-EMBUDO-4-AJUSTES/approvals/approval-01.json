@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "approval",
+  "task_id": "CRM-EMBUDO-4-AJUSTES",
+  "created_at": "2026-12-20T17:38:49Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "approved_commit": "26184e96e3b50a2c645a7606c1e8140d366e93a1",
+  "app_digest": "sha256:26a6d9adafa8ffa8ceef5fd60cd45f5c9fc37d4228473346114ce4b0698650a8",
+  "caddy_digest": "sha256:60e0d3d49991c3466a4f70c5f9be8a8e24b32fcc772fa1d42cdd4cb7fd1ae4e7",
+  "bundle_sha256": "2008adffd52ea0dba5e2aa36beaed153e36839554e02ec74f86f7e3f0a88f162",
+  "s3_key": "tpi-backoffice/dev-releases/h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1/2008adffd52ea0dba5e2aa36beaed153e36839554e02ec74f86f7e3f0a88f162.zip",
+  "application_version": "h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "lkg_version_label": "h3-crm-embudo-4-dashboard-1773220-domainlocked-r1",
+  "candidate_evidence": {
+    "path": "evidence/CRM-EMBUDO-4-AJUSTES/deployment/candidate-01.json",
+    "sha256": "f704df99f0cb407143b5fd0ef0cb5b21324e1a857aaff528e6d93910c5192378"
+  },
+  "rollback_authorization": {
+    "scope": "single_version_only_rollback_to_named_lkg",
+    "max_attempts": 1,
+    "lkg_version_label": "h3-crm-embudo-4-dashboard-1773220-domainlocked-r1",
+    "conditions": [
+      "update_environment_accepted",
+      "environment_degraded_inconsistent_or_not_expected_state",
+      "lkg_application_version_usable",
+      "lkg_images_present_in_ecr",
+      "no_option_settings_required",
+      "not_purely_functional_defect",
+      "no_previous_rollback_attempt"
+    ]
+  },
+  "decision": "approved"
+}

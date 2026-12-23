@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-ASISTENTE-MCP-1",
+  "created_at": "2026-12-21T19:19:38Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612211916-deployer-supf5f131",
+  "approved_commit": "5508e1cbd5bd8626b42c463d73546f7e48063c23",
+  "deployed_commit": "5508e1cbd5bd8626b42c463d73546f7e48063c23",
+  "result": "PASS",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/ -> 200, TLS por defecto con cliente Python independiente"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "detail": "GET https://backoffice.dev.tupensioninteligente.cl/login -> 200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "detail": "GET /api/v1/catalogs -> 200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "detail": "GET /leads sin sesion -> 307 hacia /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "detail": "GET /static/css/app.css -> 200"
+    },
+    {
+      "name": "internal_mcp_demo_blocked",
+      "result": "PASS",
+      "detail": "POST /internal/mcp-demo desde internet (host backoffice y host publico) -> 404 (bloqueo de Caddy /internal/*), tambien con el asistente ya habilitado por el humano"
+    },
+    {
+      "name": "assistant_enabled_requires_auth",
+      "result": "PASS",
+      "detail": "Con el asistente habilitado por el humano: GET /asistente/estado y POST /asistente/preguntar sin sesion -> 401 (fail-closed, sin 5xx)"
+    },
+    {
+      "name": "runtime_identity_chain",
+      "result": "PASS",
+      "detail": "VersionLabel h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1 sin cambios tras las dos actualizaciones de configuracion humanas; cadena AV -> S3 checksum -> digests verificada en verification-01 y la VersionLabel se mantiene"
+    },
+    {
+      "name": "environment_state",
+      "result": "PASS",
+      "detail": "Ready/Green/Ok en la VersionLabel aprobada; eventos EB (18:42 y 18:48 UTC, configuraciones humanas) completados con exito, sin errores, AccessDenied ni rollback"
+    },
+    {
+      "name": "log_counts",
+      "result": "PASS",
+      "detail": "Ventana desde 2026-12-21T18:07:16Z hasta la verificacion (incluye el periodo con el asistente habilitado): 8 indicadores = 0 y Traceback = 0 (solo conteos)"
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Verificado en CI del SHA exacto y en la revision (review-02); el compose arranca sano en DEV."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Pruebas automatizadas en CI y en la revision (review-02); sin nuevas dependencias."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "both",
+      "evidence": "Parte automatizada en CI; bloqueo /internal/* = 404 comprobado por el Deployer; aceptacion humana registrada en acceptance-02."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "both",
+      "evidence": "Parte automatizada en CI; sin sesion -> 401 con el asistente habilitado (Deployer); RBAC real aceptado por el humano en acceptance-02."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "both",
+      "evidence": "Parte automatizada en CI; inspeccion visual aceptada por el humano en acceptance-02."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "automated",
+      "evidence": "CI verde 6/6 en el SHA exacto, cobertura y gates de calidad; verificado en review-02."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "method": "human",
+      "evidence": "Verificacion humana en AWS DEV aceptada por el humano (acceptance-02, creada por approve.py)."
+    }
+  ],
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "weak_matches": {},
+    "classification_required": false,
+    "traceback_count": 0,
+    "window_start": "2026-12-21T18:07:16Z",
+    "log_group_stream": "stdouterr.log del environment tpi-backoffice-dev-green"
+  },
+  "failure_class": null
+}

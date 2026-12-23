@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "deployment",
+  "task_id": "CRM-ASISTENTE-MCP-3-BD-REAL",
+  "created_at": "2026-12-23T13:23:17Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612231318-deployer-sup47eee9",
+  "approved_commit": "967db5fdc5a45af519d4e760596cc22c251451bc",
+  "deployed_commit": "967db5fdc5a45af519d4e760596cc22c251451bc",
+  "application_version": "h3-crm-asistente-mcp-3-967db5f-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "update_accepted": true,
+  "result": "success",
+  "final_state": {
+    "version_label": "h3-crm-asistente-mcp-3-967db5f-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok"
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "started_at": "2026-12-23T13:20:24Z",
+  "finished_at": "2026-12-23T13:23:00Z",
+  "warnings": [
+    "Preflight inmediato PASS antes del cutover: cuenta 821656895812, region us-east-2, environment Ready/Green/Ok con VersionLabel = LKG h3-crm-asistente-mcp-2-926c04f-domainlocked-r1, sin update en curso; AV candidata UNPROCESSED con SourceBundle igual a la key aprobada; AV del LKG UNPROCESSED; head-object de la key aprobada con ChecksumSHA256 5Jsdg/PUoJgb5nXqZ3Dr0y8hzuDd4rugWItj7reXLTo= igual al bundle aprobado (ContentLength 7035); digests app y caddy del LKG ACTIVE en ECR.",
+    "Un unico update-environment version-only (sin option settings) aceptado a las 13:20:24Z. EB: Instance deployment completed successfully 13:20:56Z; Environment update completed successfully 13:21:02Z (politica All at Once, 1 instancia, 35 s). Evento de salud transitorio Ok -> Info durante el update y Info -> Ok a las 13:22:03Z; dos lecturas posteriores de describe-environments muestran VersionLabel exacta y Ready/Green/Ok con DateUpdated 13:21:02Z. Sin eventos de error, fallo de pull de imagen, AccessDenied, abort ni rollback.",
+    "Cadena de identidad: VersionLabel observada == aprobada; AV SourceBundle S3Key == key aprobada (content-addressed con el bundle_sha256 e49b1d83...); ChecksumSHA256 de S3 == checksum del bundle aprobado; los digests del bundle (app 756a6605, caddy bce72872 y mcp 66cbc2a1) estan fijados en el compose inmutable del bundle, verificado en el candidate y revisado por el Reviewer. Los digests no se releen del runtime. La imagen tpi-dev-mcp no es consultable por los agentes (restriccion de la tarea): el evento 'Instance deployment completed successfully' y la salud Ok indican que el pull y el arranque del contenedor no fallaron; el estado del contenedor mcp se confirma en VERIFYING.",
+    "No se modifico ninguna propiedad de entorno ni configuracion del environment. Pendiente en VERIFYING: smoke HTTP, conteos de logs y criterio humano AC-6."
+  ],
+  "failure_class": null
+}

@@ -1,0 +1,105 @@
+schema_version: 1
+task:
+  id: CRM-LEADS-BUSCADOR-1
+  title: 'Buscador y ordenamiento de Leads: busqueda precisa por Nombre o RUT (sin ruido ni tildes) y
+    orden por Edad y RUT numerico'
+  objective: Hacer preciso, intuitivo y libre de falsos positivos el buscador de /leads buscando exclusivamente
+    por Nombre (insensible a tildes, mayusculas y multi-palabra) o por RUT (prefijo normalizado con o
+    sin puntos y guion), y completar el selector de ordenamiento agregando Edad (Ascendente/Descendente)
+    y corrigiendo el orden numerico de RUT.
+  source:
+    type: story
+    ref: Solicitud directa del humano el 2026-12-21 tras pruebas en AWS DEV sobre 10.100 leads
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Busqueda precisa exclusivamente por Nombre o RUT (sin ruido): en _build_crm_query_filters
+      (y sus helpers en app/repositories/solicitud_repository.py), el parametro search busca UNICAMENTE
+      en p.rut y p.nombre_completo (nunca en p.email, p.telefono, l.estado_lead, ca.nombre ni l.comentarios).
+      (a) Modo RUT: cuando el termino tiene forma de RUT o prefijo numerico de RUT (solo digitos, puntos,
+      guiones, espacios y opcionalmente una ''k''/''K'' final, conteniendo al menos un digito), se normaliza
+      eliminando puntos, guiones y espacios en minuscula y se busca como PREFIJO contra el RUT normalizado
+      en BD (LOWER(REPLACE(REPLACE(REPLACE(p.rut, ''.'', ''''), ''-'', ''''), '' '', '''')) LIKE %s con
+      ''<rut_limpio>%''). Asi, "14", "14.017", "14017", "14.017.892-3" o "140178923" encuentran solo leads
+      cuyo RUT comienza por ese prefijo. (b) Modo Nombre: para cualquier otro termino (texto con letras),
+      se divide en tokens por espacios, se normalizan mayusculas y tildes/diacriticos (usando translate()
+      nativo de PostgreSQL sin requerir extension unaccent) y TODOS los tokens deben coincidir en p.nombre_completo
+      (AND por token, en cualquier orden). Asi, "Alvaro" encuentra "Álvaro", "Perez" encuentra "Pérez"
+      y "Juan Perez" encuentra "Juan Carlos Pérez". (c) Escape seguro de comodines LIKE (%, _ y \) y parametros
+      100 % parametrizados. La busqueda aplica de forma uniforme en /leads, /leads/tablero, /leads/tablero/columna
+      y /leads/export.xlsx, respetando siempre el filtro obligatorio de cartera (portfolio_asesor_id).'
+    verification: both
+  - id: AC-2
+    description: 'Etiqueta clara del buscador y preservacion de filtros existentes: en app/web/templates/leads.html,
+      el campo de busqueda muestra la etiqueta clara «Buscar por nombre o RUT» (y placeholder con ejemplo
+      concreto de nombre y RUT con puntos, p. ej. «Ej: María Rojas o 14.017.892-3»). Se mantienen intactos
+      todos los filtros actuales (AFP, Estado, Fecha Desde, Fecha Hasta y los filtros operacionales ocultos),
+      el flujo HTMX/URL GET y el contador visible de resultados actualizados al filtrar.'
+    verification: both
+  - id: AC-3
+    description: 'Ordenamiento por Edad y orden numerico real de RUT: en el selector «Ordenar» de leads.html
+      (y en _CRM_SORT_COLUMNS / _normalize_crm_sort de solicitud_repository.py y validacion de routes/leads.py),
+      se soportan las 4 opciones con «Dirección» (Descendente / Ascendente): (a) «Más recientes» (created_at);
+      (b) «Nombre» (nombre_completo, orden case-insensitive); (c) «RUT» (rut), ordenado numericamente
+      por el numero base del RUT (p. ej. 9.999.999-K antes que 10.000.000-1 en ascendente, usando expresion
+      SQL segura sobre p.rut sin fallar ante formatos atipicos + desempate por p.rut); (d) «Edad» (edad),
+      nueva opcion calculada desde p.fecha_nacimiento con direccion semantica correcta: Descendente =
+      mayor edad primero (fecha_nacimiento ASC NULLS LAST) y Ascendente = menor edad primero (fecha_nacimiento
+      DESC NULLS LAST), manteniendo NULLS LAST en ambos sentidos. Preservar sort_by=edad en paginacion,
+      tablero y exportacion XLSX.'
+    verification: both
+  - id: AC-4
+    description: 'Calidad, seguridad, diseno UX y regresion cero: leer y aplicar agents/developer/skills/tpi-ui-design/SKILL.md
+      y docs/UI_DESIGN_SYSTEM.md (correr python scripts/ui_css_audit.py sin empeorar metricas si se toca
+      CSS o plantillas). Agregar pruebas unitarias e integracion dedicadas (RUT con/sin puntos y guion,
+      prefijo numerico que NO matchea telefono/comentarios/email, nombre sin tilde matcheando con tilde,
+      multi-palabra en distinto orden, escape de %/_, orden numerico de RUT y orden asc/desc por Edad
+      con NULLS LAST, mas paginacion/tablero con sort_by=edad). Actualizar tests antiguos solo si afirmaban
+      match por columnas retiradas (comentarios/telefono/email). Suite completa verde, cobertura >= 85
+      %, ruff/black/mypy/bandit verdes y sin crecer el BASELINE de tests/unit/test_quality_gates.py. Actualizar
+      CHANGELOG.md y docs/BITACORA.md.'
+    verification: automated
+  - id: AC-5
+    description: 'Verificacion en AWS DEV sobre los 10.100+ leads reales: (a) buscar por prefijo RUT con
+      puntos ("50.002") y sin puntos ("50002") devuelve solo leads cuyo RUT parte por 50002; (b) buscar
+      "14" no devuelve leads ajenos cuyo RUT no parte por 14; (c) buscar por nombre sin tilde ("Maria
+      Rojas", "Perez") encuentra los leads con tilde ("María", "Pérez") y multi-palabra funciona; (d)
+      ordenar por «Edad» (Descendente = mayores primero, Ascendente = menores primero) y por «RUT» (orden
+      numerico correcto) funciona sin errores 5xx, sin Traceback y con respuesta rapida (< 2 s sobre 10.100
+      leads).'
+    verification: human
+  constraints:
+  - 'change_class A: sin migraciones de BD ni cambios de esquema, sin requerir CREATE EXTENSION unaccent
+    en PostgreSQL (usar translate() nativo), sin nuevas librerias en pyproject.toml, sin tocar scripts/sql/**,
+    app/auth/**, Dockerfile, deployment/** ni .github/**.'
+  - Buscar estrictamente solo por Nombre o RUT (NO agregar busqueda por email ni telefono en esta tarea,
+    decision explicita del humano). Mantener siempre AND con portfolio_asesor_id para no debilitar el
+    aislamiento de carteras RBAC.
+  - Mantener funciones pequenas y cohesivas (<= 80 lineas, complejidad <= 15) sin crecer el BASELINE de
+    tests/unit/test_quality_gates.py; revisar y respetar agents/developer/skills/tpi-ui-design/SKILL.md
+    si se edita leads.html/CSS.
+  - Sin datos personales reales en pruebas ni evidencia; consultas 100 % parametrizadas (cero f-strings
+    con valores del usuario en SQL).
+  dependencies:
+  - CRM-EMBUDO-5-LINEA-TIEMPO
+  risk:
+    level: low
+    notes: Mejora acotada al filtrado de busqueda y clausula ORDER BY de /leads (compartido por tablero
+      y exportacion XLSX). Sin migraciones ni escrituras de datos; rollback version-only al LKG disponible.
+  status: closed
+closure:
+  closed_at: '2026-12-21T13:57:35Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-LEADS-BUSCADOR-1
+  release:
+    release_sha: 644cf6cef951d03d3701e3541bf6a5bd9a5f51a3
+    pr_number: 228
+    application_version: h3-crm-leads-buscador-1-644cf6c-domainlocked-r1
+    bundle_sha256: f8df28d848801cd5e4e9b2aed0a9457682d02e73318f82b4d2e76e35cabe1c75
+    lkg: h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1
+    deployment: success
+    deployed_commit: 644cf6cef951d03d3701e3541bf6a5bd9a5f51a3
+    verification: PASS
+  rework_rounds: 1

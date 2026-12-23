@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-ASISTENTE-MCP-2-AJUSTES",
+  "created_at": "2026-12-21T20:46:09Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612212038-deployer-sup7709e7",
+  "approved_commit": "926c04f4e46618921a297ce3c70428b892a4ef03",
+  "deployed_commit": "926c04f4e46618921a297ce3c70428b892a4ef03",
+  "result": "PASS",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/ -> 200, TLS por defecto con cliente Python independiente (http.client, sin seguir redirects)"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "detail": "GET https://backoffice.dev.tupensioninteligente.cl/login -> 200; la burbuja del asistente no aparece en /login"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/api/v1/catalogs -> 200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "detail": "GET /leads sin sesion -> 307 hacia /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "detail": "GET /static/css/app.css -> 200; contiene las clases del asistente y white-space pre-line. Los !important presentes son solo el bloque global prefers-reduced-motion ya existente (lineas 2182-2185 del arbol del release), no del widget."
+    },
+    {
+      "name": "static_assistant_js",
+      "result": "PASS",
+      "detail": "GET /static/js/asistente.js -> 200; contiene el path de la cabeza del mayordomo Variante A (prefijo M12.9 4.8C13.6). La unica aparicion de la cadena innerHTML esta en el comentario de cabecera (linea 2: 'sin innerHTML con salida del modelo/usuario'), no en codigo."
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "detail": "Ninguna de las respuestas del smoke redirigio a genialabs.cl (el unico redirect observado fue /leads -> /login)"
+    },
+    {
+      "name": "internal_mcp_demo_blocked",
+      "result": "PASS",
+      "detail": "POST https://backoffice.dev.tupensioninteligente.cl/internal/mcp-demo -> 404 (bloqueo de Caddy /internal/*)"
+    },
+    {
+      "name": "assistant_requires_auth",
+      "result": "PASS",
+      "detail": "GET /asistente/estado sin sesion -> 401 (fail-closed, sin 200 ni 5xx)"
+    },
+    {
+      "name": "runtime_identity_chain",
+      "result": "PASS",
+      "detail": "VersionLabel observada h3-crm-asistente-mcp-2-926c04f-domainlocked-r1 -> AV SourceBundle S3Key == key aprobada -> head-object ChecksumSHA256 SROnBTPeo93LilFMP2PaDjf51YyB/zU4DcGs+J+jQdI= == bundle aprobado -> digests del bundle (app 325bab3c, caddy 1627a564) verificados en el candidate"
+    },
+    {
+      "name": "environment_state",
+      "result": "PASS",
+      "detail": "Ready/Green/Ok en la VersionLabel aprobada en tres lecturas, la ultima posterior al escaneo de logs; eventos EB sin errores, AccessDenied, abort ni rollback (el evento transitorio de salud Ok -> Info 20:40:07Z se resolvio solo)"
+    },
+    {
+      "name": "log_counts",
+      "result": "PASS",
+      "detail": "Ventana desde 2026-12-21T20:39:31Z (started_at del deployment): 8 indicadores = 0 y Traceback = 0 en stdouterr.log del environment (solo conteos); log_scan classify: strong_matches 0, classification_required false"
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatizada: prompt y sanitize_plain_text_reply cubiertos por pruebas en el CI verde del SHA exacto y revisados en review-01. Parte humana: respuestas reales de DeepSeek + MCP escuetas y en texto plano, a confirmar en AC-5(c)."
+    },
+    {
+      "id": "AC-2",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatizada: SVG Variante A exacto en plantilla y JS verificado en review-01; en DEV /static/js/asistente.js sirve el path de la cabeza del mayordomo. Parte humana: aspecto de la burbuja, el encabezado y el estado Pensando..., a confirmar en AC-5(a)(b)."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Parte automatizada: orden panel antes de fab, pre-line, reduced-motion y ausencia de innerHTML/style/!important revisados en review-01; /static/css/app.css de DEV incluye pre-line. Parte humana: anclaje de la burbuja, contraste y 0 px de desborde en 1366/768/375 px en ambos temas, a confirmar en AC-5(a)(d)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "CI verde 6/6 en el SHA exacto (run 50884423044), suite, cobertura y gates de calidad; verificado por el Reviewer en review-01 y publicado el release 926c04f con el mismo arbol revisado."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Pendiente de aceptacion humana en AWS DEV (1366, 768 y 375 px, tema claro y oscuro, como Socio/Coordinador): (a) burbuja con el mayordomo solido anclada abajo a la derecha bajo el panel abierto; (b) mayordomo palpitando con el texto Pensando... al enviar una consulta; (c) respuestas de DeepSeek + MCP escuetas, en texto plano sin ** ni # ni tablas, con badges MCP; (d) sin desborde ni 5xx/Traceback. El humano ejecuta approve.py accept."
+    }
+  ],
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "weak_matches": {},
+    "classification_required": false,
+    "traceback_count": 0,
+    "window_start": "2026-12-21T20:39:31Z",
+    "log_group_stream": "stdouterr.log del environment tpi-backoffice-dev-green"
+  },
+  "failure_class": null
+}

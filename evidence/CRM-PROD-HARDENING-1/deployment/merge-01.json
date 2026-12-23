@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-PROD-HARDENING-1",
+  "created_at": "2026-12-21T00:12:19Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612210011-deployer-supc27a01",
+  "pr_number": 226,
+  "reviewed_sha": "1a59399a1a6790193afc145b7f11e750a838fd71",
+  "reviewed_tree": "a7736953ffdf828ed218d6831c6cbc612bdcd335",
+  "release_sha": "371e9619b373666d2192cb7f56f97b6ea3590665",
+  "release_tree": "a7736953ffdf828ed218d6831c6cbc612bdcd335",
+  "main_parent_sha": "26184e96e3b50a2c645a7606c1e8140d366e93a1",
+  "method": "squash",
+  "match_head_commit_used": true
+}

@@ -1,0 +1,99 @@
+schema_version: 1
+task:
+  id: CRM-CALIDAD-5-REFACTOR-DATOS
+  title: 'Calidad 5: partir assign_lead, _build_crm_query_filters y el dashboard ejecutivo sin cambiar
+    el comportamiento'
+  objective: Partir assign_lead, _build_crm_query_filters, _build_snapshot y executive_dashboard en funciones
+    pequenas con pruebas de caracterizacion (incluidas las de integracion contra PostgreSQL) escritas
+    antes, sin cambiar la semantica de transacciones ni de filtros, y retirar sus entradas de la deuda.
+  source:
+    type: story
+    ref: Revision de calidad del codigo pedida por el humano el 2026-12-09 y su aprobacion de las tareas
+      de calidad.
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    verification: automated
+    description: 'Caracterizacion primero, en un commit anterior al refactor. assign_lead: pruebas de
+      integracion contra PostgreSQL de la asignacion normal, del lead que ya tiene una asignacion activa,
+      del asesor invalido, del lead inexistente, de dos solicitudes simultaneas por el mismo lead (una
+      sola gana) y de la auditoria escrita en la misma transaccion (si falla, no queda la asignacion).
+      _build_crm_query_filters: el SQL y los parametros para al menos 12 combinaciones de filtros (busqueda,
+      estados, AFP, genero, estado civil, fechas, asesor) y el orden con la lista blanca y su valor por
+      defecto. _build_snapshot y executive_dashboard: el snapshot y la respuesta para al menos 4 combinaciones
+      de filtros y rol. Los valores esperados salen del codigo de origin/main antes de tocarlo.'
+  - id: AC-2
+    verification: automated
+    description: Refactor. Las cuatro funciones se parten en funciones con nombre, cada una de 60 sentencias,
+      complejidad 15, 15 ramas y 80 lineas como maximo. Los fragmentos dinamicos del SQL siguen saliendo
+      de constantes, listas blancas o marcadores %s; las transacciones, bloqueos, el orden de las operaciones
+      y la auditoria de assign_lead no cambian. Las pruebas de AC-1 pasan sin cambios.
+  - id: AC-3
+    verification: automated
+    description: Deuda retirada. Se eliminan el noqa de _build_crm_query_filters y las entradas de las
+      cuatro funciones del BASELINE de tests/unit/test_quality_gates.py; las pruebas de CRM-CALIDAD-1
+      pasan; no se agrega ningun noqa ni entrada nueva.
+  - id: AC-4
+    verification: automated
+    description: Nada se rompe. Todas las pruebas existentes pasan sin modificarse (si una cambia, se
+      lista con el motivo); sin dependencias nuevas; sin tocar scripts/sql ni el esquema; formato, lint,
+      tipos y auditoria de seguridad pasan; cobertura sin bajar de 85%. CHANGELOG.md y docs/BITACORA.md.
+  - id: AC-5
+    verification: human
+    description: 'Comprobacion en AWS DEV: asignar un lead a un asesor y ver que aparece en su cartera
+      y en el historial; el tablero con busqueda, filtros, orden y paginacion se ve igual; el dashboard
+      ejecutivo carga con los filtros de siempre para un Socio y para un Coordinador.'
+  constraints:
+  - 'Baseline: revalidar SHA y tree de origin/main al activar y al iniciar DEVELOPING; no desarrollar
+    desde ramas o worktrees antiguos.'
+  - 'Refactor puro: no cambia el comportamiento. Mismas rutas, mismos mensajes, mismas formulas, mismos
+    PDF, misma auditoria y mismos permisos. Si ves un error o una mejora, NO la mezcles: anotala en la
+    evidencia. En particular, el Valor Futuro de la Opcion II se queda como esta (su correccion pertenece
+    a CRM-SIM-3-ESTUDIO-PENSION).'
+  - 'change_class A: sin migracion ni cambio de esquema; no toques scripts/sql/**, app/auth/**, el motor
+    ni las plantillas.'
+  - No cambies la semantica de transacciones, bloqueos, restricciones ni de la auditoria de assign_lead.
+    Escribe y commitea las pruebas de caracterizacion (AC-1) ANTES de tocar el codigo y comprueba que
+    pasan sobre el codigo original.
+  - 'No agregues secretos, claves ni usuarios reales al repositorio: los ejemplos son ficticios.'
+  - 'Lecciones del guard de las tareas anteriores: (1) .env.example no esta en tu alcance; documenta solo
+    en docs/**. (2) El payload de evidencia se escribe con Write en la ruta ABSOLUTA de la raiz de control
+    (C:\desarrollos\TPI\tpi_deep_agents\tpi-backend\.harness-runtime\payloads\developer.json), nunca dentro
+    del worktree. (3) progress/current.md se edita con Edit o Write, no con Python ni heredocs. (4) Ningun
+    comando de shell nombra paquetes o textos denegados por policies.yaml y no se crean archivos sueltos
+    en la raiz del worktree. (5) git commit va solo, sin encadenar otros comandos, y con la ruta literal
+    del worktree (git -C <ruta> o cd <ruta>), sin variables. (6) Si el guard registra mas de un worktree
+    de Developer, retira el viejo con scripts/harness/worktree.py remove antes de commitear. Un DENIED
+    es definitivo: detenerse y reportar.'
+  dependencies:
+  - CRM-CALIDAD-1-REGLAS-LINT
+  risk:
+    level: medium
+    notes: 'Toca la asignacion de leads y las consultas del tablero y del dashboard. Riesgos: perder la
+      atomicidad de la asignacion o cambiar un filtro (cubierto con pruebas de integracion de caracterizacion
+      previas, incluida la concurrencia, y la comparacion humana en DEV). Rollback: version-only.'
+  scope:
+    paths:
+    - app/repositories/solicitud_repository.py
+    - app/services/executive_dashboard_service.py
+    - app/web/routes/dashboard.py
+    - tests/**
+    - CHANGELOG.md
+    - docs/BITACORA.md
+  status: closed
+closure:
+  closed_at: '2026-12-19T20:24:48Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-CALIDAD-5-REFACTOR-DATOS
+  release:
+    release_sha: 4e4b6a80f0cba1e83958242f580160ff587ac1bd
+    pr_number: 222
+    application_version: h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1
+    bundle_sha256: ab1a59e530936b6b0a3074e50c6e14d0da7240ff4c3d26faf53f005c9142c852
+    lkg: h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1
+    deployment: success
+    deployed_commit: 4e4b6a80f0cba1e83958242f580160ff587ac1bd
+    verification: PASS
+  rework_rounds: 0

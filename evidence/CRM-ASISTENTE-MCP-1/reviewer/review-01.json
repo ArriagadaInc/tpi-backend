@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-ASISTENTE-MCP-1",
+  "created_at": "2026-12-21T16:24:59Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612211619-reviewer-sup549a0d",
+  "reviewed_sha": "96578ca5a825a0eb946cbd2c6442bb1ee7ec6008",
+  "reviewed_tree": "ac78b0d65a3a028c70b7ddca4963396451ed85e6",
+  "pr_number": 229,
+  "ci": {
+    "run_id": 50842227261,
+    "head_sha": "96578ca5a825a0eb946cbd2c6442bb1ee7ec6008",
+    "conclusion": "success",
+    "jobs": {
+      "Lint & Format": "pass",
+      "Tests": "pass",
+      "Security Audit": "pass",
+      "Secret Scan": "pass",
+      "Docker Build": "pass",
+      "Release Tooling Validation": "pass"
+    }
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "R1-F1",
+      "severity": "major",
+      "file": "app/services/assistant/orchestrator.py:73",
+      "summary": "AC-2(a)/objetivo: el contexto de rol X-TPI-User-Role nunca se envia en el flujo real. McpStreamableHttpClient acepta role, pero el orquestador lo construye sin role (orchestrator.py:73-78) y la ruta crea AssistantOrchestrator(settings) y llama ask(message, history) sin el usuario (asistente.py:108-109). Conectar el futuro MCP de RDS con RBAC exigiria cambiar codigo, contra el objetivo de 'cambiando solo configuracion'. Solo hay prueba unitaria del cliente aislado (test_headers_de_autorizacion_y_rol).",
+      "required_action": "Propagar el rol del usuario autenticado desde POST /asistente/preguntar al orquestador y al McpStreamableHttpClient (role=user.role) y agregar una prueba que verifique que la cabecera X-TPI-User-Role llega al transporte MCP con el rol de la sesion."
+    },
+    {
+      "id": "R1-F2",
+      "severity": "major",
+      "file": "app/services/assistant/mcp_client.py:115",
+      "summary": "AC-2(c)/AC-4: respuestas malformadas del servidor producen HTTP 500. _parse_body/_parse_sse hacen json.loads fuera de try (mcp_client.py:115 y :125) y lanzan JSONDecodeError (no McpError); _extract_assistant_message hace choices[0].get sin validar que sea dict (AttributeError). El orquestador solo captura McpError/LlmError y la ruta no tiene red de seguridad, por lo que un MCP o LLM que responda 200 con cuerpo no JSON o choices malformado termina en 500 con Traceback (contradice 'degradacion controlada sin HTTP 500' y el 0 Tracebacks de AC-7).",
+      "required_action": "Envolver el parseo JSON/SSE en McpProtocolError, validar la forma de choices[0] y garantizar degradacion amable ante cualquier respuesta malformada; agregar pruebas con cuerpo no JSON (MCP y LLM) y choices invalido que verifiquen respuesta 200 degradada sin 500."
+    },
+    {
+      "id": "R1-F3",
+      "severity": "major",
+      "file": "tests/unit/test_assistant_internal_mcp_route.py:4",
+      "summary": "AC-6: falta la prueba del bloqueo 404 por peer no-loopback exigida explicitamente. El propio docstring lo declara 'indirecto via production/testclient', pero test_production_es_404 corta en el chequeo de production antes de _is_loopback, y en APP_ENV=testing el host 'testclient' se admite. La defensa 2 (internal_mcp.py:47-56), que es la que protege el flujo real detras de Caddy, no tiene ninguna prueba.",
+      "required_action": "Agregar prueba(s) donde el entorno no sea testing (o el client.host no sea loopback) con token valido y sin X-Forwarded-For, verificando 404; y una que confirme que 127.0.0.1 se admite."
+    },
+    {
+      "id": "R1-F4",
+      "severity": "major",
+      "file": "tests/unit/test_assistant_web.py:128",
+      "summary": "AC-6: no hay prueba no-XSS y la de no-fuga de secretos es vacua. test_preguntar_con_csrf_devuelve_json_estructurado corre sin API key configurada (respuesta degradada), asi que comprobar que 'sk-' no aparece no prueba nada; no se verifica que el HTML del widget ni /asistente/estado omitan la API key, el token MCP ni la URL interna, ni hay prueba de que contenido del modelo/usuario con marcado HTML no se inyecta.",
+      "required_action": "Agregar pruebas con API key y token MCP configurados (valores ficticios) que verifiquen que no aparecen en el HTML servido, en /asistente/estado ni en la respuesta de /asistente/preguntar (incluido el camino degradado), y una prueba no-XSS (p. ej. respuesta del LLM falso con '<script>' servida como JSON y el widget sin innerHTML/plantilla con datos del modelo)."
+    },
+    {
+      "id": "R1-F5",
+      "severity": "minor",
+      "file": "tests/unit/test_assistant_web.py:100",
+      "summary": "AC-4: sin pruebas de mensaje demasiado largo (asistente.py:104) ni de Runner en POST /asistente/preguntar (solo GET /estado); tampoco prueba especifica de timeout en el orquestador (el camino generico OSError lo cubre).",
+      "required_action": "Agregar pruebas de 400 por longitud maxima, 403 de Runner en POST /asistente/preguntar y de timeout (excepcion de timeout del transporte) degradando."
+    },
+    {
+      "id": "R1-F6",
+      "severity": "minor",
+      "file": "app/web/static/js/asistente.js:122",
+      "summary": "El widget agrega la pregunta actual a history antes de enviarla, por lo que el servidor recibe el mismo mensaje en 'historial' y en 'mensaje' y el LLM lo ve duplicado; ante error, el turno de usuario queda en history sin respuesta.",
+      "required_action": "Enviar el historial previo (sin el turno actual) y registrar el turno en history solo tras respuesta exitosa."
+    },
+    {
+      "id": "R1-F7",
+      "severity": "minor",
+      "file": "evidence/CRM-ASISTENTE-MCP-1/developer/developer-01.json",
+      "summary": "AC-6 pide guardar la salida --json de scripts/ui_css_audit.py antes y despues en la evidencia; la evidencia del Developer solo resume cifras.",
+      "required_action": "Adjuntar en la evidencia del Developer la salida --json antes/despues de la auditoria CSS."
+    },
+    {
+      "id": "R1-F8",
+      "severity": "info",
+      "file": "app/services/assistant/demo_tools.py:113",
+      "summary": "calcular_pension_referencial acepta saldo_uf NaN (las comparaciones fallan en falso) y edad no finita provoca OverflowError no capturado (500 interno que el cliente degrada). Sin impacto de seguridad.",
+      "required_action": "Opcional: rechazar valores no finitos con DemoToolError."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI verde en el SHA exacto (run 50842227261, headSha 96578ca, 6/6 jobs pass)",
+      "result": "PASS"
+    },
+    {
+      "name": "Alcance clase C: diff sin pyproject.toml, requirements/runtime.lock, Dockerfile, .github, scripts/sql ni app/auth; deployment solo compose domainlocked, docker-compose.yml y Caddyfile",
+      "result": "PASS"
+    },
+    {
+      "name": "Pruebas afectadas locales: 59 passed (test_assistant_* , test_domain_locked_bundle, test_quality_gates) con --no-cov",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: app/config/settings.py:207-226 (defaults, SecretStr), :373 (_force_demo_mcp_off_in_production), :691 (_validate_assistant_url); docker-compose.yml:59 y deployment/aws/docker-compose.domainlocked.yml:69 (ASSISTANT_ENABLED:-false); tests/unit/test_assistant_settings.py, test_domain_locked_bundle.py:111",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/services/assistant/mcp_client.py (initialize/notifications/tools list/call, JSON y SSE, Bearer), llm_client.py, orchestrator.py; X-TPI-User-Role nunca se propaga (R1-F1) y respuestas malformadas dan 500 (R1-F2)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-3: app/web/routes/internal_mcp.py:47 (_is_loopback), :59 (_authorized token), :122 (flag/production); app/web/main.py:211 montaje condicional; deployment/caddy/Caddyfile:34 handle /internal/* respond 404; demo_tools.py 4 tools sinteticas",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: app/web/routes/asistente.py:30-40 (404/401/403), :94 CSRF, :98 rate limit, :104 longitud, :109 run_in_threadpool; tests/unit/test_assistant_web.py; faltan pruebas de longitud y Runner en POST (R1-F5); fallo 500 ante respuesta malformada (R1-F2)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-5: app/web/templates/asistente_widget.html, base.html (include condicional y script defer versioned_static), app/web/static/js/asistente.js (textContent/createElement, Escape), app.css prefers-reduced-motion:6275; sin style inline ni !important en el diff; test_widget_* (verificacion humana pendiente)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: faltan pruebas exigidas de no-loopback (R1-F3) y no-XSS/no-fuga de secretos (R1-F4); salida --json de auditoria CSS no adjunta (R1-F7); CHANGELOG.md:23 y docs/BITACORA.md:25 actualizados; CI verde",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-7 (soporte en codigo; la verificacion humana en AWS DEV queda pendiente tras despliegue): Runner 403 en POST via app/web/routes/asistente.py:37-38, /internal/* 404 desde internet via deployment/caddy/Caddyfile:34 e internal_mcp.py:47",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "El asistente nace apagado (flag por defecto false) y sin cambios de BD ni dependencias; el riesgo de los hallazgos se materializa al encenderlo en DEV.",
+    "El token MCP efimero por proceso asume un unico worker de uvicorn (comando actual sin --workers); con varios workers el loopback podria caer en otro proceso con otro token."
+  ]
+}

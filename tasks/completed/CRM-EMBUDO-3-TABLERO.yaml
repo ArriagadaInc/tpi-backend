@@ -1,0 +1,81 @@
+schema_version: 1
+task:
+  id: CRM-EMBUDO-3-TABLERO
+  title: 'Embudo de 8 estados en pantalla: tablero, diálogo de motivo de pérdida y ficha'
+  objective: 'Llevar a la pantalla las reglas del embudo de CRM-EMBUDO-2: el tablero y la ficha ofrecen
+    solo los cambios de estado permitidos para cada perfil y lead, y al pasar a Perdido piden el motivo.
+    Se despliega en DEV; antes hay que aplicar la migración 014. El funnel del dashboard queda para una
+    tarea posterior.'
+  source:
+    type: story
+    ref: Definida con el asistente de tareas el 2026-12-18
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: El tablero muestra las 8 columnas en el orden del embudo, con Cerrado y Perdido plegadas
+      como hoy. El desplazamiento horizontal queda dentro del tablero, sin desborde de la página a 375,
+      768 y 1366 px.
+    verification: both
+  - id: AC-2
+    description: El menú «Mover a…» de cada tarjeta ofrece solo los destinos permitidos para el perfil,
+      el estado de la tarjeta y su motivo; si no hay ninguno, no aparece. Sigue correcto después de mover
+      sin recargar.
+    verification: both
+  - id: AC-3
+    description: 'Al arrastrar, las columnas que no son destino válido para esa tarjeta se ven no disponibles
+      y no la aceptan. El servidor sigue validando: si rechaza, la tarjeta vuelve y se ve el mensaje.
+      Los avisos de agenda usan los estados nuevos (cerrado y perdido no agendan).'
+    verification: both
+  - id: AC-4
+    description: Pasar a Perdido desde el menú o arrastrando abre un diálogo con los seis motivos y, con
+      «otro», un detalle opcional de hasta 300 caracteres. Confirmar está deshabilitado sin motivo. Cancelar
+      o Esc dejan la tarjeta donde estaba, sin llamar al servidor.
+    verification: both
+  - id: AC-5
+    description: El diálogo se usa solo con teclado (el foco entra, no se sale y vuelve a donde estaba
+      al cerrar) y se ve completo a 375 px.
+    verification: both
+  - id: AC-6
+    description: Las tarjetas en Perdido muestran su motivo. Con «pidió no ser contactado» dicen «No se
+      vuelve a abrir» y no se pueden mover, con ningún perfil.
+    verification: both
+  - id: AC-7
+    description: La ficha ofrece el estado actual y solo los destinos permitidos para ese lead; con Perdido
+      pide el motivo, y funciona sin JavaScript. Un lead perdido muestra motivo y detalle; con «pidió
+      no ser contactado» no hay formulario de cambio.
+    verification: both
+  - id: AC-8
+    description: Hay pruebas automáticas que fallan sin cada regla de pantalla (destinos por perfil y
+      estado, motivo pedido y enviado, no contactar); las existentes pasan y el baseline de calidad no
+      crece.
+    verification: automated
+  constraints:
+  - 'Las reglas salen de app/models/crm_transitions.py, única fuente de verdad: ni las plantillas ni el
+    JavaScript las duplican. No cambiar las reglas, la agenda, el dashboard ni la asignación.'
+  - Seguir docs/UI_DESIGN_SYSTEM.md y la skill tpi-ui-design. Sin librerías nuevas, sin scripts ni manejadores
+    en línea (CSP) y sin colores ni tamaños sueltos.
+  - 'Archivos principales: templates leads_tablero.html, lead_board_card.html y lead_detail_panel.html;
+    static/js/board.js; static/css/app.css; web/routes/leads.py. Sin datos personales reales. Agregar
+    la entrada en docs/BITACORA.md.'
+  dependencies: []
+  risk:
+    level: medium
+    notes: 'No aprobar el despliegue sin la migración 014 aplicada en DEV (la aplica el humano): la aplicación
+      escribe sus columnas. Este despliegue publica también las reglas de CRM-EMBUDO-2.'
+  status: closed
+closure:
+  closed_at: '2026-12-18T17:42:44Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-EMBUDO-3-TABLERO
+  release:
+    release_sha: f4b8909346193b5aace5dba6591cad837c095606
+    pr_number: 220
+    application_version: h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1
+    bundle_sha256: 6ac7ada97961dfc5b2ea33dd1a4cbb30320748b212cf00cd184d8168ea6ca849
+    lkg: h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1
+    deployment: success
+    deployed_commit: f4b8909346193b5aace5dba6591cad837c095606
+    verification: PASS
+  rework_rounds: 1

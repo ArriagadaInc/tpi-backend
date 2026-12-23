@@ -1,0 +1,143 @@
+schema_version: 1
+task:
+  id: CRM-ASISTENTE-MCP-1
+  title: Asistente TPI con MCP Client (DeepSeek + burbuja flotante con cerebro palpitante y mini MCP Server
+    de prueba)
+  objective: Incorporar en el CRM una base solida, segura y desacoplada de asistente inteligente con protocolo
+    MCP Streamable HTTP estandar, interfaz moderna de burbuja flotante con animacion de cerebro palpitando
+    al pensar y mini MCP Server de prueba en DEV, manteniendolo apagado por defecto para no impactar Produccion
+    v1 y dejandolo listo para conectar el futuro MCP Server de RDS PostgreSQL cambiando solo configuracion.
+  source:
+    type: story
+    ref: Propuesta UX/arquitectura aprobada por el humano el 2026-12-21 tras cierre de CRM-LEADS-BUSCADOR-1
+      y QA E2E
+  change_class: C
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Configuracion centralizada, feature flag fail-closed y reenvio seguro en compose: agregar
+      en app/config/settings.py los settings tipados del asistente con defaults seguros: assistant_enabled
+      (ASSISTANT_ENABLED, default False), assistant_llm_api_key (SecretStr, ASSISTANT_LLM_API_KEY, nunca
+      en logs ni HTML), assistant_llm_base_url (ASSISTANT_LLM_BASE_URL, default https://api.deepseek.com),
+      assistant_llm_model (ASSISTANT_LLM_MODEL, default deepseek-chat), assistant_mcp_url (ASSISTANT_MCP_URL,
+      default http://127.0.0.1:8501/internal/mcp-demo), assistant_mcp_token (SecretStr, ASSISTANT_MCP_TOKEN),
+      assistant_demo_mcp_enabled (ASSISTANT_DEMO_MCP_ENABLED, default True pero forzado a False siempre
+      que APP_ENV=production), assistant_allowed_roles (ASSISTANT_ALLOWED_ROLES, default ceo,cto,coordinator),
+      timeouts y limites acotados (assistant_http_timeout_seconds=20, assistant_max_tool_rounds=4, assistant_rate_limit_requests=20,
+      assistant_rate_limit_window_seconds=300, assistant_max_message_chars=1000). Validar esquemas URL
+      salientes (solo https:// externo o http:// hacia loopback 127.0.0.1/localhost). Reenviar las variables
+      ASSISTANT_* en el servicio backoffice de deployment/aws/docker-compose.domainlocked.yml y docker-compose.yml
+      con defaults seguros (ASSISTANT_ENABLED:-false) para que el arranque sin env vars nuevas siga sano
+      y docker compose config --quiet pase limpio.'
+    verification: automated
+  - id: AC-2
+    description: 'MCP Client Streamable HTTP estandar y orquestador DeepSeek sin nuevas dependencias:
+      implementar en app/services/assistant/ (funciones cohesivas <= 80 lineas, complejidad <= 15, usando
+      solo urllib3 y biblioteca estandar, sin modificar pyproject.toml ni requirements/runtime.lock):
+      (a) cliente MCP Streamable HTTP JSON-RPC 2.0 real que ejecuta initialize (conservando Mcp-Session-Id
+      si aplica), notifications/initialized, tools/list y tools/call, soportando respuestas application/json
+      y text/event-stream (SSE), cabecera Authorization Bearer opcional y contexto de rol X-TPI-User-Role
+      para futuro RBAC en RDS, con transporte HTTP inyectable para pruebas; (b) cliente DeepSeek compatible
+      con OpenAI Chat Completions (/chat/completions) con soporte de tools/tool_calls y timeouts acotados;
+      (c) orquestador que descubre dinamicamente las herramientas via tools/list, guia al LLM en espanol
+      con prompt acotado al dominio TPI (honesto, conciso, aclara cuando los datos son demo y nunca inventa
+      cifras), limita iteraciones a assistant_max_tool_rounds y devuelve respuesta estructurada {reply,
+      tools_used, demo_mode} con degradacion controlada sin HTTP 500 ni fuga de secretos ante falta de
+      API key, timeout o fallo de red.'
+    verification: automated
+  - id: AC-3
+    description: 'Mini MCP Server de prueba en DEV con triple defensa en profundidad: exponer la ruta
+      interna POST /internal/mcp-demo (montada solo cuando settings.assistant_demo_mcp_enabled y NUNCA
+      en APP_ENV=production) implementando protocolo MCP Streamable HTTP JSON-RPC 2.0 real (initialize,
+      notifications/initialized, tools/list, tools/call) con 4 herramientas sinteticas sin acceso a BD
+      ni PII real: obtener_fecha_hora_chile (America/Santiago), calcular_pension_referencial (estimacion
+      referencial en UF y CLP validando rangos), resumen_demo_embudo (metricas sinteticas etiquetadas
+      como demo) y listar_citas_demo (proximas citas sinteticas etiquetadas como demo). Triple proteccion:
+      (1) deployment/caddy/Caddyfile bloquea /internal/* con respond 404 dentro de (backoffice_site);
+      (2) la ruta FastAPI rechaza con 404 cualquier solicitud con cabecera X-Forwarded-For o cuyo client.host
+      no sea loopback (127.0.0.1, ::1, o testclient solo en APP_ENV=testing); (3) exige token interno
+      valido (token efimero por proceso si ASSISTANT_MCP_TOKEN esta vacio o Bearer configurado).'
+    verification: both
+  - id: AC-4
+    description: 'Endpoints web del asistente con RBAC estricto, CSRF, rate limit y ejecucion no bloqueante:
+      agregar app/web/routes/asistente.py y registrarlo en app/web/main.py con POST /asistente/preguntar
+      y GET /asistente/estado. Reglas fail-closed del lado del servidor: si ASSISTANT_ENABLED=false ->
+      404; sin sesion autenticada -> 401 (JSON) o 307 /login; rol fuera de assistant_allowed_roles (por
+      defecto solo ceo, cto y coordinator; runner recibe 403 real del servidor) -> 403; sin token CSRF
+      valido (_validate_csrf_token) -> 403; limite de tasa por usuario (InMemoryRateLimiter) -> 429 amable;
+      validacion de longitud maxima de mensaje y recorte seguro del historial de conversacion. Ejecutar
+      las llamadas bloqueantes de DeepSeek/MCP via await run_in_threadpool para no bloquear nunca el event
+      loop de Uvicorn. Ningun endpoint expone API keys, tokens ni URLs internas.'
+    verification: both
+  - id: AC-5
+    description: 'Interfaz UX de burbuja flotante, cerebro palpitante y panel de chat (tpi-ui-design):
+      leer y aplicar agents/developer/skills/tpi-ui-design/SKILL.md y docs/UI_DESIGN_SYSTEM.md. Renderizar
+      el widget (app/web/templates/asistente_widget.html incluido en base.html) solo cuando el usuario
+      esta autenticado, ASSISTANT_ENABLED=true y su rol esta autorizado (Socios y Coordinadores); nunca
+      en /login ni para Runner ni con flag apagado. Incluye: (a) burbuja flotante circular fija en esquina
+      inferior derecha con icono SVG minimalista de cerebro + destello; (b) panel compacto y moderno (~390
+      px escritorio, adaptable a 360-375 px movil con 0 px de desborde horizontal) con encabezado «Asistente
+      TPI», botones limpiar y cerrar, 3 chips de preguntas sugeridas («¿Como va el embudo?», «Citas de
+      hoy», «Estimar pension»), burbujas diferenciadas de usuario/asistente, micro-etiquetas discretas
+      «MCP · <herramienta>» cuando se invocaron tools y compositor de pregunta; (c) estado «pensando»
+      con animacion CSS pura de cerebro palpitando y halo concentrico suave mientras espera respuesta
+      (respetando prefers-reduced-motion); (d) script estatico propio app/web/static/js/asistente.js cargado
+      con defer y versioned_static (cumpliendo CSP script-src ''self'', sin scripts inline, sin style=""
+      inline, sin !important, construccion DOM segura con textContent contra XSS y cierre con Escape).
+      Contraste AA en tema claro y oscuro usando solo tokens CSS del sistema de diseno.'
+    verification: both
+  - id: AC-6
+    description: 'Calidad, auditoria CSS, seguridad y cobertura sin regresiones: correr python scripts/ui_css_audit.py
+      antes y despues confirmando que ninguna metrica empeora (guardar salida --json en evidencia); pruebas
+      unitarias y de integracion cubriendo McpStreamableHttpClient (JSON y SSE), las 4 tools de /internal/mcp-demo
+      y sus bloqueos 404 (X-Forwarded-For, no-loopback, production, token invalido), AssistantOrchestrator
+      (loop de tool-calling, limite de rondas, fallback sin API key y timeout), endpoints web (RBAC anon/runner/coordinator/socio,
+      CSRF 403, rate limit 429, flag apagado 404, no-XSS/no-fuga de secretos) y validacion de docker compose
+      config --quiet. Suite completa verde con cobertura >= 85 %, ruff/black/mypy/bandit/pip-audit verdes
+      y sin crecer el BASELINE de tests/unit/test_quality_gates.py. Actualizar CHANGELOG.md y docs/BITACORA.md.'
+    verification: automated
+  - id: AC-7
+    description: 'Verificacion humana en AWS DEV (1366, 768 y 375 px, tema claro y oscuro): con ASSISTANT_ENABLED=true
+      y ASSISTANT_LLM_API_KEY configurados en AWS DEV, comprobar: (a) como Socio y Coordinador se muestra
+      la burbuja flotante con icono de cerebro, se abre el panel, al enviar una pregunta el cerebro palpita
+      mientras piensa y DeepSeek responde en espanol invocando las herramientas del mini MCP Server (mostrando
+      badges MCP · <tool>); (b) como Runner la burbuja no aparece y POST /asistente/preguntar devuelve
+      403; (c) POST /internal/mcp-demo desde internet devuelve 404; (d) 0 errores 5xx, 0 Tracebacks en
+      logs y armonia visual en claro, oscuro y movil.'
+    verification: human
+  constraints:
+  - Leer y aplicar explicitamente agents/developer/skills/tpi-ui-design/SKILL.md y docs/UI_DESIGN_SYSTEM.md
+    antes de editar CSS o plantillas; incluir salida de scripts/ui_css_audit.py --json antes y despues
+    en la evidencia.
+  - 'change_class C estrictamente acotada: tocar en deployment/ y compose UNICAMENTE deployment/aws/docker-compose.domainlocked.yml,
+    docker-compose.yml (reenvio de env vars ASSISTANT_* con defaults seguros y ASSISTANT_ENABLED:-false)
+    y deployment/caddy/Caddyfile (bloqueo 404 para /internal/*). NO tocar pyproject.toml, requirements/runtime.lock,
+    Dockerfile, .github/**, scripts/sql/** ni app/auth/**.'
+  - Mantener funciones pequenas y cohesivas (<= 80 lineas, complejidad <= 15) en modulos dedicados (app/services/assistant/*
+    y app/web/routes/asistente.py) sin crecer el BASELINE de tests/unit/test_quality_gates.py.
+  - Cero secretos reales en codigo, tests, logs, HTML o evidencia; cero scripts inline, cero style=""
+    inline, cero !important; construir nodos de respuesta en asistente.js con textContent/createElement
+    (nunca innerHTML con salida del modelo o usuario).
+  dependencies:
+  - CRM-LEADS-BUSCADOR-1
+  risk:
+    level: medium
+    notes: Incluye change_class C acotada a reenvio de variables opcionales en compose y bloqueo /internal/*
+      en Caddy. El asistente nace apagado por defecto (ASSISTANT_ENABLED=false), sin cambios en BD ni
+      en dependencias bloqueadas y con rollback version-only al LKG.
+  status: closed
+closure:
+  closed_at: '2026-12-21T19:19:53Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-ASISTENTE-MCP-1
+  release:
+    release_sha: 5508e1cbd5bd8626b42c463d73546f7e48063c23
+    pr_number: 229
+    application_version: h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1
+    bundle_sha256: 32e72e32b9619f8239b8843dbf958aff8beee4a44b5ce7773389c60512899570
+    lkg: h3-crm-leads-buscador-1-644cf6c-domainlocked-r1
+    deployment: success
+    deployed_commit: 5508e1cbd5bd8626b42c463d73546f7e48063c23
+    verification: PASS
+  rework_rounds: 1

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "kind": "acceptance",
+  "task_id": "CRM-CALIDAD-5-REFACTOR-DATOS",
+  "created_at": "2026-12-19T20:22:29Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "decision": "accepted",
+  "criteria": [
+    {
+      "id": "AC-5",
+      "status": "accepted"
+    }
+  ],
+  "notes": "Socio: asignacion+cartera+historial, filtros/orden/paginacion y dashboard+filtros OK; Coordinador: /leads OK y /dashboard mantiene 403 fail-closed segun RBAC H3.3.4"
+}

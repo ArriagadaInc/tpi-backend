@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-LEADS-BUSCADOR-1",
+  "created_at": "2026-12-21T13:31:24Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612211327-reviewer-sup6c7696",
+  "release_sha": "644cf6cef951d03d3701e3541bf6a5bd9a5f51a3",
+  "reviewed_sha": "12bd4d082629b0fda9f03e7b61109a61ea7ce0ad",
+  "reviewed_tree": "36cab3126f6eb8f48f3859edab9e953c274545a9",
+  "release_tree": "36cab3126f6eb8f48f3859edab9e953c274545a9",
+  "candidate_evidence": "evidence/CRM-LEADS-BUSCADOR-1/deployment/candidate-01.json",
+  "merge_evidence": "evidence/CRM-LEADS-BUSCADOR-1/deployment/merge-01.json",
+  "review_evidence": "evidence/CRM-LEADS-BUSCADOR-1/reviewer/review-02.json",
+  "application_version": "h3-crm-leads-buscador-1-644cf6c-domainlocked-r1",
+  "lkg_version_label": "h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse 644cf6c^{tree} = 36cab312 = reviewed_tree de review-02 (APPROVED) y release_tree de merge-01."
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "git fetch origin main: origin/main = 644cf6c; merge-base --is-ancestor exit 0. Merge squash del PR 228 sobre main_parent e2f2714."
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 50808604362 --json conclusion,headSha: success, headSha 644cf6c."
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ecr describe-images: tpi-dev-app sha256:9198edf3... y tpi-dev-caddy sha256:d6a92818... ACTIVE con tag 644cf6c; describe-repositories: ambos IMMUTABLE, scanOnPush true."
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "describe-image-scan-findings: ambas imagenes COMPLETE, findings vacio y findingSeverityCounts vacio (HIGH=0, CRITICAL=0)."
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "git diff --quiet 644cf6c -- template domain-locked y constructor: exit 0. Reconstruccion independiente con build_domain_locked_bundle en tempdir: sha256 f8df28d8...1c75, b64 +N8o2EiAHNXk6bKu0KlFdoLQLnMxj4K00uduNcq+HHU=, 4917 bytes = candidate."
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "Zip con unica entrada docker-compose.yml; sin 'build:'; sin dominio legado; 3 referencias image por digest (api y backoffice app, caddy)."
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object --checksum-mode ENABLED: ChecksumSHA256 +N8o2EiAHNXk6bKu0KlFdoLQLnMxj4K00uduNcq+HHU= FULL_OBJECT, ContentLength 4917, SSE AES256; key content-addressed con el sha256 del bundle."
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions del candidate: SourceBundle = bucket/key del candidate, Status UNPROCESSED."
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "reviewed_tree 36cab312 -> release_sha 644cf6c -> publish run 50808604362 -> digests app 9198edf3 / caddy d6a92818 -> bundle f8df28d8 -> S3 key .../f8df28d8...zip -> AV h3-crm-leads-buscador-1-644cf6c-domainlocked-r1."
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments tpi-backoffice-dev-green: VersionLabel h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1, Ready/Green/Ok, AbortableOperationInProgress false."
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV LKG existe (UNPROCESSED) con SourceBundle .../a805ffc0...zip; head-object ChecksumSHA256 qAX/wJ4vnT8BDr6AbCIgPAhIirVLyLNBgjziB9sBupA= (= bundle_sha256 a805ffc0 del LKG), 4917 bytes."
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "describe-images: tpi-dev-app sha256:417460d4... y tpi-dev-caddy sha256:29436d61... ACTIVE (tag e2f2714)."
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "Inspeccion estructural del compose reconstruido: las variables sensibles solo aparecen como referencias obligatorias sin valores literales; los literales son dominios, bucket de adjuntos y hosted zone id (no secretos). candidate-01, merge-01 y esta evidencia contienen solo SHAs, digests, hashes, labels y keys; sin URLs prefirmadas ni credenciales. No se ejecuto scan por shell de patrones de secretos."
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "smoke_plan con HTTPS publico, login, catalogs, /leads requiere auth, CSS, sin redireccion legacy, cadena de identidad runtime, conteos de logs y aceptacion humana AC-5."
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "Unico comando: aws_guard elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label <candidate>; sin --option-settings, template, platform ni tier."
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "policies.yaml aws.modes.cutover y rollback incluyen 'elasticbeanstalk update-environment' para deployer en DEPLOYING/ROLLING_BACK; ningun flag del plan esta en global_deny_flags. Verificado por inspeccion; no se ejecuto dry-run (prohibido en candidate_read)."
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "deployment_plan.commands contiene un unico update-environment; espera por polling describe-environments (30 s, max 30 min) sin reintentos."
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "rollback_plan: un update-environment al LKG nombrado h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1, max_attempts 1, condicionado a las 7 condiciones de rollback_authorization."
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "Plan sin IAM, Route53, secretos ni migraciones; database_changes: ninguna (clase A). git diff --stat e2f2714..644cf6c solo toca solicitud_repository.py, leads.html, CHANGELOG, BITACORA y tests."
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "Plan y evidencia registran solo identificadores, estados, hashes y conteos; log_counts del smoke usa conteos sin leer lineas."
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "Residuos por fase: objeto S3 content-addressed y AV UNPROCESSED ya creados (reutilizables, no se borran); environment Ready/Green/Ok en LKG; sin residuos de datos (cambio de filtrado/ORDER BY de solo lectura)."
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "rollback_plan.conditions: 'Un defecto puramente funcional no autoriza rollback' (condicion not_purely_functional_defect)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CR-1",
+      "severity": "info",
+      "file": "evidence/CRM-LEADS-BUSCADOR-1/deployment/candidate-01.json",
+      "summary": "Las AV del candidate y del LKG estan en UNPROCESSED (creadas con --no-process), comportamiento esperado del flujo domain-locked ya usado con exito en releases previos.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "CR-2",
+      "severity": "info",
+      "file": "app/repositories/solicitud_repository.py",
+      "summary": "AC-5 (busqueda y orden sobre 10.100+ leads en AWS DEV, respuesta < 2 s) solo es verificable por el humano tras el despliegue.",
+      "required_action": "Validar AC-5 en la aceptacion humana segun smoke_plan human_AC-5."
+    }
+  ],
+  "risks": [
+    "Cambio de filtrado y ORDER BY de solo lectura; rollback version-only al LKG disponible y verificado.",
+    "Rendimiento de busqueda sin indice nuevo sobre el volumen real solo verificable en AC-5."
+  ]
+}

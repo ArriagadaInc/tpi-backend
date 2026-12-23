@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-EMBUDO-5-LINEA-TIEMPO",
+  "created_at": "2026-12-21T03:09:24Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612210306-reviewer-sup2af794",
+  "release_sha": "e2f2714fa933e73ecf0d57b6228cd65d46412c3d",
+  "reviewed_sha": "9609fb7ad85f735911a8fad026b69a34f13b9cb9",
+  "reviewed_tree": "09445c12cdaf02cabc8e937314a4c8ac11bb2ebe",
+  "release_tree": "09445c12cdaf02cabc8e937314a4c8ac11bb2ebe",
+  "candidate_evidence": "evidence/CRM-EMBUDO-5-LINEA-TIEMPO/deployment/candidate-01.json",
+  "merge_evidence": "evidence/CRM-EMBUDO-5-LINEA-TIEMPO/deployment/merge-01.json",
+  "review_evidence": "evidence/CRM-EMBUDO-5-LINEA-TIEMPO/reviewer/review-01.json",
+  "application_version": "h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1",
+  "lkg_version_label": "h3-crm-prod-hardening-1-371e961-domainlocked-r1",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse e2f2714^{tree} = 09445c12 = reviewed_tree de review-01 y release_tree de merge-01."
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "git fetch origin main: origin/main = e2f2714 (merge-base --is-ancestor OK); padre = 371e961 = main_parent_sha de merge-01."
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 50717408563: completed/success, headSha e2f2714, workflow 'Publish immutable DEV images to ECR'."
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ecr describe-images: tpi-dev-app sha256:417460d4... y tpi-dev-caddy sha256:29436d61... ACTIVE con tag e2f2714; describe-repositories: ambos IMMUTABLE, scanOnPush true."
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "describe-image-scan-findings: ambas imagenes COMPLETE, findings vacio, findingSeverityCounts vacio (HIGH=0, CRITICAL=0)."
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "git diff --quiet e2f2714 -- template y constructor: exit 0. Reconstruccion independiente con build_domain_locked_bundle en tempdir: sha256 a805ffc0...ba90, b64 qAX/wJ4v...upA=, 4917 bytes = candidate."
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "Zip con unica entrada docker-compose.yml; sin 'build:'; sin genialabs; 3 referencias image: por digest (api/backoffice app, caddy)."
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object --checksum-mode ENABLED: ChecksumSHA256 qAX/wJ4vnT8BDr6AbCIgPAhIirVLyLNBgjziB9sBupA= FULL_OBJECT, ContentLength 4917, SSE AES256; key content-addressed con el sha256 del bundle."
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions del candidate: SourceBundle = bucket/key del candidate, Status UNPROCESSED."
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "reviewed_tree 09445c12 -> release_sha e2f2714 -> publish run 50717408563 -> digests app 417460d4 / caddy 29436d61 -> bundle a805ffc0 -> S3 key .../a805ffc0...zip -> AV h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1."
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments tpi-backoffice-dev-green: VersionLabel h3-crm-prod-hardening-1-371e961-domainlocked-r1, Ready/Green/Ok, sin operacion abortable en curso."
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV LKG existe (UNPROCESSED) con SourceBundle .../f689f176...zip; head-object ChecksumSHA256 decodificado = f689f1764d2d...5b4a = nombre de la key."
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "describe-images: tpi-dev-app sha256:dcbad044... y tpi-dev-caddy sha256:816c2bbd... ACTIVE (tag 371e961)."
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "Inspeccion estructural del compose reconstruido/template: las variables sensibles solo aparecen como referencias ${VAR:?...} sin valores literales; literales presentes son dominios, bucket de adjuntos y hosted zone id (no secretos). candidate-01, merge-01 y esta evidencia contienen solo SHAs, digests, hashes, labels y keys; sin URLs prefirmadas ni credenciales. No se ejecuto scan por shell de patrones de secretos."
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "smoke_plan con HTTPS publico, login, catalogs, /leads requiere auth, CSS, sin redireccion legacy, cadena de identidad runtime, conteos de logs y aceptacion humana AC-6."
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "Unico comando: aws_guard elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label <candidate>; sin --option-settings, template, platform ni tier."
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "policies.yaml aws.modes.cutover y rollback incluyen 'elasticbeanstalk update-environment' para deployer en DEPLOYING/ROLLING_BACK; ningun flag del plan esta en global_deny_flags. Verificado por inspeccion; no se ejecuto dry-run (prohibido en candidate_read)."
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "deployment_plan.commands contiene un unico update-environment; espera por polling describe-environments (30 s, max 30 min) sin reintentos de promocion."
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "rollback_plan: un update-environment al LKG nombrado h3-crm-prod-hardening-1-371e961-domainlocked-r1, max_attempts 1, condicionado a las 7 condiciones de rollback_authorization."
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "Plan sin IAM, Route53, secretos ni migraciones; database_changes: ninguna (clase A). Diff del release solo toca app/web, repositorio (1 columna en SELECT existente), tests, CHANGELOG y BITACORA."
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "Plan y evidencia registran solo identificadores, estados, hashes y conteos; log_counts del smoke usa conteos sin leer lineas."
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "Residuos por fase: objeto S3 content-addressed y AV UNPROCESSED ya creados (reutilizables, no se borran); environment hoy Ready/Green/Ok en LKG; sin residuos de datos (cambio solo de presentacion, sin escrituras)."
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "rollback_plan.conditions: 'Un defecto puramente funcional no autoriza rollback' (condicion not_purely_functional_defect)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CR-1",
+      "severity": "info",
+      "file": "evidence/CRM-EMBUDO-5-LINEA-TIEMPO/deployment/candidate-01.json",
+      "summary": "Las AV del candidate y del LKG estan en UNPROCESSED (creadas con --no-process), comportamiento esperado del flujo domain-locked y ya usado con exito en el release anterior.",
+      "required_action": "Ninguna."
+    },
+    {
+      "name_note": "hallazgos de REVIEWING arrastrados",
+      "id": "CR-2",
+      "severity": "info",
+      "file": "app/web/templates/lead_detail_panel.html",
+      "summary": "F-2 de review-01 (nodo Perdido al final del stepper) y F-1 (minor, fecha de etapa actual tras retroceso) siguen vigentes; no afectan la seguridad del release.",
+      "required_action": "Validar F-2 en la aceptacion humana AC-6."
+    }
+  ],
+  "risks": [
+    "Cambio solo de presentacion server-side; rollback version-only al LKG disponible y verificado.",
+    "Armonia visual en tema oscuro y movil solo verificable por el humano en AC-6."
+  ]
+}

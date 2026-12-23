@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-ASISTENTE-MCP-3-BD-REAL",
+  "created_at": "2026-12-23T13:25:47Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612231318-deployer-sup47eee9",
+  "approved_commit": "967db5fdc5a45af519d4e760596cc22c251451bc",
+  "deployed_commit": "967db5fdc5a45af519d4e760596cc22c251451bc",
+  "result": "PASS",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/ -> 200, TLS por defecto con cliente Python independiente (http.client, sin seguir redirects)"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "detail": "GET https://backoffice.dev.tupensioninteligente.cl/login -> 200; solo aparece el script estatico asistente.js en el head, sin marcado de la burbuja"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/api/v1/catalogs -> 200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "detail": "GET /leads sin sesion -> 307 hacia /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "detail": "GET /static/css/app.css -> 200 (132171 bytes)"
+    },
+    {
+      "name": "static_assistant_js",
+      "result": "PASS",
+      "detail": "GET /static/js/asistente.js -> 200 (6710 bytes)"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "detail": "Ninguna respuesta del smoke redirigio a genialabs.cl (el unico redirect observado fue /leads -> /login); /login no menciona genialabs"
+    },
+    {
+      "name": "internal_mcp_demo_blocked",
+      "result": "PASS",
+      "detail": "POST https://backoffice.dev.tupensioninteligente.cl/internal/mcp-demo -> 404 (bloqueo de Caddy /internal/*)"
+    },
+    {
+      "name": "mcp_not_exposed",
+      "result": "PASS",
+      "detail": "GET y POST https://backoffice.dev.tupensioninteligente.cl/mcp -> 404 y GET https://dev.tupensioninteligente.cl/mcp -> 404; sin 200 ni 5xx. El compose del bundle no publica ports para mcp (network_mode service:backoffice, loopback)."
+    },
+    {
+      "name": "assistant_requires_auth",
+      "result": "PASS",
+      "detail": "GET /asistente/estado sin sesion -> 401 (fail-closed, sin 200 ni 5xx)"
+    },
+    {
+      "name": "runtime_identity_chain",
+      "result": "PASS",
+      "detail": "VersionLabel observada h3-crm-asistente-mcp-3-967db5f-domainlocked-r1 -> AV SourceBundle S3Key == key aprobada -> head-object ChecksumSHA256 5Jsdg/PUoJgb5nXqZ3Dr0y8hzuDd4rugWItj7reXLTo= == bundle aprobado -> digests del bundle (app 756a6605, caddy bce72872, mcp 66cbc2a1) fijados en el compose inmutable verificado en el candidate"
+    },
+    {
+      "name": "container_health",
+      "result": "PASS",
+      "detail": "Eventos EB (20 mas recientes): Instance deployment completed successfully, Environment update completed successfully, sin fallo de pull de imagen ni de arranque de contenedor; Ready/Green/Ok. El contenedor mcp no es consultable por los agentes individualmente (imagen fuera del alcance de aws_guard); su arranque queda respaldado por la salud Ok del environment y se confirma funcionalmente en AC-6 por el humano."
+    },
+    {
+      "name": "environment_state",
+      "result": "PASS",
+      "detail": "Ready/Green/Ok con la VersionLabel aprobada en cuatro lecturas, la ultima posterior al escaneo de logs; sin AccessDenied, abort ni rollback"
+    },
+    {
+      "name": "log_counts",
+      "result": "PASS",
+      "detail": "Ventana desde 2026-12-23T13:20:24Z (started_at del deployment): 8 indicadores = 0 y Traceback = 0 en stdouterr.log del environment (solo conteos); log_scan classify: strong_matches 0, classification_required false"
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Servicio mcp identico al texto de la tarea revisado en review-01 y candidate_review-01; el bundle desplegado (sha256 e49b1d83...) contiene api, backoffice, caddy y mcp, mcp sin ports y con network_mode service:backoffice; verificado tambien por la prueba de bundle en el CI verde del SHA exacto."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "IAM con tpi-dev-mcp, EXPECTED_BUNDLE_SHA256 y prueba del servicio mcp revisados en review-01; bundle reproducible (dos construcciones identicas) con sha256 e49b1d83... == el desplegado."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "deepseek-flash por defecto y thinking disabled en el cliente, cubiertos por pruebas del CI verde 6/6 y revisados en review-01."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Mensaje de sistema con fecha America/Santiago, demo condicional, regla de cliente oculto y chip Pendientes de hoy cubiertos por pruebas del CI verde y revisados en review-01."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "automated",
+      "evidence": "CI verde 6/6 en el SHA exacto (run 51238607647), suite, cobertura y gates de calidad; verificado por el Reviewer en review-01; el release 967db5f tiene el mismo arbol revisado (4b387b2)."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Parte automatizada (sin cambiar propiedades, el CRM y el asistente siguen como antes) verificada: smoke PASS, sin 5xx ni Traceback, asistente fail-closed 401 sin sesion y /mcp no expuesto (404). Pendiente de aceptacion humana: tras definir en Elastic Beanstalk las propiedades de conexion al MCP, como Socio o Coordinador comprobar (a) reuniones de hoy y leads del mes con insignia MCP de una herramienta real y cifras coherentes con el CRM; (b) sin nombres ni datos de clientes; (c) sin errores 5xx. El humano ejecuta approve.py accept."
+    }
+  ],
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "weak_matches": {},
+    "classification_required": false,
+    "traceback_count": 0,
+    "window_start": "2026-12-23T13:20:24Z",
+    "log_group_stream": "stdouterr.log del environment tpi-backoffice-dev-green"
+  },
+  "failure_class": null
+}

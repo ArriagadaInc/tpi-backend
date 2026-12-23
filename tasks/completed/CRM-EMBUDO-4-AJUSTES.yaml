@@ -1,0 +1,106 @@
+schema_version: 1
+task:
+  id: CRM-EMBUDO-4-AJUSTES
+  title: 'Dashboard ejecutivo: vista Todo el stock por defecto, filtros desplegables y ajustes visuales
+    del funnel y motivos'
+  objective: 'Mejorar la experiencia inicial y la armonia visual del Dashboard Ejecutivo (/dashboard):
+    cargar «Todo el stock» por defecto con rangos rapidos arriba y filtros detallados en un desplegable
+    abajo, reparar las barras del funnel en <= 800 px, incorporar barras horizontales en «Motivos de perdida»,
+    alinear y colorear semanticamente el funnel y unificar la base de Nuevo al 100 % de la cohorte ingresada.'
+  source:
+    type: story
+    ref: Auditoria QA en AWS DEV y solicitud UX del humano el 2026-12-20 tras CRM-EMBUDO-4-DASHBOARD
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Vista por defecto «Todo el stock» y barra de rangos rapidos arriba: al entrar a /dashboard
+      sin fecha_desde ni fecha_hasta, el periodo activo por defecto es «Todo el stock» (etiqueta «Todo
+      el stock»), calculando evolucion de ingresos, ingresados en el periodo, tiempos y funnel observable
+      sobre todo el stock filtrado (respetando la regla fail-closed del corte de migracion 008: si excluidos_pre_cutover
+      == 0 el funnel se muestra de inmediato al abrir /dashboard; si hay leads anteriores al corte, sigue
+      mostrando el aviso honesto de cobertura parcial sin inventar tasas). Arriba de la zona de filtros
+      se muestran los 4 rangos rapidos en orden: «Todo el stock», «Ultimo ano» (365 dias corridos hasta
+      hoy), «Ultimos 90 dias» y «Ultimos 30 dias», marcando visualmente el rango activo y preservando
+      los filtros de dimension aplicados.'
+    verification: both
+  - id: AC-2
+    description: 'Filtros detallados en desplegable nativo debajo de los rangos rapidos: los controles
+      Desde, Hasta, Granularidad, Estado, Asesor, AFP, Origen del lead, Fuente actual y los botones Aplicar/Limpiar
+      viven dentro de un <details> nativo (sin JavaScript obligatorio, URL GET reproducible). El desplegable
+      aparece plegado por defecto en la vista limpia («Todo el stock» o un rango rapido sin otros filtros)
+      y abierto automaticamente cuando hay algun filtro avanzado o rango de fechas personalizado activo,
+      indicando claramente si hay filtros activos.'
+    verification: both
+  - id: AC-3
+    description: 'Barras horizontales del Funnel visibles en todos los anchos y alineadas: en @media (max-width:
+      800px) (768 px y 375 px) las barras .funnel-stage .bar-track ocupan todo el ancho (grid-column:
+      1 / -1) sin colapsar a 0 px, con las tasas ordenadas debajo. En escritorio, la columna numerica
+      .funnel-stage-n tiene ancho consistente para que todas las pistas terminen alineadas en la misma
+      vertical (1, 2 o 3 digitos). En la salida Perdido (.funnel-stage--perdido), la barra .bar-fill usa
+      tono danger del sistema de diseno (--tone-danger-bd / --danger) en claro y oscuro.'
+    verification: both
+  - id: AC-4
+    description: 'Tarjeta «Motivos de perdida» con barras horizontales armoniosas: cada motivo (los 6
+      de MOTIVOS_PERDIDA y «Sin motivo registrado» si aplica) muestra su etiqueta, barra horizontal proporcional
+      (.bar-track / .bar-fill) con el mismo lenguaje visual que «Casos por estado» y «Funnel», y su conteo/porcentaje.
+      «pidio no ser contactado» sigue destacado visualmente en tono danger y conserva el enlace a /leads?estado_lead=perdido
+      y la tabla accesible <details>.'
+    verification: both
+  - id: AC-5
+    description: 'Base coherente de Nuevo en el Funnel: en el embudo secuencial de 7 etapas progresivas
+      (Nuevo -> ... -> Cerrado), la etapa Nuevo representa el 100 % de los leads ingresados en la cohorte
+      (denominador completo, incluidos los que pasaron a Perdido), de modo que Nuevo == denominador (acum.
+      100,0 %), el conteo sigue siendo no creciente entre las 7 etapas, las tasas paso a paso nunca superan
+      100 % y Perdido comparte el mismo denominador de cohorte.'
+    verification: both
+  - id: AC-6
+    description: 'Armonia UX, seguridad y calidad: seguir obligatoriamente agents/developer/skills/tpi-ui-design/SKILL.md,
+      docs/UI_DESIGN_SYSTEM.md y docs/H3_3_4_DASHBOARD_DESIGN.md. Render 100 % server-side sin JS de graficos,
+      solo tokens CSS existentes en claro y oscuro (contraste >= 4,5:1), 0 px de desborde horizontal a
+      375, 768 y 1366 px, acceso exclusivo CEO/CTO (403 fail-closed intacto) y sin PII. Pruebas automaticas
+      que fallen sin cada cambio, suite completa verde, cobertura >= 85 %, lint/format/mypy/bandit verdes
+      y sin crecer el BASELINE de tests/unit/test_quality_gates.py. CHANGELOG.md y docs/BITACORA.md actualizados.'
+    verification: automated
+  - id: AC-7
+    description: 'Comprobacion visual en AWS DEV (Socio en 1366, 768 y 375 px, tema claro y oscuro): al
+      abrir /dashboard sin parametros se ve «Todo el stock» activo con el funnel secuencial ya dibujado
+      (Nuevo = 100 % de la cohorte, barra de Perdido en rojo, pistas alineadas), rangos rapidos arriba
+      (Todo el stock / Ultimo ano / Ultimos 90 dias / Ultimos 30 dias), filtros detallados plegables abajo,
+      barras horizontales visibles tanto en el Funnel como en «Motivos de perdida» en los 3 anchos, 0
+      px de desborde horizontal y armonia visual coherente con el resto del sitio.'
+    verification: human
+  constraints:
+  - 'Leer y aplicar explicitamente agents/developer/skills/tpi-ui-design/SKILL.md, docs/UI_DESIGN_SYSTEM.md
+    y docs/H3_3_4_DASHBOARD_DESIGN.md antes de editar plantillas o CSS: respetar tokens, espaciados, jerarquia
+    visual y armonia en claro y oscuro.'
+  - Mantener la separacion conceptual entre current_snapshot y period_activity, la lectura atomica en
+    REPEATABLE READ READ ONLY (respetando el limite de consultas por render), el acceso exclusivo ceo/cto
+    (403 fail-closed) y el corte de cobertura de migracion 008.
+  - 'change_class A: sin migraciones ni cambios de esquema, sin librerias nuevas, sin JS para graficos,
+    sin tocar scripts/sql/**, app/auth/**, Dockerfile, deployment/** ni .github/**. Sin crecer el BASELINE
+    de test_quality_gates.py (funciones <= 80 lineas, complejidad <= 15). Sin datos personales reales
+    en pruebas ni evidencia.'
+  dependencies:
+  - CRM-EMBUDO-4-DASHBOARD
+  risk:
+    level: low
+    notes: Ajuste de UX, filtro por defecto y presentacion del Dashboard Ejecutivo (solo CEO/CTO). Sin
+      migraciones ni escrituras de datos; al habilitar «Todo el stock» por defecto, el escenario de cobertura
+      parcial con leads pre-cutover sigue fallando cerrado y probado.
+  status: closed
+closure:
+  closed_at: '2026-12-20T18:33:35Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-EMBUDO-4-AJUSTES
+  release:
+    release_sha: 26184e96e3b50a2c645a7606c1e8140d366e93a1
+    pr_number: 225
+    application_version: h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1
+    bundle_sha256: 2008adffd52ea0dba5e2aa36beaed153e36839554e02ec74f86f7e3f0a88f162
+    lkg: h3-crm-embudo-4-dashboard-1773220-domainlocked-r1
+    deployment: success
+    deployed_commit: 26184e96e3b50a2c645a7606c1e8140d366e93a1
+    verification: PASS
+  rework_rounds: 1

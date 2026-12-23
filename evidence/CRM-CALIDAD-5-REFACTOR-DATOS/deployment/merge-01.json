@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-CALIDAD-5-REFACTOR-DATOS",
+  "created_at": "2026-12-19T18:34:06Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612191833-deployer-supa9423c",
+  "pr_number": 222,
+  "reviewed_sha": "52135261402191cd3247023c7c1805c75bd28064",
+  "reviewed_tree": "e0dd7ff62d7beea90432d7476f04f44273646cae",
+  "release_sha": "4e4b6a80f0cba1e83958242f580160ff587ac1bd",
+  "release_tree": "e0dd7ff62d7beea90432d7476f04f44273646cae",
+  "main_parent_sha": "5e291a83acf37dec2ac9be7e55fd403c9cd735c4",
+  "method": "squash",
+  "match_head_commit_used": true
+}

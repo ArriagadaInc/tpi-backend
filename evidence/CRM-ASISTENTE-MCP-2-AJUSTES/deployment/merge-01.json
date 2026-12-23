@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-ASISTENTE-MCP-2-AJUSTES",
+  "created_at": "2026-12-21T20:09:36Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612212008-deployer-sup5f8140",
+  "pr_number": 230,
+  "reviewed_sha": "deed1b656714f3c2dd2a771b21e752c39248ccfe",
+  "reviewed_tree": "2b370869909db478812e26488492842918d4d2d2",
+  "release_sha": "926c04f4e46618921a297ce3c70428b892a4ef03",
+  "release_tree": "2b370869909db478812e26488492842918d4d2d2",
+  "main_parent_sha": "5508e1cbd5bd8626b42c463d73546f7e48063c23",
+  "method": "squash",
+  "match_head_commit_used": true
+}

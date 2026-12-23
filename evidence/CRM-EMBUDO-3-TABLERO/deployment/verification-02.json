@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-EMBUDO-3-TABLERO",
+  "created_at": "2026-12-18T17:42:32Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612181739-deployer-sup71d300",
+  "verification_scope": "Verificacion final en DEV tras la aceptacion humana: environment, identidad de runtime, smoke HTTP no autenticado repetido y conteos de logs sobre la ventana completa desde el cutover (incluye la actividad de las pruebas humanas). AC-1 a AC-7 aceptados por el humano con approve.py accept (acceptance-01.json).",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "f4b8909346193b5aace5dba6591cad837c095606",
+  "deployed_commit": "f4b8909346193b5aace5dba6591cad837c095606",
+  "application_version": "h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-18T16:33:10Z",
+    "observed_at": "2026-12-18T17:45:00Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Eventos de deployment-01 y verification-01; solo INFO. En esta sesion se reconfirmo VersionLabel aprobada y Ready/Green/Ok sin update en curso."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Cadena verificada en deployment-01; en esta sesion el VersionLabel observado sigue siendo el aprobado y DateUpdated no cambio (16:33:10Z), es decir, no hubo otro update."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects, sin credenciales",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta redirigio a un dominio legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-18T16:32:33Z",
+    "method": "filter-log-events con --query length(events); sin lectura de lineas.",
+    "traceback_count": 0
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "both",
+      "evidence": "Aceptado por el humano en DEV (acceptance-01.json, approve.py accept)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "both",
+      "evidence": "Aceptado por el humano en DEV (acceptance-01.json, approve.py accept)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "both",
+      "evidence": "Aceptado por el humano en DEV (acceptance-01.json, approve.py accept)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "both",
+      "evidence": "Aceptado por el humano en DEV (acceptance-01.json, approve.py accept)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "both",
+      "evidence": "Aceptado por el humano en DEV (acceptance-01.json, approve.py accept)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "both",
+      "evidence": "Aceptado por el humano en DEV (acceptance-01.json, approve.py accept)."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "method": "both",
+      "evidence": "Aceptado por el humano en DEV (acceptance-01.json, approve.py accept)."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 y candidate_review-01 aprobados con CI verde."
+    }
+  ],
+  "warnings": [
+    "Smoke no autenticado; los criterios visuales y de interaccion los acepto el humano.",
+    "Este despliegue publico tambien las reglas de CRM-EMBUDO-2 y usa las columnas de la migracion 014 (confirmada por el humano en el Human Gate; no verificable por el Deployer).",
+    "Efecto esperado: las sesiones abiertas antes del despliegue pudieron pedir ingresar de nuevo."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": false,
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

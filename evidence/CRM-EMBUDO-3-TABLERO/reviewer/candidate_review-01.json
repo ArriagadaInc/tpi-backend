@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-EMBUDO-3-TABLERO",
+  "created_at": "2026-12-18T16:22:06Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612181618-reviewer-sup9ca3a3",
+  "release_sha": "f4b8909346193b5aace5dba6591cad837c095606",
+  "reviewed_tree": "1c74a104b22fe4e08cd77fa7a1f466b87ee07e9a",
+  "release_tree": "1c74a104b22fe4e08cd77fa7a1f466b87ee07e9a",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree: git rev-parse release_sha^{tree} = 1c74a104 = reviewed_tree de review-02 y merge-01",
+      "result": "PASS"
+    },
+    {
+      "name": "release_sha_on_main: tras git fetch origin main, origin/main = f4b89093 = release_sha (merge-base --is-ancestor OK)",
+      "result": "PASS"
+    },
+    {
+      "name": "publish_run_success_for_release_sha: gh run view 50332436550 conclusion=success headSha=release_sha",
+      "result": "PASS"
+    },
+    {
+      "name": "digests_exist_and_immutable: ECR describe-images tpi-dev-app f2a597e7 y tpi-dev-caddy 369d37eb ACTIVE, etiquetados con release_sha; referenciados por digest sha256 en el bundle",
+      "result": "PASS"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero: describe-image-scan-findings COMPLETE en ambas imagenes, findings vacio y findingSeverityCounts vacio",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match: reconstruccion independiente con build_domain_locked_bundle en tempdir da sha256 6ac7ada9...a849, base64 asetqXlh...qEk=, 4917 bytes, igual al candidate; template y constructor identicos al release_sha (git diff --quiet, codigo 0)",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain: unica entrada docker-compose.yml, sin build:, sin dominio legacy, dominios TPI literales",
+      "result": "PASS"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle: head-object ChecksumSHA256 asetqXlh38Wy6jPdGky7MDIHSLISzwDNGE2BaOpsqEk= FULL_OBJECT, 4917 bytes, SSE AES256",
+      "result": "PASS"
+    },
+    {
+      "name": "application_version_source_bundle_matches: AV h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1 (UNPROCESSED) apunta al bucket y key S3 del candidate con el sha256 del bundle",
+      "result": "PASS"
+    },
+    {
+      "name": "identity_chain_complete: reviewed_tree 1c74a104 -> release_sha f4b89093 -> digests app f2a597e7 / caddy 369d37eb -> bundle 6ac7ada9 -> key S3 -> AV -> VersionLabel, consistentes entre review-02, merge-01, candidate-01 y AWS",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version: describe-environments tpi-backoffice-dev-green VersionLabel h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1, Ready/Green/Ok, sin operacion abortable en curso",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_application_version_usable: AV LKG existe con SourceBundle igual al de candidate-01.lkg; head-object del bundle LKG ChecksumSHA256 OlDQ+S/74pQ8nw2NSXKGzVDiYzZZPAU9JM0yq0MRDtc=, 4917 bytes",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr: app d887d20b y caddy adfa1e71 ACTIVE (tag 9143ca91)",
+      "result": "PASS"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence: el compose solo contiene referencias a variables (${VAR:?...}) para las variables sensibles, sin valores literales; candidate-01, merge-01 y esta evidencia sin valores sensibles (inspeccion estructural)",
+      "result": "PASS"
+    },
+    {
+      "name": "smoke_plan_present: 9 pasos, incluidos identidad de runtime, conteos de logs y aceptacion humana AC-1 a AC-7",
+      "result": "PASS"
+    },
+    {
+      "name": "cutover_is_version_label_only: un update-environment con --environment-name y --version-label, sin option-settings, template, platform ni tier",
+      "result": "PASS"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist: elasticbeanstalk update-environment permitido al Deployer en DEPLOYING (aws.modes.cutover) y en ROLLING_BACK (aws.modes.rollback); inspeccion del plan, no se ejecuto dry-run",
+      "result": "PASS"
+    },
+    {
+      "name": "single_promotion_no_retries: un solo comando de cutover, espera por describe-environments con limite de 30 min, sin reintentos",
+      "result": "PASS"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt: max_attempts 1, version-label del LKG nombrado, sujeto a las 7 condiciones de rollback_authorization",
+      "result": "PASS"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan: sin IAM, DNS, secretos ni migraciones desde el Harness; la migracion 014 la aplica el humano fuera del Harness como precondicion del Human Gate",
+      "result": "PASS"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log: plan con salidas minimas; log_counts solo conteos de indicadores",
+      "result": "PASS"
+    },
+    {
+      "name": "residue_classification_by_phase: S3 y AV ya creados y consistentes (verificados en AWS); environment sin transicion en curso; sin residuos huerfanos",
+      "result": "PASS"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback: rollback_plan.conditions excluye defectos puramente funcionales",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "scripts/sql/014_create_embudo_estados.sql",
+      "summary": "El release requiere la migracion 014 aplicada en DEV antes del cutover (precondicion declarada en deployment_plan). La migracion es aditiva (ADD COLUMN IF NOT EXISTS, CHECK que acepta NULL) y solo convierte a estados que la aplicacion previa ya conoce, por lo que el LKG sigue siendo compatible con el esquema migrado para un eventual rollback de version.",
+      "required_action": "Humano: confirmar la migracion 014 aplicada en DEV antes de aprobar el Human Gate."
+    },
+    {
+      "id": "C2",
+      "severity": "info",
+      "file": "evidence/CRM-EMBUDO-3-TABLERO/deployment/candidate-01.json",
+      "summary": "No se ejecuto dry-run de update-environment (no permitido en candidate_read). No se reconsulto la inmutabilidad de tags del repositorio ECR; el control es el digest sha256 de las imagenes. El artifact del run de CI no se descargo; los digests se contrastaron con ECR y el manifest local del Deployer.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "C3",
+      "severity": "info",
+      "file": "evidence/CRM-EMBUDO-3-TABLERO/deployment/failure-01.json",
+      "summary": "El intento previo de PREPARING_DEPLOYMENT fallo por credenciales AWS vencidas antes de cualquier escritura; sin residuos. El candidate actual se construyo en una sesion posterior y su estado AWS coincide con candidate-01.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Clase A, riesgo medio: depende de la migracion 014 aplicada por el humano en DEV; el despliegue publica tambien las reglas de CRM-EMBUDO-2.",
+    "Falta la aceptacion humana en AWS DEV (computador y celular) de AC-1 a AC-7."
+  ]
+}

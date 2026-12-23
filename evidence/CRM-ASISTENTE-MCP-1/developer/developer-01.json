@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-ASISTENTE-MCP-1",
+  "created_at": "2026-12-21T16:18:34Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612211538-developer-sup3ca0cf",
+  "head_sha": "96578ca5a825a0eb946cbd2c6442bb1ee7ec6008",
+  "branch": "harness/CRM-ASISTENTE-MCP-1-asistente-mcp",
+  "pr_number": 229,
+  "change_class": "C",
+  "tests": {
+    "command": "pytest tests/ --cov=app --cov-report=xml --cov-fail-under=85",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "docker_compose_config": "PASS",
+    "leak_scan": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Settings tipados en app/config/settings.py con defaults seguros, API key y token como SecretStr, model_validator que fuerza assistant_demo_mcp_enabled=false en produccion y _validate_assistant_url (solo https externo o http loopback). Reenvio de ASSISTANT_* con ASSISTANT_ENABLED:-false en docker-compose.yml y deployment/aws/docker-compose.domainlocked.yml (solo backoffice). Cubierto por tests/unit/test_assistant_settings.py y test_domain_locked_bundle.py (forwarding solo a backoffice); docker compose config --quiet pasa limpio."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "app/services/assistant/ con McpStreamableHttpClient (JSON-RPC 2.0, JSON y SSE, Mcp-Session-Id, Authorization Bearer, X-TPI-User-Role), DeepSeekClient (compatible OpenAI) y AssistantOrchestrator (descubrimiento dinamico, bucle de tool_calls limitado, prompt en espanol, degradacion sin 5xx ni fuga de secretos). Solo urllib3 + stdlib, sin dependencias nuevas. Cubierto por tests/unit/test_assistant_mcp_client.py y test_assistant_orchestrator.py con transporte inyectable."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Ruta POST /internal/mcp-demo (montada solo con assistant_demo_mcp_enabled y nunca en produccion) con 4 tools sinteticas y triple defensa: Caddy 404 a /internal/*, rechazo 404 de X-Forwarded-For/no-loopback y token interno (configurado o efimero). Cubierto por tests/unit/test_assistant_demo_tools.py y test_assistant_internal_mcp_route.py (initialize, tools/list, tools/call, 404 por token invalido, X-Forwarded-For, produccion y flag apagado)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "app/web/routes/asistente.py con POST /asistente/preguntar y GET /asistente/estado: flag apagado 404, sin sesion 401, rol no autorizado 403 (runner recibe 403 real), CSRF invalido 403, rate limit 429, validacion de longitud y recorte seguro del historial, ejecucion no bloqueante via run_in_threadpool. Cubierto por tests/unit/test_assistant_web.py (anonimo/runner/coordinador/socio, CSRF, rate limit, flag apagado, no fuga de secretos)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Widget en app/web/templates/asistente_widget.html incluido en base.html solo para usuarios autenticados con rol autorizado y flag encendido; CSS con solo tokens del sistema de diseno en app/web/static/css/app.css (burbuja, panel ~390px adaptable, chips, burbujas diferenciadas, etiquetas MCP·tool, estado pensando con cerebro palpitante + halo y prefers-reduced-motion); script app/web/static/js/asistente.js con defer/versioned_static, CSP script-src 'self', sin scripts inline ni style=\"\" ni !important, DOM seguro con textContent/createElement. Render condicional cubierto en test_assistant_web.py."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "Auditoria CSS scripts/ui_css_audit.py antes/despues sin metricas que empeoren (colores_sueltos 64, tamanos_de_letra 13, radios 11, sombras 6, espaciados 65, cortes_responsive y important 4 sin cambios; solo crecen reglas y usos de tokens de peso). ruff/black/mypy/bandit/pip-audit verdes y docker compose config --quiet limpio en local; CI completo verde (lint, tests con cobertura>=85 y PostgreSQL, security, secret scan, docker build, release tooling). test_quality_gates.py sin crecer el BASELINE. CHANGELOG.md y docs/BITACORA.md actualizados."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_verification",
+      "evidence": "Verificacion humana en AWS DEV (1366, 768 y 375 px, claro y oscuro) tras el despliegue: burbuja/cerebro/respuesta DeepSeek para Socio y Coordinador, 403 para Runner, 404 de /internal/mcp-demo desde internet y 0 errores 5xx/Tracebacks. Requiere ASSISTANT_ENABLED=true y ASSISTANT_LLM_API_KEY configurados en DEV."
+    }
+  ],
+  "files_changed": [
+    "app/config/settings.py",
+    "app/services/assistant/__init__.py",
+    "app/services/assistant/demo_tools.py",
+    "app/services/assistant/llm_client.py",
+    "app/services/assistant/mcp_auth.py",
+    "app/services/assistant/mcp_client.py",
+    "app/services/assistant/mcp_protocol.py",
+    "app/services/assistant/orchestrator.py",
+    "app/services/assistant/transport.py",
+    "app/web/main.py",
+    "app/web/routes/asistente.py",
+    "app/web/routes/internal_mcp.py",
+    "app/web/static/css/app.css",
+    "app/web/static/js/asistente.js",
+    "app/web/templates/asistente_widget.html",
+    "app/web/templates/base.html",
+    "deployment/aws/docker-compose.domainlocked.yml",
+    "deployment/caddy/Caddyfile",
+    "docker-compose.yml",
+    "tests/unit/test_assistant_demo_tools.py",
+    "tests/unit/test_assistant_internal_mcp_route.py",
+    "tests/unit/test_assistant_mcp_client.py",
+    "tests/unit/test_assistant_orchestrator.py",
+    "tests/unit/test_assistant_settings.py",
+    "tests/unit/test_assistant_web.py",
+    "tests/unit/test_domain_locked_bundle.py",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "Sin dependencias nuevas: el cliente MCP y el DeepSeek usan urllib3 + stdlib, con un transporte HTTP inyectable (Protocol) para pruebas sin red real.",
+    "El mini MCP Server corre en el mismo proceso del backoffice y el orquestador lo alcanza por loopback (ASSISTANT_MCP_URL por defecto http://127.0.0.1:8501/internal/mcp-demo); por eso la defensa de no-loopback no bloquea el flujo interno.",
+    "El token efimero del MCP es estable por proceso (lru_cache) para que cliente y server compartan secreto sin configurar uno; nunca se loguea ni se renderiza.",
+    "El render del widget es solo de conveniencia visual: la autorizacion real la refuerza la ruta fail-closed server-side.",
+    "La suite completa y la cobertura (>=85%) se validan en CI (Linux + PostgreSQL); en local las pruebas de integracion que requieren PostgreSQL no corren por falta de base.",
+    "El nuevo EXPECTED_BUNDLE_SHA256 (hex de alta entropia) es un valor dorado de prueba, no un secreto; se marca con pragma allowlist para no crecer la baseline de detect-secrets."
+  ],
+  "migrations_included": false
+}

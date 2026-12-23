@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-EMBUDO-5-LINEA-TIEMPO",
+  "created_at": "2026-12-21T03:19:37Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612210312-deployer-sup55695a",
+  "verification_scope": "VERIFYING del release e2f2714: infraestructura, identidad de runtime, smoke sin credenciales y conteos de logs PASS; AC-1 a AC-4 (both) y AC-6 (human) pendientes de aceptacion humana en AWS DEV.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "e2f2714fa933e73ecf0d57b6228cd65d46412c3d",
+  "deployed_commit": "e2f2714fa933e73ecf0d57b6228cd65d46412c3d",
+  "application_version": "h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-21T03:15:18Z",
+    "observed_at": "2026-12-21T03:17Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "update completed successfully 03:15:17Z; health Ok a Info transitoria 03:15:06Z; sin WARN ni error."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "describe-environments: VersionLabel = aprobada. AV SourceBundle = key del candidate-01 (observado en el preflight, sin cambios). head-object ChecksumSHA256 qAX/wJ4vnT8BDr6AbCIgPAhIirVLyLNBgjziB9sBupA= = base64 del bundle_sha256 aprobado, cuyo compose fija los digests app 417460d4... / caddy 29436d61... segun approval-01 y candidate-01; ambos ACTIVE en ECR. No se inspecciono el contenedor en ejecucion."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "dashboard_requires_auth",
+      "result": "PASS",
+      "observed": "403 sin sesion (fail-closed, nunca 200)"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta, cuerpo ni cabecera Location referencia dominios legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-21T03:14:39Z",
+    "method": "aws_guard logs filter-log-events con --query length(events); sin leer lineas. Traceback: 0 coincidencias."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Automatizado: review-01 aprobada (bloque Recorrido del lead en la tarjeta de identidad, 7 estados en orden, encabezado intacto; CI verde en el SHA revisado). Humano: verlo en la ficha de un lead en AWS DEV (parte de AC-6)."
+    },
+    {
+      "id": "AC-2",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Automatizado: review-01 aprobada (estados completado/actual/futuro, fechas dd/mm America/Santiago, dias por etapa, sin consultas SQL nuevas). Humano: lectura de fechas y dias en leads reales de DEV (parte de AC-6)."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Automatizado: review-01 aprobada (variante Perdido con fecha y motivo en tono danger). Humano: validar en DEV un lead Perdido con motivo, incluida la lectura del nodo Perdido al final del stepper (F-2 del Reviewer)."
+    },
+    {
+      "id": "AC-4",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Automatizado: review-01 aprobada (server-side sin JS, ol/li y aria-current, sin style inline ni !important, media 800 px). Humano: adaptacion vertical a 768 y 375 px sin desborde horizontal, tema claro y oscuro (parte de AC-6)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-01 aprobada: 14 pruebas nuevas verdes, ui_css_audit sin empeorar, CI PR #227 verde (suite completa, cobertura >= 85, ruff/black/mypy/bandit), CHANGELOG y BITACORA actualizados. Post-deploy: smoke sin 5xx y 0 Traceback en logs de la app."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Comprobacion visual en AWS DEV con sesion (1366, 768 y 375 px, claro y oscuro): lead intermedio, Cerrado y Perdido con motivo; Recorrido del lead dentro de la tarjeta de identidad con fechas y dias, etapa actual destacada, futuras tenues, variante roja en Perdido, adaptacion vertical sin desborde. Requiere sesion."
+    }
+  ],
+  "warnings": [
+    "AC-1 a AC-4 (parte humana) y AC-6 requieren aceptacion humana (approve.py accept); el Deployer no declara DONE sin ella.",
+    "Conteo de Traceback en logs de la app desde el cutover: 0; no se leyeron lineas de log."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": true,
+    "update_environment_note": "El unico update-environment se ejecuto en la etapa DEPLOYING de esta misma sesion (deployment-01); en VERIFYING no hubo escrituras.",
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-ASISTENTE-MCP-2-AJUSTES",
+  "created_at": "2026-12-21T20:32:19Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612212027-reviewer-sup5512e5",
+  "release_sha": "926c04f4e46618921a297ce3c70428b892a4ef03",
+  "reviewed_sha": "deed1b656714f3c2dd2a771b21e752c39248ccfe",
+  "reviewed_tree": "2b370869909db478812e26488492842918d4d2d2",
+  "release_tree": "2b370869909db478812e26488492842918d4d2d2",
+  "application_version": "h3-crm-asistente-mcp-2-926c04f-domainlocked-r1",
+  "lkg_version_label": "h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse 926c04f^{tree} = 2b370869909db478812e26488492842918d4d2d2 = arbol de deed1b6 (review-01) = release_tree de merge-01."
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "git fetch origin main; origin/main = 926c04f4e46618921a297ce3c70428b892a4ef03; merge-base --is-ancestor exit 0."
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 50888734332: status completed, conclusion success, headSha 926c04f..., workflow Publish immutable DEV images to ECR."
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ecr describe-images: tpi-dev-app sha256:325bab3c... y tpi-dev-caddy sha256:1627a564... ACTIVE, tag = release SHA, pushed 2026-12-21T20:23Z. El bundle referencia solo por digest sha256 (inmutable por contenido). El flag IMMUTABLE del repositorio no se re-observo en esta sesion (ver C-2)."
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "describe-image-scan-findings: ambas imagenes status COMPLETE, findings [] y findingSeverityCounts vacio (HIGH=0, CRITICAL=0)."
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "Reconstruccion independiente con build_domain_locked_bundle (template y constructor del worktree del reviewer en deed1b6, sin cambios locales y git diff --quiet contra 926c04f = 0) en tempfile.mkdtemp: sha256 4913a70533dea3ddcb8a514c3f63da0e37f9d58c81ff35380dc1acf89fa341d2, 5835 bytes, identico al candidate."
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "Zip con una sola entrada docker-compose.yml; sin directiva build; sin genialabs; 3 imagenes todas por digest (app x2, caddy x1); dominios solo dev.tupensioninteligente.cl y backoffice.dev.tupensioninteligente.cl."
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "s3api head-object --checksum-mode ENABLED: ChecksumSHA256 SROnBTPeo93LilFMP2PaDjf51YyB/zU4DcGs+J+jQdI= (FULL_OBJECT) = base64 del sha256 reconstruido; ContentLength 5835; SSE AES256."
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions h3-crm-asistente-mcp-2-926c04f-domainlocked-r1: SourceBundle bucket elasticbeanstalk-us-east-2-821656895812, key tpi-backoffice/dev-releases/h3-crm-asistente-mcp-2-926c04f-domainlocked-r1/4913a705...341d2.zip = key del candidate; Status UNPROCESSED."
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "reviewed tree 2b37086 -> release 926c04f (squash, PR 230) -> publish run 50888734332 -> digests app 325bab3c / caddy 1627a564 -> bundle sha256 4913a705 -> S3 key content-addressed con ChecksumSHA256 coincidente -> AV h3-crm-asistente-mcp-2-926c04f-domainlocked-r1 -> VersionLabel del plan."
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments tpi-backoffice-dev-green: VersionLabel h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1, Ready/Green/Ok, AbortableOperationInProgress false, plataforma AL2023 v4.13.6 Docker; coincide con lkg del candidate y con rollback_plan."
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV del LKG existe (UNPROCESSED) con SourceBundle .../32e72e32...899570.zip; head-object ChecksumSHA256 MucuMrlhn4I5uIQ9v5WK/4vu5KRLXOd3M4nGBRKJlXA= = registrado en candidate; 5835 bytes."
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "ecr describe-images: tpi-dev-app sha256:1aa030dc... y tpi-dev-caddy sha256:28158e11... ACTIVE, tag 5508e1c."
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "Inspeccion estructural del template del release (unico contenido del bundle salvo los 3 placeholders de imagen, segun render_compose): las variables sensibles son referencias con :? sin default y las credenciales del asistente tienen default vacio; los literales son solo dominios, bucket de adjuntos, hosted zone ID y CIDR (no secretos). candidate-01.json, merge-01.json y este payload revisados: solo IDs, hashes, digests, keys y labels; sin valores sensibles ni URLs prefirmadas. No se ejecuto scan por shell ni existe scan auxiliar humano para este release."
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "12 entradas: HTTPS publico, login, catalogs, auth en /leads, CSS, asistente.js, sin dominio legado, /internal/mcp-demo 404, asistente requiere auth, cadena de identidad en runtime, conteos de logs y aceptacion humana AC-5."
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "Unico comando: aws_guard elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label h3-crm-asistente-mcp-2-926c04f-domainlocked-r1; sin --option-settings, template, platform ni tier; option_settings_used false; environment_properties_required []."
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "policies.yaml aws.modes.cutover = @read + elasticbeanstalk update-environment para deployer en DEPLOYING; rollback = @read + update-environment para deployer en ROLLING_BACK. Ambos comandos del plan pasan por aws_guard.py. No se ejecuto dry-run (candidate_read no lo permite)."
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "Un solo comando de cutover; espera por describe-environments cada 30 s max 30 min; workflow DEPLOY_FAILED: sin retries."
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "rollback_plan: update-environment --version-label h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1, max_attempts 1, condicionado a las 7 condiciones de rollback_authorization (no por timestamp)."
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "Plan sin IAM, Route53, secretos, migraciones ni cambios de BD (database_changes: ninguna, clase A)."
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "Comandos via aws_guard (redaccion); smoke sin credenciales ni cuerpos; logs solo por conteo de indicadores."
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "Por inspeccion: fase prepare deja objeto S3 content-addressed (if-none-match *) y AV --no-process UNPROCESSED, ambos inertes y no se borran; fase cutover: environment en transicion se observa con describe-environments/describe-events y un fallo lleva a DEPLOY_FAILED con inventario de residuos y sin retries."
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "rollback_plan.conditions y rollback_authorization incluyen not_purely_functional_defect; VERIFY_FAILED solo hace rollback por degradacion de infraestructura."
+    }
+  ],
+  "findings": [
+    {
+      "id": "C-1",
+      "severity": "info",
+      "file": "deployment/aws/docker-compose.domainlocked.yml",
+      "summary": "El checkout local de main en la raiz de control esta atrasado: git diff contra 926c04f muestra 13 lineas de diferencia en el template. La reconstruccion se hizo con el worktree del reviewer (deed1b6, arbol identico al release, sin cambios locales, git diff --quiet contra 926c04f = 0), no con el arbol de trabajo.",
+      "required_action": "Ninguna para este release; actualizar el checkout local de control cuando el humano lo considere."
+    },
+    {
+      "id": "C-2",
+      "severity": "info",
+      "file": "ecr:tpi-dev-app,tpi-dev-caddy",
+      "summary": "No se re-observo el flag IMMUTABLE de los repositorios: describe-repositories no figura en las plantillas de la skill. El despliegue referencia solo por digest sha256, inmutable por contenido.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "C-3",
+      "severity": "info",
+      "file": "deployment_plan",
+      "summary": "La seguridad del plan se verifico por inspeccion de comandos, politicas y workflow; no se ejecuto dry-run de update-environment (prohibido en candidate_read).",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "AC-5 (visual y comportamiento DeepSeek + MCP) solo verificable por el humano en DEV tras el cutover.",
+    "Cutover version-only con rollback version-only al LKG observado; sin cambios de BD ni infraestructura."
+  ]
+}
