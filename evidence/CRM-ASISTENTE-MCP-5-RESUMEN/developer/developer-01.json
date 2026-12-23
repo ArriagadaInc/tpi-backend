@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-ASISTENTE-MCP-5-RESUMEN",
+  "created_at": "2026-12-23T18:28:52Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612231757-developer-supd035d9",
+  "head_sha": "efb01adc7017950fc4c879fb65e46010cdd9a51d",
+  "branch": "harness/CRM-ASISTENTE-MCP-5-RESUMEN-estado-cartera",
+  "pr_number": 236,
+  "change_class": "C",
+  "tests": {
+    "command": "pytest tests/ --cov=app --cov-fail-under=85",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "En deployment/aws/docker-compose.domainlocked.yml la linea image del servicio mcp cambia el digest sha256:488e4cd70029b471cebbc5a3a94158ed65308f4a08f7ed613bb6371b36fef8be por sha256:420855b4860e833996c5da06c7d48ca0152dea82ef5d118de6dd969bf4fc993b (mismo repositorio tpi-dev-mcp, sin etiqueta) y no cambia nada mas del compose. tests/unit/test_domain_locked_bundle.py actualiza MCP_IMAGE y EXPECTED_BUNDLE_SHA256 (recalculado determinista a 650697d8be59e9d0aae1670d9cf4086382653196ca0b0eae25c895d50c76b2ac). deployment/build_eb_ecr_bundle.py no cambia y el paquete sigue reproducible (test_domain_locked_bundle_manifest_and_reproducibility verde)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "app/web/templates/asistente_widget.html agrega como primer boton sugerido uno con texto y data-question 'Estado actual de la cartera', antes de los tres existentes ('¿Cómo va el embudo?', 'Citas de hoy', 'Pendientes de hoy'), que se conservan. Sin estilos ni scripts en linea (solo la clase assistant-chip existente). Prueba: tests/unit/test_assistant_web.py::test_widget_primer_chip_estado_actual_de_la_cartera."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "app/services/assistant/orchestrator.py agrega _SYSTEM_PROMPT_CARTERA y lo anexa en _build_system_prompt: (a) ante 'estado actual de la cartera' o 'resumen ejecutivo' y existiendo la herramienta estado_actual_de_la_cartera, la usa; (b) para ese resumen, y solo para el, no rige el maximo de 2 a 4 lineas (hasta 15 lineas cortas en texto plano con los casos sin asignar y cuanto llevan esperando, el atraso promedio en dias sin movimiento y los estancados, los asesores con cartera asignada y sin gestion -estancados, sin primer seguimiento, sin notas en 7 dias- y las reuniones pendientes y sin cerrar); (c) nunca completa con ceros ni inventa un dato que ninguna herramienta devolvio. Se conservan las reglas actuales (_SYSTEM_PROMPT_BASE con texto plano y maximo 2 a 4 lineas, _SYSTEM_PROMPT_OCULTO con nombres ocultos e id_lead completo) y el modo demo (_SYSTEM_PROMPT_DEMO condicional) sigue funcionando. Prueba: tests/unit/test_assistant_orchestrator.py::test_system_prompt_incluye_reglas_de_resumen_de_cartera."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "CI del PR #236 verde en los 6 checks (Lint & Format con ruff/black/mypy, Tests con pytest y cobertura >= 85 sobre app, Security Audit, Secret Scan, Docker Build y Release Tooling Validation). Local: ruff/black/mypy PASS en los archivos tocados y bandit PASS en app/services/assistant/orchestrator.py. El BASELINE de tests/unit/test_quality_gates.py no crece (test_quality_gates.py con 4 pruebas verdes; la nueva constante _SYSTEM_PROMPT_CARTERA no es una funcion y _build_system_prompt sigue muy por debajo de 80 lineas). CHANGELOG.md y docs/BITACORA.md actualizados."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_verification",
+      "evidence": "Verificacion humana en AWS DEV tras el despliegue (como Socio o Coordinador, sin cambiar propiedades): (a) el boton 'Estado actual de la cartera' responde un resumen con casos sin asignar, atraso promedio, asesores con cartera sin gestion y reuniones, sin nombres de clientes, con cifras que cuentan la cartera activa (sin cerrados ni perdidos) y cuadran con /leads; (b) 'desglosame la cartera por estado de <un asesor>' coincide con /leads filtrado por ese asesor; (c) '¿que asesor tiene mas citas agendadas?' coincide con las citas futuras de /agenda; (d) los enlaces 'Ver lead ...' siguen abriendo la ficha, los botones sugeridos se ven completos en el celular y no hay errores 5xx."
+    }
+  ],
+  "files_changed": [
+    "CHANGELOG.md",
+    "app/services/assistant/orchestrator.py",
+    "app/web/templates/asistente_widget.html",
+    "deployment/aws/docker-compose.domainlocked.yml",
+    "docs/BITACORA.md",
+    "tests/unit/test_assistant_orchestrator.py",
+    "tests/unit/test_assistant_web.py",
+    "tests/unit/test_domain_locked_bundle.py"
+  ],
+  "assumptions": [
+    "La imagen tpi-dev-mcp v4 se construyo fuera de este repositorio y ya esta en ECR; no se consulta AWS ni se reconstruye (aws_guard solo admite tpi-dev-app y tpi-dev-caddy y el intento terminaria en STOP).",
+    "En deployment/** solo se toca la linea image del servicio mcp de aws/docker-compose.domainlocked.yml; sin tocar Dockerfile, docker-compose.yml, docker-compose.ecr.yml, deployment/iam/**, .github/**, .ebextensions/**, Caddy, requirements/**, pyproject.toml, scripts/sql/** ni app/auth/**.",
+    "El EXPECTED_BUNDLE_SHA256 se recalculo de forma determinista con el builder local (ZIP_STORED, timestamp fijo) y coincide con el manifest que producira el deployer al reconstruir el paquete.",
+    "Sin secretos ni propiedades de entorno nuevas; el contenedor mcp sigue con TPI_MCP_MOSTRAR_NOMBRES '0' y el asistente solo entrega identificadores, no datos personales.",
+    "En local la suite completa no corre (requiere PostgreSQL para integracion y Docker para el build); las pruebas unitarias de los archivos tocados pasan (49/49) y la suite completa + cobertura (>= 85%) las valida el CI, que quedo verde.",
+    "La herramienta estado_actual_de_la_cartera la expone el nuevo servidor MCP v4 en runtime; el orquestador la descubre dinamicamente y solo la instruye a usarla cuando existe (no se agrega tool demo ni se cambia el cliente MCP)."
+  ],
+  "migrations_included": false
+}

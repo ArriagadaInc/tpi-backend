@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-ASISTENTE-MCP-5-RESUMEN",
+  "created_at": "2026-12-23T21:55:05Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612232153-deployer-supf2e4d9",
+  "approved_commit": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+  "deployed_commit": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+  "result": "PASS",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/ -> 200, TLS por defecto con cliente Python independiente (verification-01; sin cambios)"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "detail": "GET https://backoffice.dev.tupensioninteligente.cl/login -> 200; repetido tras la aceptacion humana -> 200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/api/v1/catalogs -> 200; repetido tras la aceptacion humana -> 200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "detail": "GET /leads sin sesion -> 307 hacia /login (verification-01)"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "detail": "GET /static/css/app.css -> 200 (verification-01)"
+    },
+    {
+      "name": "static_assistant_js",
+      "result": "PASS",
+      "detail": "GET /static/js/asistente.js -> 200 (verification-01)"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "detail": "Ninguna respuesta del smoke redirigio a genialabs.cl"
+    },
+    {
+      "name": "internal_mcp_demo_blocked",
+      "result": "PASS",
+      "detail": "POST /internal/mcp-demo -> 404 (bloqueo de Caddy /internal/*) (verification-01)"
+    },
+    {
+      "name": "mcp_not_exposed",
+      "result": "PASS",
+      "detail": "GET /mcp -> 404 en ambos dominios; el compose no publica ports para mcp (verification-01)"
+    },
+    {
+      "name": "assistant_requires_auth",
+      "result": "PASS",
+      "detail": "GET /asistente/estado sin sesion -> 401 (fail-closed) (verification-01)"
+    },
+    {
+      "name": "runtime_identity_chain",
+      "result": "PASS",
+      "detail": "VersionLabel h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1 -> AV SourceBundle S3Key == key aprobada -> ChecksumSHA256 == bundle aprobado 9f57e2e4 -> digests app 5f1a8600, caddy a98e2095, mcp 420855b4 fijados en el compose inmutable (deployment-01, verification-01)"
+    },
+    {
+      "name": "container_health",
+      "result": "PASS",
+      "detail": "Eventos EB sin fallo de pull ni de arranque; Ready/Green/Ok. El contenedor mcp no es consultable por agentes; su funcionamiento funcional fue confirmado por el humano en AC-5."
+    },
+    {
+      "name": "environment_state",
+      "result": "PASS",
+      "detail": "Relectura posterior a la aceptacion humana: Ready/Green/Ok con la VersionLabel aprobada, DateUpdated sin cambios (19:24:35Z), sin update en curso; sin AccessDenied, abort ni rollback"
+    },
+    {
+      "name": "log_counts",
+      "result": "PASS",
+      "detail": "Ventana desde 2026-12-23T19:23:53Z: 8 indicadores = 0 y Traceback = 0 (solo conteos; verification-01); log_scan classify: strong_matches 0, classification_required false"
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Linea image del servicio mcp con el digest nuevo 420855b4...; bundle desplegado (sha256 9f57e2e4...) con api, backoffice, caddy y mcp, reproducible y reconstruido de forma independiente por el Reviewer (review-01, candidate_review-01)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Boton «Estado actual de la cartera» del widget cubierto por pruebas del CI verde y revisado en review-01."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Reglas del mensaje de sistema del orquestador cubiertas por pruebas del CI verde y revisadas en review-01."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "CI run 51404503579 verde en el SHA revisado, cobertura >=85, gates de calidad, BASELINE sin cambios, CHANGELOG y BITACORA; verificado por el Reviewer en review-01."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "human",
+      "evidence": "Aceptacion humana registrada por approve.py en evidence/CRM-ASISTENTE-MCP-5-RESUMEN/approvals/acceptance-01.json (decision accepted, criterio AC-5, 2026-12-23T21:53:03Z), posterior al despliegue y a la verificacion automatica."
+    }
+  ],
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "weak_matches": {},
+    "classification_required": false,
+    "traceback_count": 0,
+    "window_start": "2026-12-23T19:23:53Z",
+    "log_group_stream": "stdouterr.log del environment tpi-backoffice-dev-green"
+  },
+  "failure_class": null
+}

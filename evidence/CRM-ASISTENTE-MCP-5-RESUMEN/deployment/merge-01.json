@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-ASISTENTE-MCP-5-RESUMEN",
+  "created_at": "2026-12-23T18:34:00Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612231833-deployer-sup6aa4ae",
+  "pr_number": 236,
+  "reviewed_sha": "efb01adc7017950fc4c879fb65e46010cdd9a51d",
+  "reviewed_tree": "e56d024aae49a38f23666bce7768372c5edf4b87",
+  "release_sha": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+  "release_tree": "e56d024aae49a38f23666bce7768372c5edf4b87",
+  "main_parent_sha": "a64e109a204e79df5d13c1dd63aaabd1e21c5d83",
+  "method": "squash",
+  "match_head_commit_used": true
+}

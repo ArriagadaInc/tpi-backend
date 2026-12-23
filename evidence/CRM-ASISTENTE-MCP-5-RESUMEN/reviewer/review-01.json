@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-ASISTENTE-MCP-5-RESUMEN",
+  "created_at": "2026-12-23T18:32:31Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612231829-reviewer-supb69749",
+  "reviewed_sha": "efb01adc7017950fc4c879fb65e46010cdd9a51d",
+  "reviewed_tree": "e56d024aae49a38f23666bce7768372c5edf4b87",
+  "pr_number": 236,
+  "ci": {
+    "run_id": 51404503579,
+    "head_sha": "efb01adc7017950fc4c879fb65e46010cdd9a51d",
+    "conclusion": "success",
+    "checks": {
+      "Lint & Format": "pass",
+      "Tests": "pass",
+      "Security Audit": "pass",
+      "Secret Scan": "pass",
+      "Docker Build": "pass",
+      "Release Tooling Validation": "pass"
+    }
+  },
+  "decision": "APPROVED",
+  "checks": [
+    {
+      "name": "AC-1: deployment/aws/docker-compose.domainlocked.yml:112 image mcp tpi-dev-mcp@sha256:420855b4... (unica linea cambiada del compose; mismo repositorio, sin etiqueta)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: tests/unit/test_domain_locked_bundle.py:19-26 MCP_IMAGE y EXPECTED_BUNDLE_SHA256=650697d8...; deployment/build_eb_ecr_bundle.py sin cambios; test de reproducibilidad del bundle verde local y en CI",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/web/templates/asistente_widget.html:36 primer chip con texto y data-question 'Estado actual de la cartera'; lineas 37-39 conservan los tres chips; sin style ni script en linea; prueba tests/unit/test_assistant_web.py::test_widget_primer_chip_estado_actual_de_la_cartera (orden verificado)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3(a): app/services/assistant/orchestrator.py:50-59 _SYSTEM_PROMPT_CARTERA usa estado_actual_de_la_cartera si existe; anexado en _build_system_prompt:131",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3(b): orchestrator.py:50-59 excepcion de longitud solo para el resumen, hasta 15 lineas en texto plano con sin asignar/espera, atraso promedio y estancados, asesores sin gestion (estancados, sin primer seguimiento, sin notas en 7 dias), reuniones pendientes y sin cerrar",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3(c): orchestrator.py:50-59 nunca completa con ceros ni inventa; usa otra herramienta, combina o dice que no lo tiene",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3 reglas conservadas: _SYSTEM_PROMPT_BASE (texto plano, 2 a 4 lineas, solo datos de herramientas) y _SYSTEM_PROMPT_OCULTO sin cambios; modo demo condicional cubierto por tests/unit/test_assistant_orchestrator.py:250-290; prueba nueva test_system_prompt_incluye_reglas_de_resumen_de_cartera",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: CI run 51404503579 en el SHA exacto: Tests (cobertura >=85), Lint & Format (ruff/black/mypy), Security Audit, Secret Scan, Docker Build, Release Tooling Validation en verde; BASELINE de test_quality_gates.py sin cambios; CHANGELOG.md y docs/BITACORA.md actualizados",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: criterio humano en AWS DEV tras despliegue; el codigo del repositorio que lo soporta (chip, prompt, imagen mcp v4) existe; la herramienta y cifras dependen de la imagen MCP v4 construida fuera del repositorio (soporte de codigo verificado; la aceptacion queda pendiente del humano)",
+      "result": "PASS"
+    },
+    {
+      "name": "Alcance clase C: diff solo en 8 archivos declarados; sin Dockerfile, compose raiz/ECR, IAM, .github, .ebextensions, Caddy, requirements, pyproject, scripts/sql ni app/auth",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad/PII: TPI_MCP_MOSTRAR_NOMBRES sigue '0' (compose:128); sin secretos ni datos de clientes; RBAC/CSRF/cliente MCP sin cambios",
+      "result": "PASS"
+    },
+    {
+      "name": "Verificacion local del reviewer: 53 pruebas (orquestador, web, bundle, quality gates) verdes con --no-cov; ruff y black limpios en archivos tocados",
+      "result": "PASS"
+    },
+    {
+      "name": "Base del PR: merge-base == origin/main a64e109",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "info",
+      "file": "tests/unit/test_assistant_orchestrator.py",
+      "summary": "La prueba de AC-3 verifica presencia de frases del prompt, no el comportamiento del modelo; la exactitud de las cifras (AC-5) depende de la imagen MCP v4 externa y se valida solo en la aceptacion humana.",
+      "required_action": "Ninguna; validar en AC-5."
+    },
+    {
+      "id": "R2",
+      "severity": "info",
+      "file": "deployment/aws/docker-compose.domainlocked.yml",
+      "summary": "El digest tpi-dev-mcp v4 no es verificable por agentes (aws_guard no admite tpi-dev-mcp); su existencia en ECR y su scan quedan bajo responsabilidad humana segun la tarea.",
+      "required_action": "Ninguna en revision; el Deployer debe comprobar salud del contenedor mcp tras el cutover."
+    }
+  ],
+  "risks": [
+    "Prompt mas largo y lista de herramientas mayor (~38.400 caracteres): algo mas de costo y latencia por pregunta.",
+    "Imagen mcp construida fuera del repositorio: rollback de version al LKG si el contenedor falla."
+  ]
+}
