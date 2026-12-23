@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-ASISTENTE-MCP-5-RESUMEN",
+  "created_at": "2026-12-23T19:13:20Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612231909-reviewer-sup2bf61e",
+  "release_sha": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+  "reviewed_tree": "e56d024aae49a38f23666bce7768372c5edf4b87",
+  "release_tree": "e56d024aae49a38f23666bce7768372c5edf4b87",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree: git rev-parse 6c5d53f^{tree} = e56d024a = reviewed_tree de review-01 y release_tree de merge-01",
+      "result": "PASS"
+    },
+    {
+      "name": "release_sha_on_main: tras git fetch origin main, origin/main = 6c5d53f (squash de PR #236 sobre a64e109); merge-base --is-ancestor OK",
+      "result": "PASS"
+    },
+    {
+      "name": "publish_run_success_for_release_sha: gh run view 51408891918 conclusion success, headSha 6c5d53f",
+      "result": "PASS"
+    },
+    {
+      "name": "digests_exist_and_immutable: ecr describe-images app sha256:5f1a8600... y caddy sha256:a98e2095... ACTIVE con tag = release_sha; describe-repositories tpi-dev-app y tpi-dev-caddy imageTagMutability IMMUTABLE, scanOnPush true; referencias por digest en el compose",
+      "result": "PASS"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero: describe-image-scan-findings app y caddy COMPLETE, findings vacio, findingSeverityCounts vacio",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match: reconstruccion independiente con build_domain_locked_bundle, plantilla y constructor del worktree de revision efb01ad (arbol e56d024a; git diff --quiet contra 6c5d53f = 0); sha256 9f57e2e4...795e, 7035 bytes, base64 n1fi5OMh...eV4= = candidate",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain: zip con solo docker-compose.yml; sin build; sin genialabs.cl; servicios api, backoffice, caddy, mcp; app x2, caddy x1, mcp tpi-dev-mcp@sha256:420855b4... (AC-1); un solo bloque ports (caddy 80/443); mcp network_mode service:backoffice y TPI_MCP_MOSTRAR_NOMBRES 0",
+      "result": "PASS"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle: head-object ChecksumSHA256 n1fi5OMh...eV4= = base64 del sha256 reconstruido, FULL_OBJECT, 7035 bytes, SSE AES256",
+      "result": "PASS"
+    },
+    {
+      "name": "application_version_source_bundle_matches: describe-application-versions h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1: SourceBundle bucket/key = s3 del candidate, UNPROCESSED",
+      "result": "PASS"
+    },
+    {
+      "name": "identity_chain_complete: 6c5d53f -> app 5f1a8600 / caddy a98e2095 (+ mcp 420855b4 fijo en plantilla) -> bundle 9f57e2e4 -> key .../9f57e2e4...zip -> AV h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version: describe-environments tpi-backoffice-dev-green VersionLabel h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1, Ready/Green/Ok, sin operacion abortable (= lkg del candidate)",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_application_version_usable: AV del LKG existe (UNPROCESSED) y su bundle en S3 esta intacto (ChecksumSHA256 SN/J+DT0...ikQ= = bundle_sha256 48dfc9f8 del LKG, 7035 bytes)",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr: app sha256:3f5d5fcf... y caddy sha256:68842a57... ACTIVE (tag 50ef89e, con pull registrado); la imagen mcp del LKG (488e4cd7...) no es consultable por agentes por restriccion de la tarea y esta en ejecucion en el environment sano (ver C2)",
+      "result": "PASS"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence: inspeccion estructural de la plantilla del release: las variables sensibles solo como referencias ${...} sin valores literales; literales solo de dominio, bucket de adjuntos, zona y usuario de solo lectura del mcp (no secretos); candidate-01, merge-01 y esta evidencia sin valores sensibles ni URLs prefirmadas; no se leyeron archivos de credenciales",
+      "result": "PASS"
+    },
+    {
+      "name": "smoke_plan_present: 14 pasos (HTTPS publico, login, catalogs, auth en /leads y /asistente/estado, estaticos incl. asistente.js, sin redireccion a dominio legado, /internal/mcp-demo 404, /mcp no expuesto, cadena de identidad, salud del contenedor mcp, conteos de logs, AC-5 humano)",
+      "result": "PASS"
+    },
+    {
+      "name": "cutover_is_version_label_only: unico comando update-environment con --environment-name y --version-label; sin --option-settings, template, platform ni tier",
+      "result": "PASS"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist: update-environment esta en aws.modes.cutover (DEPLOYING, deployer) y rollback (ROLLING_BACK, deployer); ningun flag de global_deny_flags",
+      "result": "PASS"
+    },
+    {
+      "name": "single_promotion_no_retries: un comando de promocion; espera por describe-environments cada 30 s max 30 min sin reintentos",
+      "result": "PASS"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt: rollback version-only a h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1, max_attempts 1, condicionado a las 7 condiciones de rollback_authorization",
+      "result": "PASS"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan: sin IAM, Route53, secretos, migraciones ni propiedades de entorno nuevas",
+      "result": "PASS"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log: plan usa aws_guard (salidas minimizadas); logs solo por conteos",
+      "result": "PASS"
+    },
+    {
+      "name": "residue_classification_by_phase: S3 con --if-none-match y AV con --no-process (content-addressed, no se borran); environment en transicion gobernado por espera y rollback_authorization",
+      "result": "PASS"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback: rollback_plan.conditions excluye defecto puramente funcional (not_purely_functional_defect)",
+      "result": "PASS"
+    },
+    {
+      "name": "Sin dry-run: en CANDIDATE_REVIEW no se invoco update-environment (modo candidate_read); el plan se verifico por inspeccion contra harness/policies.yaml",
+      "result": "PASS"
+    },
+    {
+      "name": "Clase C acotada: el merge de clase C fue resuelto por el humano (approvals/resolution-01.json, BLOCKED_HUMAN -> PREPARING_DEPLOYMENT); en deployment/ solo difiere la linea image de mcp de la plantilla respecto del checkout atrasado",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "deployment/aws/docker-compose.domainlocked.yml",
+      "summary": "El checkout local de la raiz de control esta en a64e109, atrasado respecto de origin/main (6c5d53f); git diff --quiet contra el release falla en la raiz (solo la linea image de mcp). La reconstruccion se hizo con el worktree de revision efb01ad, cuyo arbol e56d024a es identico al del release y cuyo git diff --quiet contra 6c5d53f da 0.",
+      "required_action": "Ninguna; el Deployer debe seguir usando la plantilla del release."
+    },
+    {
+      "id": "C2",
+      "severity": "minor",
+      "file": "deployment/aws/docker-compose.domainlocked.yml:112",
+      "summary": "La imagen tpi-dev-mcp@sha256:420855b4... (candidato) y la 488e4cd7... (LKG) no fueron verificadas en ECR (existencia, scan, pull) por restriccion explicita de la tarea; las publico el humano fuera del repositorio. Si el pull fallara, el despliegue fallaria y aplica rollback version-only al LKG, cuyo contenedor mcp esta en ejecucion en el environment sano.",
+      "required_action": "Deployer: vigilar en VERIFYING los eventos de EB por fallos de pull/arranque del contenedor mcp (paso container_health del smoke). Humano: considerar la imagen mcp como parte del Human Gate."
+    }
+  ],
+  "risks": [
+    "Imagen mcp externa no verificada por agentes (C2); mitigado por rollback version-only al LKG sano.",
+    "Descripciones de herramientas mas largas (de ~32.800 a ~38.400 caracteres): algo mas de costo y demora por pregunta del asistente; un defecto funcional no autoriza rollback."
+  ]
+}

@@ -1,0 +1,87 @@
+schema_version: 1
+task:
+  id: CRM-ASISTENTE-MCP-5-RESUMEN
+  title: 'Asistente TPI: estado actual de la cartera, servidor MCP v4 y respuestas sin datos inventados'
+  objective: Que un Socio o Coordinador obtenga con un boton el estado actual de la cartera desde el punto
+    de vista ejecutivo, que el asistente responda el desglose por estado de un asesor y quien tiene mas
+    citas agendadas, y que nunca presente como cero un dato que no obtuvo.
+  source:
+    type: story
+    ref: Pedido del humano el 2026-12-23 (preguntas que el asistente no respondio y resumen ejecutivo
+      de la cartera)
+  change_class: C
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: En deployment/aws/docker-compose.domainlocked.yml, en la linea image del servicio mcp,
+      el digest sha256:488e4cd70029b471cebbc5a3a94158ed65308f4a08f7ed613bb6371b36fef8be cambia por sha256:420855b4860e833996c5da06c7d48ca0152dea82ef5d118de6dd969bf4fc993b
+      (mismo repositorio tpi-dev-mcp, sin etiqueta). No cambia nada mas en el compose. En tests/unit/test_domain_locked_bundle.py
+      se actualizan esa imagen y EXPECTED_BUNDLE_SHA256. deployment/build_eb_ecr_bundle.py no cambia y
+      el paquete sigue siendo reproducible.
+    verification: automated
+  - id: AC-2
+    description: En app/web/templates/asistente_widget.html se agrega, como primer boton sugerido, uno
+      con texto y data-question «Estado actual de la cartera». Los tres actuales se conservan. Sin estilos
+      ni scripts en linea. Con prueba del widget.
+    verification: automated
+  - id: AC-3
+    description: 'El mensaje de sistema de app/services/assistant/orchestrator.py agrega estas reglas:
+      (a) si piden el estado actual de la cartera o un resumen ejecutivo y existe la herramienta estado_actual_de_la_cartera,
+      la usa; (b) para ese resumen, y solo para el, no rige el maximo de 2 a 4 lineas: hasta 15 lineas
+      cortas en texto plano con los casos sin asignar y cuanto llevan esperando, el atraso promedio en
+      dias sin movimiento y los estancados, los asesores con cartera asignada y sin gestion (estancados,
+      sin primer seguimiento, sin notas en 7 dias) y las reuniones pendientes y sin cerrar; (c) nunca
+      completa con ceros ni inventa un dato que ninguna herramienta devolvio: usa otra herramienta, combina
+      varias o dice que no lo tiene. Se conservan las reglas actuales (texto plano, solo datos de las
+      herramientas, nombres ocultos, id_lead completo) y el modo demo sigue funcionando. Con pruebas del
+      orquestador.'
+    verification: automated
+  - id: AC-4
+    description: Suite completa verde con cobertura >= 85 %, ruff/black/mypy/bandit sin fallas, sin crecer
+      el BASELINE de tests/unit/test_quality_gates.py, y CHANGELOG.md y docs/BITACORA.md actualizados.
+    verification: automated
+  - id: AC-5
+    description: 'En AWS DEV despues del despliegue, como Socio o Coordinador y sin cambiar propiedades:
+      (a) el boton «Estado actual de la cartera» responde un resumen con casos sin asignar, atraso promedio,
+      asesores con cartera sin gestion y reuniones, sin nombres de clientes; sus cifras cuentan la cartera
+      activa (sin cerrados ni perdidos) y cuadran con /leads; (b) «desglosame la cartera por estado de
+      <un asesor>» coincide con /leads filtrado por ese asesor; (c) «¿que asesor tiene mas citas agendadas?»
+      coincide con las citas futuras de /agenda; (d) los enlaces «Ver lead …» siguen abriendo la ficha,
+      los botones sugeridos se ven completos en el celular y no hay errores 5xx.'
+    verification: human
+  constraints:
+  - 'change_class C acotada: en deployment/** tocar solo la linea image del servicio mcp en aws/docker-compose.domainlocked.yml.
+    No tocar Dockerfile, docker-compose.yml, docker-compose.ecr.yml, deployment/iam/**, .github/**, .ebextensions/**,
+    Caddy, requirements/**, pyproject.toml, scripts/sql/** ni app/auth/**.'
+  - La imagen tpi-dev-mcp se construyo fuera de este repositorio y ya esta en ECR, con el mismo permiso
+    de descarga de antes. Los agentes NO consultan con AWS el repositorio tpi-dev-mcp (aws_guard solo
+    admite tpi-dev-app y tpi-dev-caddy y el intento terminaria en STOP) ni la reconstruyen.
+  - No cambiar el protocolo del cliente MCP, RBAC, CSRF, los enlaces a la ficha ni las propiedades de
+    entorno. El contenedor mcp sigue con TPI_MCP_MOSTRAR_NOMBRES "0".
+  - 'Ningun secreto ni dato real de clientes en repositorio, pruebas, evidencia o registros: el repositorio
+    es publico. Los agentes no tocan IAM ni usan --option-settings.'
+  - Armar el paquete con la plantilla del commit del release, no con la del checkout, y comprobar que
+    el docker-compose.yml del candidato tiene api, backoffice, caddy y mcp.
+  dependencies:
+  - CRM-ASISTENTE-MCP-4-ENLACES
+  risk:
+    level: medium
+    notes: 'Cambia la imagen del contenedor mcp y el mensaje de sistema. Las descripciones son mas largas:
+      la lista de herramientas que recibe el modelo pasa de unos 32.800 a 38.400 caracteres, con algo
+      mas de costo y demora por pregunta. Rollback de version al LKG.'
+  status: closed
+closure:
+  closed_at: '2026-12-23T21:55:19Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-ASISTENTE-MCP-5-RESUMEN
+  release:
+    release_sha: 6c5d53fb190bd3caec6fcfca521f0415896a66c9
+    pr_number: 236
+    application_version: h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1
+    bundle_sha256: 9f57e2e4e32144b308a9ee1bfe948b7dce1394187c38cbb97c0ecf4fe5b1795e
+    lkg: h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1
+    deployment: success
+    deployed_commit: 6c5d53fb190bd3caec6fcfca521f0415896a66c9
+    verification: PASS
+  rework_rounds: 0

@@ -22,6 +22,20 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+
+### 2026-12-23 - Harness: tarea CRM-ASISTENTE-MCP-5-RESUMEN cerrada (DONE)
+
+- Titulo: Asistente TPI: estado actual de la cartera, servidor MCP v4 y respuestas sin datos inventados
+- Evidencia: `evidence/CRM-ASISTENTE-MCP-5-RESUMEN/` y `tasks/completed/CRM-ASISTENTE-MCP-5-RESUMEN.yaml`.
+- release_sha: `6c5d53fb190bd3caec6fcfca521f0415896a66c9`
+- pr_number: `236`
+- application_version: `h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1`
+- bundle_sha256: `9f57e2e4e32144b308a9ee1bfe948b7dce1394187c38cbb97c0ecf4fe5b1795e`
+- lkg: `h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `6c5d53fb190bd3caec6fcfca521f0415896a66c9`
+- verification: `PASS`
+
 ### 2026-12-23 - CRM-ASISTENTE-MCP-5-RESUMEN: estado actual de la cartera, servidor MCP v4 y respuestas sin datos inventados
 
 - Qué se hizo: (1) subir el contenedor MCP al servidor v4 cambiando solo el digest de la línea `image` del

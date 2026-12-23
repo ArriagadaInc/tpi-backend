@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-ASISTENTE-MCP-5-RESUMEN",
+  "created_at": "2026-12-23T19:30:41Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612231922-deployer-sup5991b4",
+  "approved_commit": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+  "deployed_commit": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+  "result": "PASS",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/ -> 200, TLS por defecto con cliente Python independiente (urllib, sin seguir redirects)"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "detail": "GET https://backoffice.dev.tupensioninteligente.cl/login -> 200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/api/v1/catalogs -> 200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "detail": "GET /leads sin sesion -> 307 hacia /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "detail": "GET /static/css/app.css -> 200"
+    },
+    {
+      "name": "static_assistant_js",
+      "result": "PASS",
+      "detail": "GET /static/js/asistente.js -> 200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "detail": "Ninguna respuesta del smoke redirigio a genialabs.cl (el unico redirect observado fue /leads -> /login)"
+    },
+    {
+      "name": "internal_mcp_demo_blocked",
+      "result": "PASS",
+      "detail": "POST https://backoffice.dev.tupensioninteligente.cl/internal/mcp-demo -> 404 (bloqueo de Caddy /internal/*)"
+    },
+    {
+      "name": "mcp_not_exposed",
+      "result": "PASS",
+      "detail": "GET https://backoffice.dev.tupensioninteligente.cl/mcp -> 404 y GET https://dev.tupensioninteligente.cl/mcp -> 404; sin 200 ni 5xx. El compose del bundle no publica ports para mcp."
+    },
+    {
+      "name": "assistant_requires_auth",
+      "result": "PASS",
+      "detail": "GET /asistente/estado sin sesion -> 401 (fail-closed, sin 200 ni 5xx)"
+    },
+    {
+      "name": "runtime_identity_chain",
+      "result": "PASS",
+      "detail": "VersionLabel observada h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1 -> AV SourceBundle S3Key == key aprobada -> head-object ChecksumSHA256 n1fi5OMhRLMIqe4b/pSLfc4TlBh8OMu5fA7PT+WxeV4= == bundle aprobado -> digests del bundle (app 5f1a8600, caddy a98e2095, mcp 420855b4) fijados en el compose inmutable verificado en candidate y candidate_review"
+    },
+    {
+      "name": "container_health",
+      "result": "PASS",
+      "detail": "Eventos EB: Instance deployment completed successfully, Environment update completed successfully, health Info -> Ok a las 19:25:53Z, sin fallo de pull de imagen ni de arranque de contenedor; Ready/Green/Ok. El contenedor mcp (imagen 420855b4) no es consultable por agentes; su arranque queda respaldado por la salud Ok del environment y se confirma funcionalmente en AC-5 por el humano."
+    },
+    {
+      "name": "environment_state",
+      "result": "PASS",
+      "detail": "Ready/Green/Ok con la VersionLabel aprobada en lecturas repetidas, la ultima posterior al escaneo de logs; sin AccessDenied, abort ni rollback"
+    },
+    {
+      "name": "log_counts",
+      "result": "PASS",
+      "detail": "Ventana desde 2026-12-23T19:23:53Z (inicio del update): 8 indicadores = 0 y Traceback = 0 en stdouterr.log del environment (solo conteos); log_scan classify: strong_matches 0, classification_required false"
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Linea image del servicio mcp con el digest nuevo 420855b4..., revisada en review-01 y candidate_review-01; el bundle desplegado (sha256 9f57e2e4...) contiene api, backoffice, caddy y mcp, reproducible y reconstruido de forma independiente por el Reviewer."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Boton «Estado actual de la cartera» del widget cubierto por pruebas del CI verde y revisado en review-01."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Reglas del mensaje de sistema del orquestador cubiertas por pruebas del CI verde y revisadas en review-01."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "CI run 51404503579 verde en el SHA revisado (tests con cobertura >=85, lint/format/mypy, security audit, secret scan, docker build), BASELINE sin cambios, CHANGELOG y BITACORA actualizados; verificado por el Reviewer en review-01; el release 6c5d53f tiene el mismo arbol revisado."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Parte automatizada verificada: smoke PASS, sin 5xx ni Traceback, asistente fail-closed 401 sin sesion, /mcp no expuesto (404). Pendiente de aceptacion humana, como Socio o Coordinador y sin cambiar propiedades: (a) el boton «Estado actual de la cartera» responde un resumen con casos sin asignar, atraso promedio, asesores con cartera sin gestion y reuniones, sin nombres de clientes, con cifras de la cartera activa que cuadran con /leads; (b) «desglosame la cartera por estado de <un asesor>» coincide con /leads filtrado por ese asesor; (c) «¿que asesor tiene mas citas agendadas?» coincide con las citas futuras de /agenda; (d) los enlaces «Ver lead ...» siguen abriendo la ficha, los botones sugeridos se ven completos en el celular y no hay errores 5xx. El humano ejecuta approve.py accept --decision accept --criteria AC-5."
+    }
+  ],
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "weak_matches": {},
+    "classification_required": false,
+    "traceback_count": 0,
+    "window_start": "2026-12-23T19:23:53Z",
+    "log_group_stream": "stdouterr.log del environment tpi-backoffice-dev-green"
+  },
+  "failure_class": null
+}

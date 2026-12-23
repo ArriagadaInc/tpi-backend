@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "kind": "candidate",
+  "task_id": "CRM-ASISTENTE-MCP-5-RESUMEN",
+  "created_at": "2026-12-23T18:54:12Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612231836-deployer-sup837994",
+  "release_sha": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "environment": "tpi-backoffice-dev-green",
+  "publish_run": {
+    "run_id": 51408891918,
+    "conclusion": "success",
+    "status": "completed",
+    "head_sha": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+    "source_sha": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+    "workflow": "Publish immutable DEV images to ECR",
+    "url": "https://github.com/ArriagadaInc/tpi-backend/actions/runs/51408891918",
+    "event": "workflow_dispatch",
+    "artifact": {
+      "name": "tpi-dev-ecr-6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+      "manifest_runtime_git_sha": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+      "generated_at": "2026-12-23T18:49:25Z"
+    },
+    "note": "Unico run de publish para el release SHA, lanzado por esta sesion con workflow_dispatch desde main (no existia run previo para 6c5d53f). Verificado: headSha == release_sha, manifest runtime_git_sha == release_sha, todos los jobs (autorizacion, tests, secret scan, security audit, lint, docker build, publish) con success; scan COMPLETE sin hallazgos en ambas imagenes (describe-image-scan-findings, findingSeverityCounts vacio) y ambas con el tag del release SHA (describe-images). El desplegable es el bundle domain-locked construido localmente con los digests del manifest del run y la plantilla del commit del release (git show 6c5d53f:deployment/aws/docker-compose.domainlocked.yml). El zip del artifact de CI no se usa (su bundle_sha256 24cc82bf... es de otra plantilla)."
+  },
+  "images": {
+    "app": {
+      "repository": "tpi-dev-app",
+      "digest": "sha256:5f1a86004754baa1c55c04813bffda94ec379cb869eda4b7ba5b0deeb9b63685",
+      "tag": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+      "scan": {
+        "status": "COMPLETE",
+        "completed_at": "2026-12-23T18:49:04Z",
+        "critical": 0,
+        "high": 0
+      }
+    },
+    "caddy": {
+      "repository": "tpi-dev-caddy",
+      "digest": "sha256:a98e2095c997fb3b66f644c811d8d0649981aeefe9ba9a2c6255e19d7d22aa66",
+      "tag": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+      "scan": {
+        "status": "COMPLETE",
+        "completed_at": "2026-12-23T18:49:09Z",
+        "critical": 0,
+        "high": 0
+      }
+    }
+  },
+  "bundle": {
+    "sha256": "9f57e2e4e32144b308a9ee1bfe948b7dce1394187c38cbb97c0ecf4fe5b1795e",
+    "checksum_sha256_b64": "n1fi5OMhRLMIqe4b/pSLfc4TlBh8OMu5fA7PT+WxeV4=",
+    "artifact_type": "domain-locked",
+    "reproducible": true,
+    "size_bytes": 7035,
+    "entries": [
+      "docker-compose.yml"
+    ],
+    "path": ".harness-release/h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1.zip",
+    "builder_manifest": ".harness-release/h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1.manifest.json",
+    "runtime_git_sha": "6c5d53fb190bd3caec6fcfca521f0415896a66c9",
+    "mcp_image_note": "El compose del bundle incluye una tercera imagen, tpi-dev-mcp@sha256:420855b4860e833996c5da06c7d48ca0152dea82ef5d118de6dd969bf4fc993b (AC-1; antes 488e4cd70029...), fijada por digest en la plantilla del commit del release. Fue construida fuera de este repositorio y publicada en ECR por el humano. Por restriccion de la tarea los agentes no la consultan en AWS (aws_guard solo admite tpi-dev-app y tpi-dev-caddy) ni la reconstruyen: su presencia, su scan y la politica de pull NO fueron verificados por el Deployer y son parte del riesgo del despliegue (si el pull fallara: deploy fallido y rollback de version al LKG). Por eso no figura en images (el esquema exige scan por imagen).",
+    "reverification": "Segunda construccion independiente con los mismos digests y la misma plantilla (verify-6c5d53f.zip): sha256 identico 9f57e2e4.... Plantilla tomada con git show del commit del release; git diff entre el checkout y el release SHA en deployment/ solo muestra la linea image de mcp de la plantilla (deployment/build_eb_ecr_bundle.py no difiere). Contenido verificado del docker-compose.yml del bundle (unico entry): servicios api, backoffice, caddy y mcp; api/backoffice con tpi-dev-app por digest 5f1a8600..., caddy con tpi-dev-caddy por digest a98e2095..., mcp con tpi-dev-mcp por digest 420855b4...; mcp con network_mode service:backoffice y TPI_MCP_MOSTRAR_NOMBRES 0; sin ports en mcp (el unico ports es el de caddy); sin referencias a genialabs.cl. origin/main == release SHA; arbol del release e56d024a == arbol revisado."
+  },
+  "s3": {
+    "bucket": "elasticbeanstalk-us-east-2-821656895812",
+    "key": "tpi-backoffice/dev-releases/h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1/9f57e2e4e32144b308a9ee1bfe948b7dce1394187c38cbb97c0ecf4fe5b1795e.zip",
+    "checksum_sha256": "n1fi5OMhRLMIqe4b/pSLfc4TlBh8OMu5fA7PT+WxeV4=",
+    "checksum_type": "FULL_OBJECT",
+    "version_id": null,
+    "content_length": 7035,
+    "etag": "429f5f843222dbd4fa2a885fa44c9a4d",
+    "server_side_encryption": "AES256",
+    "if_none_match": "*",
+    "key_absent_before_put": true,
+    "absence_check": "describe-application-versions previo devolvio lista vacia para el label; put-object con --if-none-match * (key nueva, content-addressed) aceptado.",
+    "post_put_head_object": "ChecksumSHA256 n1fi5OMhRLMIqe4b/pSLfc4TlBh8OMu5fA7PT+WxeV4= (== base64 del sha256 del bundle local), ContentLength 7035, FULL_OBJECT."
+  },
+  "application_version": {
+    "label": "h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1",
+    "status": "UNPROCESSED",
+    "created_at": "2026-12-23T18:52:10Z",
+    "flags": "--no-process --no-auto-create-application",
+    "label_absent_before_create": true,
+    "source_bundle": {
+      "bucket": "elasticbeanstalk-us-east-2-821656895812",
+      "key": "tpi-backoffice/dev-releases/h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1/9f57e2e4e32144b308a9ee1bfe948b7dce1394187c38cbb97c0ecf4fe5b1795e.zip"
+    },
+    "source_bundle_matches_s3": true
+  },
+  "environment_observed": {
+    "version_label": "h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-23T16:14:57Z",
+    "platform": "64bit Amazon Linux 2023 v4.13.6 running Docker",
+    "caller_account": "821656895812",
+    "note": "Observado al inicio del preflight (2026-12-23). CodePipeline tpi-backoffice-dev-promotion: transicion inbound de Promote sigue deshabilitada (disabledReason H3.3 baseline retry finished; re-blocked)."
+  },
+  "lkg": {
+    "version_label": "h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1",
+    "status": "UNPROCESSED",
+    "release_sha": "50ef89ef38ef026cfe30cb1e371649a3236443ff",
+    "images": [
+      {
+        "repository": "tpi-dev-app",
+        "digest": "sha256:3f5d5fcf9c5d7b9a8fbf4ec19c45e2ee572325017131c0ea440dd33ed9e81a3c",
+        "present": true
+      },
+      {
+        "repository": "tpi-dev-caddy",
+        "digest": "sha256:68842a57e02f1832a9f2993da726843f127a34aceb11ee5202deb7c5dda85719",
+        "present": true
+      }
+    ],
+    "option_settings_required": false,
+    "source_bundle": {
+      "bucket": "elasticbeanstalk-us-east-2-821656895812",
+      "key": "tpi-backoffice/dev-releases/h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1/48dfc9f834f4cd2c773d67284c361a24ab75649db0105e713cb1818aabaa8a44.zip",
+      "checksum_sha256": "SN/J+DT0zSx3PWcoTDYaJKt1ZJ2wEF5xPLGBiquqikQ=",
+      "bundle_sha256": "48dfc9f834f4cd2c773d67284c361a24ab75649db0105e713cb1818aabaa8a44",
+      "content_length": 7035
+    },
+    "digests_source": "digests del candidate de CRM-ASISTENTE-MCP-4-ENLACES (evidence/CRM-ASISTENTE-MCP-4-ENLACES/deployment/candidate-01.json); re-verificados en esta sesion: ECR describe-images (ACTIVE, app y caddy), AV SourceBundle (describe-application-versions, UNPROCESSED) y S3 head-object (ChecksumSHA256 coincide con el bundle_sha256 del LKG). La imagen mcp del LKG (488e4cd7...) no es consultable por agentes (restriccion de la tarea) y no figura aqui.",
+    "selected_by": "observacion de describe-environments en el preflight (no por timestamp ni por documento)"
+  },
+  "smoke_plan": [
+    {
+      "name": "public_https",
+      "method": "GET",
+      "url": "https://dev.tupensioninteligente.cl/",
+      "expect_status": 200
+    },
+    {
+      "name": "backoffice_login",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/login",
+      "expect_status": 200
+    },
+    {
+      "name": "api_catalogs",
+      "method": "GET",
+      "url": "https://dev.tupensioninteligente.cl/api/v1/catalogs",
+      "expect_status": 200
+    },
+    {
+      "name": "leads_requires_auth",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/leads",
+      "expect": "redirect a /login o 401/403"
+    },
+    {
+      "name": "static_css",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/static/css/app.css",
+      "expect_status": 200
+    },
+    {
+      "name": "static_assistant_js",
+      "method": "GET",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/static/js/asistente.js",
+      "expect_status": 200,
+      "note": "El JS del asistente es estatico (sin sesion) y debe servirse."
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "check": "ninguna respuesta redirige a genialabs.cl"
+    },
+    {
+      "name": "internal_mcp_demo_blocked",
+      "method": "POST",
+      "url": "https://backoffice.dev.tupensioninteligente.cl/internal/mcp-demo",
+      "expect_status": 404,
+      "note": "El bloqueo de Caddy para /internal/* debe seguir respondiendo 404 desde internet."
+    },
+    {
+      "name": "mcp_not_exposed",
+      "check": "El servidor MCP escucha solo en loopback del backoffice: desde Internet, https://backoffice.dev.tupensioninteligente.cl/mcp y https://dev.tupensioninteligente.cl/mcp no deben devolver 200 ni 5xx (404/redirect/401). Sin ports publicados para mcp en el compose."
+    },
+    {
+      "name": "assistant_requires_auth",
+      "check": "Sin cuerpo ni credenciales: GET /asistente/estado sin sesion NO debe devolver 200 ni 5xx (307/401 hacia /login)."
+    },
+    {
+      "name": "runtime_identity_chain",
+      "check": "VersionLabel = h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1 -> AV SourceBundle = key S3 del candidate -> ChecksumSHA256 n1fi5OMhRLMIqe4b/pSLfc4TlBh8OMu5fA7PT+WxeV4= -> digests app 5f1a8600... / caddy a98e2095... (y mcp 420855b4... en el compose del bundle)"
+    },
+    {
+      "name": "container_health",
+      "check": "aws-observability: eventos de EB sin fallo de pull de imagen ni de arranque del contenedor mcp (la imagen mcp 420855b4... no la pudo verificar el Deployer); environment Ready/Green/Ok tras la espera."
+    },
+    {
+      "name": "log_counts",
+      "check": "aws-observability: solo conteos de indicadores de PII/variables sensibles y de errores en logs; ausencia de Traceback y de 5xx en api y backoffice. Riesgo conocido: posible falsa alarma del indicador fuerte de secretos por lineas de acceso de Caddy (HARNESS-LOGS-FALSOS-POSITIVOS-CADDY)."
+    },
+    {
+      "name": "human_AC-5",
+      "check": "Como Socio o Coordinador y sin cambiar propiedades: (a) el boton «Estado actual de la cartera» responde un resumen con casos sin asignar, atraso promedio, asesores con cartera sin gestion y reuniones, sin nombres de clientes; sus cifras cuentan la cartera activa (sin cerrados ni perdidos) y cuadran con /leads; (b) «desglosame la cartera por estado de <un asesor>» coincide con /leads filtrado por ese asesor; (c) «¿que asesor tiene mas citas agendadas?» coincide con las citas futuras de /agenda; (d) los enlaces «Ver lead ...» siguen abriendo la ficha, los botones sugeridos se ven completos en el celular y no hay errores 5xx. Blast radius: cambia la imagen del contenedor mcp y el mensaje de sistema del asistente; las descripciones de herramientas mas largas (de unos 32.800 a 38.400 caracteres) suben algo el costo y la demora por pregunta. Sin propiedades de entorno nuevas ni cambios de base."
+    }
+  ],
+  "deployment_plan": {
+    "commands": [
+      "python scripts/harness/aws_guard.py elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1"
+    ],
+    "type": "version-only",
+    "option_settings_used": false,
+    "environment_properties_required": [
+      "Ninguna: version-only; las propiedades de entorno ya definidas por el humano se conservan y no se agregan nuevas."
+    ],
+    "database_changes": "Ninguna: el Deployer no accede a la base; la tarea no incluye migraciones.",
+    "preconditions": [
+      "Human Gate aprobado para release_sha 6c5d53fb190bd3caec6fcfca521f0415896a66c9 y AV h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1.",
+      "Preflight inmediato antes del cutover: cuenta, region, environment Ready/Green/Ok con VersionLabel = LKG (h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1), sin update en curso, AV existe, digests del candidate y del LKG presentes en ECR."
+    ],
+    "wait": "describe-environments cada 30 s, maximo 30 min; describe-events --max-records 20; exito = VersionLabel exacta h3-crm-asistente-mcp-5-6c5d53f-domainlocked-r1 + Ready/Green/Ok."
+  },
+  "rollback_plan": {
+    "version_label": "h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1",
+    "commands": [
+      "python scripts/harness/aws_guard.py elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1"
+    ],
+    "max_attempts": 1,
+    "lkg_bundle_intact": true,
+    "database": "Sin cambios de base en esta tarea: el LKG es compatible con el esquema vigente.",
+    "conditions": "Un unico rollback version-only al LKG, solo si se cumplen las 7 condiciones de harness/policies.yaml rollback_authorization. Un defecto puramente funcional (p. ej. una respuesta del asistente) no autoriza rollback."
+  }
+}
