@@ -47,6 +47,17 @@ _SYSTEM_PROMPT_OCULTO = (
     "escribe siempre su id_lead completo y sin abreviar."
 )
 
+_SYSTEM_PROMPT_CARTERA = (
+    "Si te piden el estado actual de la cartera o un resumen ejecutivo de la cartera y dispones "
+    "de la herramienta «estado_actual_de_la_cartera», úsala para responder. Para ese resumen, y "
+    "solo para él, no rige el máximo de 2 a 4 líneas: puedes usar hasta 15 líneas cortas en texto "
+    "plano con los casos sin asignar y cuánto llevan esperando, el atraso promedio en días sin "
+    "movimiento y los estancados, los asesores con cartera asignada y sin gestión (estancados, sin "
+    "primer seguimiento, sin notas en 7 días) y las reuniones pendientes y sin cerrar. Nunca "
+    "completes con ceros ni inventes un dato que ninguna herramienta devolvió: usa otra "
+    "herramienta, combina varias o di que no lo tienes."
+)
+
 # Forma canonica de un id_lead (UUID con guiones) y limite de identificadores por
 # respuesta. Los identificadores se recogen de los resultados JSON de las herramientas
 # y se entregan sin nombres ni otros datos del lead (CRM-ASISTENTE-MCP-4-ENLACES, AC-3).
@@ -108,7 +119,7 @@ def _fecha_hoy_santiago() -> str:
 
 
 def _build_system_prompt(*, demo_enabled: bool) -> str:
-    """Prompt de sistema dinamico: fecha de hoy, aviso demo condicional y regla de «(oculto)»."""
+    """Prompt de sistema dinamico: fecha de hoy, aviso demo, regla de «(oculto)» y resumen de cartera."""
     fecha = (
         f"Hoy es {_fecha_hoy_santiago()} en Chile (zona America/Santiago). Usa esta fecha "
         "para interpretar referencias relativas como «el jueves» o «el 5 de enero»."
@@ -117,6 +128,7 @@ def _build_system_prompt(*, demo_enabled: bool) -> str:
     if demo_enabled:
         parts.append(_SYSTEM_PROMPT_DEMO)
     parts.append(_SYSTEM_PROMPT_OCULTO)
+    parts.append(_SYSTEM_PROMPT_CARTERA)
     return " ".join(parts)
 
 

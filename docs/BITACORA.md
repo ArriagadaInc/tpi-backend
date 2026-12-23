@@ -22,6 +22,32 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-23 - CRM-ASISTENTE-MCP-5-RESUMEN: estado actual de la cartera, servidor MCP v4 y respuestas sin datos inventados
+
+- Qué se hizo: (1) subir el contenedor MCP al servidor v4 cambiando solo el digest de la línea `image` del
+  servicio `mcp` en `deployment/aws/docker-compose.domainlocked.yml` (mismo repositorio `tpi-dev-mcp`, sin etiqueta)
+  a `sha256:420855b4860e833996c5da06c7d48ca0152dea82ef5d118de6dd969bf4fc993b`, sin tocar nada más del compose, y
+  actualizar `tests/unit/test_domain_locked_bundle.py` (MCP_IMAGE y EXPECTED_BUNDLE_SHA256); (2) agregar en
+  `app/web/templates/asistente_widget.html` el primer botón sugerido «Estado actual de la cartera» (texto y
+  `data-question`), conservando los tres chips anteriores y sin estilos ni scripts en línea; (3) ampliar el mensaje
+  de sistema en `app/services/assistant/orchestrator.py` para que ante «estado actual de la cartera» o «resumen
+  ejecutivo» use la herramienta `estado_actual_de_la_cartera` cuando exista, permita hasta 15 líneas cortas solo para
+  ese resumen (casos sin asignar y su espera, atraso promedio en días sin movimiento y estancados, asesores con
+  cartera sin gestión —estancados, sin primer seguimiento, sin notas en 7 días— y reuniones pendientes sin cerrar) y
+  nunca complete con ceros ni invente datos que ninguna herramienta devolvió, conservando las reglas actuales y el
+  modo demo.
+- Por qué: la QA pidió un resumen ejecutivo de la cartera con un botón, el desglose por estado de un asesor y saber
+  quién tiene más citas agendadas, sin que el asistente presente como cero datos que no obtuvo (respuestas honestas,
+  sin inventar).
+- Clase C acotada: en `deployment/**` solo la línea `image` del servicio `mcp`; sin tocar Dockerfile, compose
+  raíz/ECR, IAM, `.github/**`, `.ebextensions/**`, Caddy, `requirements/**`, `pyproject.toml`, `scripts/sql/**` ni
+  `app/auth/**`. Sin secretos ni propiedades de entorno nuevas; el contenedor `mcp` sigue con `TPI_MCP_MOSTRAR_NOMBRES "0"`.
+- Verificación humana (AC-5): queda para el humano en AWS DEV tras el despliegue: como Socio o Coordinador, comprobar
+  que el botón «Estado actual de la cartera» responde un resumen sin nombres de clientes cuyas cifras cuadran con
+  `/leads` (cartera activa), que el desglose por estado de un asesor coincide con `/leads` filtrado por ese asesor, que
+  «¿qué asesor tiene más citas agendadas?» coincide con las citas futuras de `/agenda`, y que los enlaces «Ver lead …»
+  siguen abriendo la ficha, los botones sugeridos se ven completos en el celular y no hay errores 5xx.
+
 ### 2026-12-23 - Harness: tarea CRM-ASISTENTE-MCP-4-ENLACES cerrada (DONE)
 
 - Titulo: Asistente TPI: enlaces a la ficha del lead, servidor MCP v3 y fecha de ingreso en la lista de leads
