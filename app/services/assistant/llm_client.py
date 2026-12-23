@@ -38,7 +38,15 @@ class DeepSeekClient:
         self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None
     ) -> dict[str, Any]:
         """Llama a ``/chat/completions`` y devuelve el payload JSON decodificado."""
-        payload: dict[str, Any] = {"model": self._model, "messages": messages, "temperature": 0.2}
+        payload: dict[str, Any] = {
+            "model": self._model,
+            "messages": messages,
+            "temperature": 0.2,
+            # deepseek-flash razona por defecto; al combinar razonamiento con tools el
+            # servidor exigiria devolver reasoning_content, que el orquestador descarta.
+            # Se desactiva el razonamiento para recibir solo content (CRM-ASISTENTE-MCP-3-BD-REAL).
+            "thinking": {"type": "disabled"},
+        }
         if tools:
             payload["tools"] = tools
         body = json.dumps(payload).encode("utf-8")

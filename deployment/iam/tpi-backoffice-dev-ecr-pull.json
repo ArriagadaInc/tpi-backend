@@ -17,7 +17,8 @@
       ],
       "Resource": [
         "arn:aws:ecr:us-east-2:821656895812:repository/tpi-dev-app",
-        "arn:aws:ecr:us-east-2:821656895812:repository/tpi-dev-caddy"
+        "arn:aws:ecr:us-east-2:821656895812:repository/tpi-dev-caddy",
+        "arn:aws:ecr:us-east-2:821656895812:repository/tpi-dev-mcp"
       ]
     }
   ]

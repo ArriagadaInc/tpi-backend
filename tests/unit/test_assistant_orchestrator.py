@@ -245,3 +245,46 @@ def test_sanitiza_respuesta_del_modelo_a_texto_plano() -> None:
     result = orchestrator.ask("¿Cómo va el embudo?")
 
     assert result["reply"] == "Resumen\nEl embudo está sano."
+
+
+def test_system_prompt_incluye_fecha_de_hoy_y_regla_de_oculto() -> None:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    llm = _FakeLlmTransport([_text_response("ok")])
+    orchestrator = AssistantOrchestrator(
+        _settings(), transport=_FakeMcpTransport(), llm_transport=llm
+    )
+
+    orchestrator.ask("¿qué reuniones hay hoy?")
+
+    system = llm.calls[0]["messages"][0]
+    assert system["role"] == "system"
+    content = system["content"]
+    assert "America/Santiago" in content
+    assert "(oculto)" in content
+    assert "id_lead" in content
+    dias = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+    assert any(f" {dia} " in content or content.startswith(dia) for dia in dias)
+    hoy = datetime.now(ZoneInfo("America/Santiago")).strftime("%d/%m/%Y")
+    assert hoy in content
+
+
+def test_system_prompt_demo_solo_cuando_demo_habilitado() -> None:
+    llm_demo = _FakeLlmTransport([_text_response("ok")])
+    AssistantOrchestrator(_settings(), transport=_FakeMcpTransport(), llm_transport=llm_demo).ask(
+        "hola"
+    )
+    content_demo = llm_demo.calls[0]["messages"][0]["content"]
+    assert "demostración" in content_demo
+    assert "(oculto)" in content_demo
+
+    llm_real = _FakeLlmTransport([_text_response("ok")])
+    AssistantOrchestrator(
+        _settings(ASSISTANT_DEMO_MCP_ENABLED=False),
+        transport=_FakeMcpTransport(),
+        llm_transport=llm_real,
+    ).ask("hola")
+    content_real = llm_real.calls[0]["messages"][0]["content"]
+    assert "demostración" not in content_real
+    assert "(oculto)" in content_real

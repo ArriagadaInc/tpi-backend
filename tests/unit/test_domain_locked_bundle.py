@@ -16,9 +16,13 @@ CADDY_IMAGE = (
     "821656895812.dkr.ecr.us-east-2.amazonaws.com/tpi-dev-caddy@"
     "sha256:30ace9145a21209f41799d345f4d6f641f0b882478fede76d0e19a575656aaaf"
 )
+MCP_IMAGE = (
+    "821656895812.dkr.ecr.us-east-2.amazonaws.com/tpi-dev-mcp@"
+    "sha256:66cbc2a19e0191aa96a4abc0b19cedbd9ba685197e5ced8bb28bf872ada27a51"
+)
 RUNTIME_SHA = "43101be7835088f93267bee85b0f11c8bc879867"
 EXPECTED_BUNDLE_SHA256 = (
-    "2e1ca2f2d93803ea5d4bfbc780cedad0e8c038dde54adc054bfd298d9e56449b"  # pragma: allowlist secret
+    "eec1ea6e9f47e3514072ef26f09d9ca586d2a32907b30d1c61a019916c227e02"  # pragma: allowlist secret
 )
 
 DOMAIN_LOCK = {
@@ -106,6 +110,24 @@ def test_domain_locked_bundle_enables_attachments_only_in_backoffice(tmp_path: P
     assert "ATTACHMENTS_BUCKET" not in api
     assert "${ATTACHMENTS_ENABLED" not in compose
     assert "${ATTACHMENTS_BUCKET" not in compose
+
+
+def test_domain_locked_bundle_has_readonly_mcp_service(tmp_path: Path) -> None:
+    _, _, compose = _build(tmp_path)
+
+    mcp = compose.split("  mcp:", 1)[1].split("volumes:", 1)[0]
+
+    # Servidor MCP de solo lectura junto al backoffice (loopback): imagen fijada por
+    # sha256, sin puertos publicados, comparte la red del backoffice y enmascara
+    # nombres por defecto (CRM-ASISTENTE-MCP-3-BD-REAL, AC-1/AC-2).
+    assert f"image: {MCP_IMAGE}" in mcp
+    assert 'network_mode: "service:backoffice"' in mcp
+    assert "ports:" not in mcp
+    assert "TPI_MCP_HTTP_HOST: 127.0.0.1" in mcp
+    assert "TPI_MCP_DB_USER: tpi_mcp_ro" in mcp
+    assert 'TPI_MCP_MOSTRAR_NOMBRES: "0"' in mcp
+    # No alcanzable desde Caddy: el servicio MCP no publica 80 ni 443.
+    assert "TPI_MCP_HTTP_HOST" not in compose.split("  caddy:", 1)[1].split("  mcp:", 1)[0]
 
 
 def test_domain_locked_bundle_forwards_assistant_vars_only_to_backoffice(
