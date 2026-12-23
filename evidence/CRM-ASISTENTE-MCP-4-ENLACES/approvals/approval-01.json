@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "approval",
+  "task_id": "CRM-ASISTENTE-MCP-4-ENLACES",
+  "created_at": "2026-12-23T16:11:46Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "approved_commit": "50ef89ef38ef026cfe30cb1e371649a3236443ff",
+  "app_digest": "sha256:3f5d5fcf9c5d7b9a8fbf4ec19c45e2ee572325017131c0ea440dd33ed9e81a3c",
+  "caddy_digest": "sha256:68842a57e02f1832a9f2993da726843f127a34aceb11ee5202deb7c5dda85719",
+  "bundle_sha256": "48dfc9f834f4cd2c773d67284c361a24ab75649db0105e713cb1818aabaa8a44",
+  "s3_key": "tpi-backoffice/dev-releases/h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1/48dfc9f834f4cd2c773d67284c361a24ab75649db0105e713cb1818aabaa8a44.zip",
+  "application_version": "h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "lkg_version_label": "h3-crm-asistente-mcp-3-967db5f-domainlocked-r1",
+  "candidate_evidence": {
+    "path": "evidence/CRM-ASISTENTE-MCP-4-ENLACES/deployment/candidate-01.json",
+    "sha256": "6575508ad77c4ec0a2a29bf7cce52ac279dd91a40cf2950d764a7a270c0cefab"
+  },
+  "rollback_authorization": {
+    "scope": "single_version_only_rollback_to_named_lkg",
+    "max_attempts": 1,
+    "lkg_version_label": "h3-crm-asistente-mcp-3-967db5f-domainlocked-r1",
+    "conditions": [
+      "update_environment_accepted",
+      "environment_degraded_inconsistent_or_not_expected_state",
+      "lkg_application_version_usable",
+      "lkg_images_present_in_ecr",
+      "no_option_settings_required",
+      "not_purely_functional_defect",
+      "no_previous_rollback_attempt"
+    ]
+  },
+  "decision": "approved"
+}

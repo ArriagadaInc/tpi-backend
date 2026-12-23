@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-ASISTENTE-MCP-4-ENLACES",
+  "created_at": "2026-12-23T15:45:57Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612231541-reviewer-supa18f2a",
+  "reviewed_sha": "2240cb7fc35a7d5ef90e832745179c592ea681dd",
+  "reviewed_tree": "90a5271197f86ee47ba404a43dfc2037fc9528d8",
+  "pr_number": 234,
+  "ci": {
+    "run_id": "51369210939",
+    "conclusion": "success",
+    "head_sha": "2240cb7fc35a7d5ef90e832745179c592ea681dd",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ],
+    "notes": "6/6 jobs PASS en el SHA exacto. Tests: 3217 passed, 17 skipped (todos de tests/harness msys), cobertura 91.84% >= 85; la nueva prueba de integracion test_fecha_ingreso_dirige_lista_filtros_y_exportacion PASSED con PostgreSQL. PR OPEN, MERGEABLE, base origin/main bd6dc26 (merge-base). Local en el worktree de revision: 114 pruebas de los archivos tocados + test_quality_gates PASS (--no-cov)."
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "minor",
+      "file": "app/web/static/js/asistente.js:47-77",
+      "summary": "La abreviacion de 8 caracteres se busca sin limites de palabra: tambien se enlaza si aparece dentro de una cadena hexadecimal mas larga o como inicio de un UUID parcial (p. ej. '11111111-2222' queda como enlace + '-2222'). Ademas solo se consumen los tres puntos ASCII '...'; la elipsis unicode '…' que suelen emitir los modelos queda como texto tras el enlace. El enlace sigue siendo correcto (id univoco recibido) y no hay riesgo de seguridad.",
+      "required_action": "Opcional (tarea posterior): anclar la abreviacion con limites (no precedida ni seguida de [0-9a-fA-F-]) y aceptar tambien '…'."
+    },
+    {
+      "id": "R2",
+      "severity": "minor",
+      "file": "tests/unit/test_assistant_web.py:354-370",
+      "summary": "Las pruebas del widget verifican la presencia de fragmentos de codigo, no el comportamiento: no ejercitan el enlace de la abreviacion, el caso de prefijo ambiguo (dos ids con el mismo inicio) ni el enlace a un id de una vuelta anterior. El codigo existe (buildLeadLinkRegex, leadIdForMatch, accumulateLeadIds) y la verificacion humana AC-6(c) cubre la experiencia.",
+      "required_action": "Opcional: prueba de comportamiento del widget (p. ej. con un DOM simulado) para abreviacion, ambiguedad y ids acumulados."
+    },
+    {
+      "id": "R3",
+      "severity": "minor",
+      "file": "app/web/static/css/app.css:6149-6157",
+      "summary": ".assistant-lead-link usa var(--accent) (#0d9488) sobre la burbuja --surface-soft (#eef4f7) en tema claro: contraste aprox. 3.4:1, bajo 4.5:1 para texto normal; el :hover en tema oscuro (--accent-strong #0f766e sobre #162032) queda en aprox. 3:1. El subrayado ayuda a distinguirlo, y el resto de la app usa var(--accent) para texto con frecuencia, pero los enlaces de fila usan --accent-strong.",
+      "required_action": "Opcional: usar --accent-strong en tema claro y --accent-text en tema oscuro; confirmar legibilidad en la aceptacion humana AC-6(c)."
+    },
+    {
+      "id": "R4",
+      "severity": "info",
+      "file": "tests/integration/test_crm_lite_board.py:350-360",
+      "summary": "La comprobacion de la exportacion en la prueba nueva usa las filas de get_crm_solicitudes_export con la normalizacion del servicio, no los bytes XLSX de export_leads_xlsx; la conversion a America/Santiago de la celda la cubren test_h3_3_6_xlsx_export_builder.py (test_timezone_aware_timestamp_converted_to_crm_local_naive). Cobertura combinada suficiente.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "R5",
+      "severity": "info",
+      "file": "app/services/assistant/orchestrator.py:59-90",
+      "summary": "lead_ids incluye todos los id_lead de los resultados de herramientas aunque la respuesta no los cite; el widget solo enlaza los que aparecen en el texto. Solo identificadores, sin PII. La prueba de exclusion de id_asesor/id_usuario usa valores no UUID; el codigo filtra por la clave id_lead, asi que el comportamiento es correcto.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: deployment/aws/docker-compose.domainlocked.yml:112 unico cambio del compose (digest mcp 66cbc2a1... -> 488e4cd7..., repo tpi-dev-mcp, sin etiqueta); tests/unit/test_domain_locked_bundle.py:19-26 MCP_IMAGE y EXPECTED_BUNDLE_SHA256 16609add...; deployment/build_eb_ecr_bundle.py sin cambios; test_domain_locked_bundle PASS local y CI",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2(a): leads_board.html:22 muestra lead.fecha_ingreso_display; solicitud_service.py:513-522 _attach_fecha_ingreso_display reutiliza _fecha_ingreso_display (America/Santiago dd/mm/aaaa, mismo del tablero) en get_crm_bandeja:413 (unica fuente de /leads y /leads/board); prueba integracion test_fecha_ingreso_dirige_lista_filtros_y_exportacion (20/12 23:30 Chile -> 20/12/2026)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2(b): solicitud_repository.py:374 _CRM_SORT_COLUMNS['created_at']=l.fecha_ingreso y :512 fallback l.fecha_ingreso; desempates l.created_at DESC, l.id_lead DESC intactos (:1008,:1122,:1226); sort_by en URL sin cambios (leads.html:71 value created_at); fecha_ingreso NOT NULL (docs/database/02_PHYSICAL_SCHEMA.md:38) asi que no hay NULLS FIRST; caracterizacion test_crm_calidad5_caracterizacion.py actualizada; integracion verifica orden",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2(c): solicitud_repository.py:183-198 comparan l.fecha_ingreso con los mismos limites; el servicio normaliza a dia de America/Santiago (_normalize_crm_date) en lista, contadores, tablero y exportacion via _build_crm_query_filters compartido; integracion: incluido 20/12, excluido 21/12; test_crm_board_date_filters_use_santiago_day_boundary adaptada",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2(d): xlsx_export.py:85 ExportColumn('fecha_ingreso','Fecha Ingreso'); _CRM_BOARD_SELECT:403 incluye l.fecha_ingreso; conversion a Chile en xlsx_export.py:162-163; test_h3_3_6_xlsx_export_builder.py y test_h3_3_6_requirements_matrix_gate.py actualizadas; docs/H3_3_6_EXPORT_COLUMNS.md actualizada",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: orchestrator.py:59-100 _collect_lead_ids (recorrido en profundidad, JSON embebido en texto, solo clave id_lead con regex UUID, sin repetidos, limite 500) y _extend_lead_ids con limite global; lead_ids en respuesta final (:214,:229) y degradada (:264, cubre errores McpError/LlmError); _SYSTEM_PROMPT_OCULTO:44 pide id_lead completo sin abreviar; pruebas test_assistant_orchestrator.py (resultado JSON, no JSON, degradada, dedup, limite 500, prompt) y test_assistant_web.py (ruta propaga lead_ids, cuerpo con la clave)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: asistente.js:23/40 leadIds acumulados y olvidados en clearConversation; :261 accumulateLeadIds antes de renderizar (ids de vueltas anteriores siguen enlazables); :88-96 createLeadLink 'Ver lead '+8 chars, href /leads/<id>, target _blank, rel noopener; :47-77 abreviacion de 8 chars con o sin '...' solo si univoca; :133 solo role assistant se enlaza, usuario textContent; createElement/createTextNode sin innerHTML ni estilos en linea; app.css:6149 .assistant-lead-link; pruebas test_widget_enlaza_lead_ids_en_respuestas_del_asistente y test_widget_construye_dom_sin_innerhtml (de contenido, ver R2; contraste R3; limites R1)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: CI run 51369210939 6/6 PASS (ruff/black/mypy en Lint & Format, pytest 3217 passed cobertura 91.84%, pip-audit, secret scan, docker build); bandit PASS segun developer; tests/unit/test_quality_gates.py sin cambios en el diff (BASELINE no crece) y PASS local; CHANGELOG.md (+7) y docs/BITACORA.md (+24) actualizados",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6 (verificacion humana pendiente tras el despliegue; aqui solo se comprueba el soporte en codigo): el codigo que la soporta existe (AC-2 fechas, AC-3/AC-4 enlaces sin nombres, imagen MCP v3 en AC-1). Comportamiento de proximas reuniones y motivos de perdida vive en la imagen tpi-dev-mcp externa: solo verificable por el humano",
+      "result": "PASS"
+    },
+    {
+      "name": "Restricciones de alcance: diff de 18 archivos sin Dockerfile, docker-compose.yml, docker-compose.ecr.yml, deployment/iam, .github, .ebextensions, Caddy, requirements, pyproject.toml, scripts/sql ni app/auth; en deployment solo la linea image de mcp; TPI_MCP_MOSTRAR_NOMBRES intacto",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad/PII/RBAC/CSRF: sin cambios en auth, CSRF ni ruta /leads/<id_lead> (la ficha aplica sus permisos y enmascarado); lead_ids solo UUID sin nombres; sin secretos ni propiedades de entorno nuevas; arquitectura por capas respetada (template <- servicio <- repositorio)",
+      "result": "PASS"
+    },
+    {
+      "name": "Migraciones: ninguna en el diff",
+      "result": "PASS"
+    },
+    {
+      "name": "CI verde en el SHA exacto: run 51369210939 headSha 2240cb7, conclusion success",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Cambio de criterio de fecha: leads con created_at distinto de fecha_ingreso cambian de posicion en 'Mas recientes' y de pertenencia en filtros de fecha y en la exportacion (intencional segun AC-2).",
+    "La imagen tpi-dev-mcp@sha256:488e4cd7... se construyo fuera del repositorio y los agentes no pueden verificarla en ECR (aws_guard no admite ese repositorio); su existencia y descarga se confirman en el despliegue y su comportamiento en AC-6 (humano).",
+    "Rollback de version al LKG si falla el despliegue o la verificacion humana."
+  ]
+}

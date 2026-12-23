@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-ASISTENTE-MCP-4-ENLACES",
+  "created_at": "2026-12-23T16:09:49Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612231605-reviewer-supcf7539",
+  "release_sha": "50ef89ef38ef026cfe30cb1e371649a3236443ff",
+  "reviewed_tree": "90a5271197f86ee47ba404a43dfc2037fc9528d8",
+  "release_tree": "90a5271197f86ee47ba404a43dfc2037fc9528d8",
+  "candidate_evidence": "evidence/CRM-ASISTENTE-MCP-4-ENLACES/deployment/candidate-01.json",
+  "merge_evidence": "evidence/CRM-ASISTENTE-MCP-4-ENLACES/deployment/merge-01.json",
+  "review_evidence": "evidence/CRM-ASISTENTE-MCP-4-ENLACES/reviewer/review-01.json",
+  "application_version": "h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1",
+  "lkg_version_label": "h3-crm-asistente-mcp-3-967db5f-domainlocked-r1",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree: git rev-parse 50ef89e^{tree} = 90a5271 = reviewed_tree de review-01 y release_tree de merge-01",
+      "result": "PASS"
+    },
+    {
+      "name": "release_sha_on_main: tras git fetch origin main, origin/main = 50ef89e (squash de PR #234 sobre bd6dc26)",
+      "result": "PASS"
+    },
+    {
+      "name": "publish_run_success_for_release_sha: gh run view 51373994475 conclusion success, headSha 50ef89e",
+      "result": "PASS"
+    },
+    {
+      "name": "digests_exist_and_immutable: ecr describe-images app sha256:3f5d5fcf... y caddy sha256:68842a57... ACTIVE, tag = release_sha; referencias por digest en el compose",
+      "result": "PASS"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero: describe-image-scan-findings app y caddy COMPLETE, findings vacio, findingSeverityCounts vacio",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match: reconstruccion independiente con build_domain_locked_bundle, plantilla y constructor del worktree de revision (arbol 90a5271; git diff --quiet contra 50ef89e = 0); sha256 48dfc9f8...8a44, 7035 bytes = candidate",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain: zip con solo docker-compose.yml; sin build; sin genialabs.cl; servicios api, backoffice, caddy, mcp; app x2, caddy x1, mcp tpi-dev-mcp@sha256:488e4cd7... (AC-1); solo caddy publica 80/443; mcp network_mode service:backoffice y TPI_MCP_MOSTRAR_NOMBRES 0",
+      "result": "PASS"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle: head-object ChecksumSHA256 SN/J+DT0...ikQ= = base64 del sha256 reconstruido, FULL_OBJECT, 7035 bytes",
+      "result": "PASS"
+    },
+    {
+      "name": "application_version_source_bundle_matches: describe-application-versions del label candidato: SourceBundle bucket/key = s3 del candidate, UNPROCESSED",
+      "result": "PASS"
+    },
+    {
+      "name": "identity_chain_complete: 50ef89e -> app 3f5d5fcf / caddy 68842a57 (+ mcp 488e4cd7 fijo en plantilla) -> bundle 48dfc9f8 -> key .../48dfc9f8...zip -> AV h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version: describe-environments tpi-backoffice-dev-green VersionLabel h3-crm-asistente-mcp-3-967db5f-domainlocked-r1, Ready/Green/Ok, sin operacion abortable",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_application_version_usable: AV del LKG existe (UNPROCESSED) y su bundle en S3 esta intacto (ChecksumSHA256 5Jsdg/PU... = bundle_sha256 e49b1d83 del LKG)",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr: app sha256:756a6605... y caddy sha256:bce72872... ACTIVE; la imagen mcp del LKG (66cbc2a1...) no es consultable por agentes por restriccion de la tarea (ver C2)",
+      "result": "PASS"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence: inspeccion estructural del compose: las variables sensibles solo como referencias ${...} sin valores literales; evidencia candidate-01 y esta evidencia sin valores sensibles ni URLs prefirmadas; no se leyeron archivos de credenciales",
+      "result": "PASS"
+    },
+    {
+      "name": "smoke_plan_present: 14 pasos (HTTPS publico, login, catalogs, auth en /leads y /asistente/estado, estaticos, /internal/mcp-demo 404, /mcp no expuesto, cadena de identidad, salud del contenedor mcp, conteos de logs, AC-6 humano)",
+      "result": "PASS"
+    },
+    {
+      "name": "cutover_is_version_label_only: unico comando update-environment con --environment-name y --version-label; sin --option-settings, template, platform ni tier",
+      "result": "PASS"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist: update-environment esta en aws.modes.cutover (DEPLOYING, deployer) y rollback (ROLLING_BACK); ningun flag de global_deny_flags",
+      "result": "PASS"
+    },
+    {
+      "name": "single_promotion_no_retries: un comando de promocion; espera por describe-environments cada 30 s max 30 min sin reintentos",
+      "result": "PASS"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt: rollback version-only a h3-crm-asistente-mcp-3-967db5f-domainlocked-r1, max_attempts 1, condicionado a las 7 condiciones de rollback_authorization",
+      "result": "PASS"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan: sin IAM, Route53, secretos, migraciones ni propiedades de entorno nuevas",
+      "result": "PASS"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log: plan usa aws_guard (salidas minimizadas); logs solo por conteos",
+      "result": "PASS"
+    },
+    {
+      "name": "residue_classification_by_phase: S3 y AV creados con --if-none-match y --no-process (content-addressed, no se borran); environment en transicion gobernado por espera y rollback_authorization",
+      "result": "PASS"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback: rollback_plan.conditions excluye defecto puramente funcional (not_purely_functional_defect)",
+      "result": "PASS"
+    },
+    {
+      "name": "Sin dry-run: en CANDIDATE_REVIEW no se invoco update-environment (modo candidate_read); el plan se verifico por inspeccion contra harness/policies.yaml",
+      "result": "PASS"
+    },
+    {
+      "name": "Clase C: el merge de clase C fue resuelto por el humano (approvals/resolution-01.json, BLOCKED_HUMAN -> PREPARING_DEPLOYMENT); en deployment/ solo cambia la linea image de mcp de la plantilla (git diff contra el checkout local)",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "deployment/aws/docker-compose.domainlocked.yml",
+      "summary": "El checkout local de la raiz de control esta en bd6dc26, atrasado respecto de origin/main (50ef89e); git diff --quiet contra el release falla en la raiz (solo la linea image de mcp). La reconstruccion se hizo con el worktree de revision 2240cb7, cuyo arbol 90a5271 es identico al del release y cuyo git diff --quiet contra 50ef89e da 0.",
+      "required_action": "Ninguna; el Deployer debe seguir usando la plantilla del release."
+    },
+    {
+      "id": "C2",
+      "severity": "minor",
+      "file": "deployment/aws/docker-compose.domainlocked.yml:112",
+      "summary": "La imagen tpi-dev-mcp@sha256:488e4cd7... (candidato) y la 66cbc2a1... (LKG) no fueron verificadas en ECR (existencia, scan, pull) por restriccion explicita de la tarea; las publico el humano fuera del repositorio. Si el pull fallara, el despliegue fallaria y aplica rollback version-only al LKG, cuyo contenedor mcp ya esta en ejecucion sano.",
+      "required_action": "Deployer: vigilar en VERIFYING los eventos de EB por fallos de pull/arranque del contenedor mcp (paso container_health del smoke)."
+    },
+    {
+      "id": "C3",
+      "severity": "info",
+      "file": "evidence/CRM-ASISTENTE-MCP-4-ENLACES/reviewer/review-01.json",
+      "summary": "Los hallazgos menores R1-R3 de la revision de software (abreviacion sin limites, pruebas de contenido del widget, contraste del enlace) siguen abiertos como mejoras opcionales; no afectan la seguridad del release.",
+      "required_action": "Ninguna en este release."
+    }
+  ],
+  "risks": [
+    "Imagen mcp externa no verificada por agentes (C2); mitigado por rollback version-only al LKG sano.",
+    "Cambio intencional del criterio de fecha (fecha_ingreso) en lista, tablero, filtros y exportacion; un defecto funcional no autoriza rollback."
+  ]
+}
