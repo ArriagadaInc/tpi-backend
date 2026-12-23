@@ -168,7 +168,12 @@ jobs:
           python -m pip install --requirement requirements/dev.lock
           python -m pip install --no-deps -e .
       - name: Run pip-audit
-        run: pip-audit --requirement requirements/runtime.lock
+        # Excepcion ACOTADA y con vencimiento: 1 aviso de Pillow 13.0.0 (se corrige en 13.1.0, aun sin publicar).
+        # Vence: 2027-01-31. Quitar apenas exista 13.1.0.
+        # Justificacion y condicion de salida: docs/SEGURIDAD.md, seccion "Excepciones de pip-audit".
+        run: >-
+          pip-audit --requirement requirements/runtime.lock
+          --ignore-vuln CVE-2026-137940
       - run: bandit -r app/ --severity-level medium --confidence-level medium
 
   secret-scan:

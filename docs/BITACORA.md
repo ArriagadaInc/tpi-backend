@@ -22,6 +22,14 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-23 - Excepción temporal de pip-audit para Pillow 13.0.0 (CVE-2026-137940)
+
+- Contexto: el aviso apareció después del último CI verde de `main`; el `Security Audit` fallaba en cualquier PR
+  (detectado en el PR #231, CRM-ASISTENTE-MCP-3-BD-REAL) y habría detenido la publicación de imágenes.
+- Verificado: PyPI no tiene todavía Pillow 13.1.0 (la corregida) y `app/` y `scripts/` no importan Pillow.
+- Decisión del humano: excepción acotada a ese ID hasta el 2027-01-31, con prueba de vigilancia.
+- Siguiente paso: cuando exista 13.1.0, subirla y retirar la excepción (ver `docs/SEGURIDAD.md`).
+
 ### 2026-12-21 - CRM-ASISTENTE-MCP-2-AJUSTES: icono de mayordomo (Variante A), respuestas escuetas en texto plano y pulido visual
 
 - Qué se hizo: ajuste de presentación del widget del asistente y del formateo/prompt de texto plano (clase A fast-path), sin

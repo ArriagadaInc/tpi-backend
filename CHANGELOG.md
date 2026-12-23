@@ -8,6 +8,10 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/) y est
 
 ## [Unreleased]
 
+### Seguridad
+- Excepción temporal de `pip-audit` para `CVE-2026-137940` (Pillow 13.0.0, sin versión corregida publicada; vence el
+  2027-01-31) en los workflows de CI y de publicación, vigilada por pruebas. Ver `docs/SEGURIDAD.md`.
+
 > **Recorte del release de CRM-CALIDAD-3 (2026-12-09):** el refactor de
 > `CRM-CALIDAD-3-REFACTOR-SIMULADOR` (PR #170) no pudo publicarse con el SHA original
 > (`1c12319`) por 3 vulnerabilidades `HIGH` en `sqlite` de la imagen; este release se

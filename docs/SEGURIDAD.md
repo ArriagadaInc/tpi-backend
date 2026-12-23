@@ -901,6 +901,22 @@ aws ecs create-service \
 como en el workflow de publicación de imágenes. Una excepción es una decisión de riesgo del humano: va acotada a IDs
 concretos, con justificación, condición de salida y fecha de vencimiento, y está vigilada por pruebas.
 
+### Excepción vigente: 1 aviso de Pillow 13.0.0 (abierta 2026-12-23, vence 2027-01-31)
+
+- **ID:** CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9). Denegación de servicio: una imagen manipulada hace caer el proceso si
+  se procesa con la división o el módulo de `ImageMath`.
+- **Por qué no se corrige todavía:** el arreglo está en Pillow 13.1.0, que al 2026-12-23 no está publicada en PyPI (la
+  última es 13.0.0).
+- **Exposición en este proyecto:** `app/` y `scripts/` no importan Pillow ni usan `ImageMath`. Pillow está en el runtime
+  como dependencia de `reportlab` (PDF del simulador), que en su versión 5.0.1 tampoco usa `ImageMath`. Los adjuntos de
+  notas no se abren con Pillow.
+- **Decisión:** del humano, el 2026-12-23.
+- **Condición de salida:** apenas se publique Pillow 13.1.0, subirla en `requirements/runtime.lock`, quitar el
+  `--ignore-vuln` de `ci.yml` y `publish-dev-ecr-images.yml`, borrar la prueba de vigilancia y marcar la excepción como
+  cerrada.
+- **Vigilancia:** `tests/security/test_excepcion_pip_audit_pillow.py` falla si los workflows ignoran otra cosa, si cambia
+  la versión de Pillow, si `app/` o `scripts/` importan Pillow o usan `ImageMath`, o si llega el vencimiento.
+
 ### Excepción cerrada: 8 avisos de Pillow 12.3.0 (cerrada 2026-10-21)
 
 Entre 2026-10-20 y 2026-10-21 existió una excepción acotada para 8 avisos de Pillow 12.3.0
