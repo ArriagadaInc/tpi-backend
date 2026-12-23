@@ -1,0 +1,107 @@
+schema_version: 1
+task:
+  id: CRM-EMBUDO-5-LINEA-TIEMPO
+  title: 'Ficha del lead: linea de tiempo visual de los 7 estados del embudo (fechas, dias por etapa y
+    variante Perdido)'
+  objective: Incorporar en la ficha del lead una linea de tiempo visual clara y armoniosa («Recorrido
+    del lead») que permita a cualquier perfil identificar de un vistazo en cual de los 7 estados progresivos
+    se encuentra el lead, que etapas ya recorrio (con fecha corta y dias en cada etapa), que etapas faltan
+    (en estilo tenue) y, si paso a Perdido, en que punto del recorrido salio y por que motivo, sin agregar
+    consultas extra a BD ni romper el sistema de diseno en claro, oscuro ni movil.
+  source:
+    type: story
+    ref: Solicitud UX y aprobacion de mockup visual del humano el 2026-12-20 tras cierre de CRM-PROD-HARDENING-1
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Ubicacion y estructura visual en la ficha del lead: dentro de la tarjeta de identidad
+      del lead (section.lead-hero-card en lead_detail_panel.html, debajo de .lead-identity separado por
+      una linea sutil y encima de Estudios de pension / Reunion de asesoria), se muestra el bloque «Recorrido
+      del lead» con los 7 estados progresivos canonicos en orden: Nuevo, Asignado, En seguimiento, Reunion
+      agendada, Reunion realizada, En tramite y Cerrado. Se mantiene intacto el encabezado actual (sin
+      agregar botones ni cambiar rutas o permisos). A la derecha del titulo del bloque se muestra un resumen
+      sobrio del tiempo total (p. ej. «X dias en proceso» o «Cerrado en X dias» / «Perdido a los X dias»
+      cuando es terminal).'
+    verification: both
+  - id: AC-2
+    description: 'Estados visuales diferenciados y calculo honesto de fechas y dias por etapa: (a) Etapas
+      pasadas/completadas: nodo solido en acento teal (--accent) con check, linea conectora teal, etiqueta
+      legible y subtexto con fecha corta (dd/mm, America/Santiago) y duracion en esa etapa (p. ej. «04/12
+      · 1 dia», «05/12 · 3 dias», o «< 1 dia» si fue menos de 24 h; si una etapa fue saltada o no tiene
+      evento de entrada registrado en el historial, se muestra honestamente sin inventar fechas, p. ej.
+      «—»). (b) Etapa actual: nodo destacado con halo suave de acento, etiqueta en negrita (--text) y
+      pill sutil con fecha de entrada y dias transcurridos hasta hoy (o fecha de cierre si esta en Cerrado).
+      (c) Etapas futuras: nodo hueco con borde suave (--border), linea conectora tenue y texto atenuado
+      (--muted) con «—». El calculo normaliza codigos historicos con normalize_crm_state_for_display,
+      usa fecha_ingreso (o created_at como respaldo) para Nuevo y los eventos de historial ya cargados
+      para la ficha (sin agregar consultas SQL adicionales a _resolve_detail_context), y tolera retrocesos
+      o leads sin historial previo sin lanzar errores.'
+    verification: both
+  - id: AC-3
+    description: 'Variante semantica para estado Perdido: cuando el estado canonico del lead es «perdido»,
+      la linea de tiempo conserva como completadas las etapas progresivas realmente alcanzadas antes de
+      perderse, inserta o destaca un nodo/pill de salida en tono danger del sistema de diseno (marca de
+      cierre + «Perdido», fecha de perdida y motivo_perdida si existe) y mantiene las etapas progresivas
+      posteriores en estilo tenue/no alcanzadas. Coherente con el lenguaje semantico del Funnel del Dashboard
+      en tema claro y oscuro.'
+    verification: both
+  - id: AC-4
+    description: 'Responsive, accesibilidad y sistema de diseno (tpi-ui-design): render 100 % HTML/CSS
+      server-side sin JavaScript obligatorio y respetando la CSP estricta (sin style="" inline ni !important).
+      En escritorio (> 800 px) el stepper se presenta horizontal en una fila alineada; en tablet/movil
+      (<= 800 px, probado en 768 px y 375 px) se adapta a una linea de tiempo vertical compacta con 0
+      px de desborde horizontal. Solo tokens CSS de docs/UI_DESIGN_SYSTEM.md en tema claro y oscuro (contraste
+      >= 4,5:1), semantica accesible (ol/li, aria-current="step" en la etapa actual, textos de negocio
+      sin jerga tecnica ni PII nueva).'
+    verification: both
+  - id: AC-5
+    description: 'Calidad, auditoria CSS y regresion cero: leer y aplicar agents/developer/skills/tpi-ui-design/SKILL.md
+      y docs/UI_DESIGN_SYSTEM.md; correr python scripts/ui_css_audit.py confirmando que ninguna metrica
+      empeora respecto a la linea base; pruebas unitarias dedicadas al calculador puro de recorrido (etapa
+      inicial, intermedia, cerrada, perdida con motivo, retrocesos, saltos de etapa, aliases historicos,
+      sin historial) y pruebas web de render HTML/accesibilidad/no-PII. Suite completa verde, cobertura
+      >= 85 %, ruff/black/mypy/bandit verdes y sin crecer el BASELINE de tests/unit/test_quality_gates.py.
+      Actualizar CHANGELOG.md y docs/BITACORA.md.'
+    verification: automated
+  - id: AC-6
+    description: 'Comprobacion visual en AWS DEV (1366, 768 y 375 px, tema claro y oscuro): abrir en DEV
+      un lead en estado intermedio (p. ej. Reunion agendada o En seguimiento), un lead en Cerrado y un
+      lead en Perdido con motivo; confirmar que se ve el «Recorrido del lead» dentro de la tarjeta de
+      identidad con fechas y dias claros, etapa actual destacada, futuras tenues, variante roja en Perdido,
+      adaptacion vertical limpia en movil con 0 px de desborde horizontal y armonia visual con el resto
+      del sitio.'
+    verification: human
+  constraints:
+  - Leer y aplicar explicitamente agents/developer/skills/tpi-ui-design/SKILL.md y docs/UI_DESIGN_SYSTEM.md
+    antes de editar CSS o plantillas; registrar salida de scripts/ui_css_audit.py --json en la evidencia.
+  - 'change_class A: sin migraciones de BD ni cambios de esquema, sin nuevas librerias en pyproject.toml,
+    sin nuevas consultas SQL por render de ficha (reutilizar los datos ya obtenidos en _resolve_detail_context
+    / _build_detail_timeline), sin tocar scripts/sql/**, app/auth/**, Dockerfile, deployment/** ni .github/**.'
+  - Mantener funciones pequenas y cohesivas (<= 80 lineas, complejidad <= 15) extrayendo el calculo puro
+    del recorrido a un modulo dedicado de presentacion (p. ej. app/web/lead_funnel_timeline.py), sin crecer
+    el BASELINE de tests/unit/test_quality_gates.py.
+  - Sin datos personales reales en pruebas ni evidencia; sin style="" inline ni !important; respetar RBAC,
+    enmascarado de PII y CSRF existentes.
+  dependencies:
+  - CRM-PROD-HARDENING-1
+  risk:
+    level: low
+    notes: Cambio puramente de presentacion server-side en la ficha del lead usando el historial ya cargado
+      en memoria. Sin escrituras, sin migraciones y con rollback version-only al LKG.
+  status: closed
+closure:
+  closed_at: '2026-12-21T03:28:14Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-EMBUDO-5-LINEA-TIEMPO
+  release:
+    release_sha: e2f2714fa933e73ecf0d57b6228cd65d46412c3d
+    pr_number: 227
+    application_version: h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1
+    bundle_sha256: a805ffc09e2f9d3f010ebe806c22203c08488ab54bc8b341823ce207db01ba90
+    lkg: h3-crm-prod-hardening-1-371e961-domainlocked-r1
+    deployment: success
+    deployed_commit: e2f2714fa933e73ecf0d57b6228cd65d46412c3d
+    verification: PASS
+  rework_rounds: 0

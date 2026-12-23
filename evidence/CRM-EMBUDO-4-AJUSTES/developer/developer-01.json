@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-4-AJUSTES",
+  "created_at": "2026-12-20T16:45:38Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612201609-developer-sup5683e0",
+  "head_sha": "7cb3b754c99ef528230e6ef8519984dbb6002218",
+  "branch": "harness/CRM-EMBUDO-4-AJUSTES-dashboard",
+  "pr_number": 225,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit/test_executive_dashboard_presentation.py tests/unit/test_executive_dashboard_render.py tests/unit/test_executive_dashboard_service.py tests/unit/test_executive_dashboard_ajustes_css.py tests/unit/test_executive_dashboard_filters.py tests/unit/test_executive_dashboard_access.py tests/unit/test_executive_dashboard_funnel_aggregation.py tests/unit/test_quality_gates.py tests/unit/test_h3_3_4_requirements_matrix_gate.py --no-cov",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pytest_coverage": "PASS",
+    "docker_build": "PASS",
+    "ci_pr": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tests/unit/test_executive_dashboard_render.py::test_quick_ranges_show_todo_el_stock_first_and_active_by_default, test_quick_ranges_include_ultimo_anio_and_90_dias_in_order, test_quick_ranges_preserve_dimension_filters; repositorio ya no devuelve 0/vacio sin fechas."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "tests/unit/test_executive_dashboard_render.py::test_detailed_filters_are_collapsed_by_default, test_detailed_filters_open_with_a_dimension_filter, test_detailed_filters_open_with_a_custom_date_range, test_detailed_filters_stay_collapsed_with_a_quick_range."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "tests/unit/test_executive_dashboard_ajustes_css.py (bar-track full width en 800px, columna numerica consistente y Perdido en var(--danger))."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "tests/unit/test_executive_dashboard_render.py::test_motivos_perdida_renders_horizontal_bars; tests/unit/test_executive_dashboard_presentation.py::test_motivos_perdida_rows_carry_a_proportional_bar_width; tests/unit/test_executive_dashboard_ajustes_css.py."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "tests/unit/test_executive_dashboard_service.py::test_build_funnel_stages_nuevo_es_el_denominador_completo_de_la_cohorte (Nuevo == denominador, acum 100%, Perdido comparte cohorte)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "ruff/black/mypy/bandit verdes; tests/unit/test_quality_gates.py sin crecer BASELINE; audit ui_css_audit.py sin colores sueltos nuevos; CI del PR #225 verde."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_verification",
+      "evidence": "Comprobacion visual en AWS DEV (1366/768/375 px, claro y oscuro) pendiente del humano."
+    }
+  ],
+  "files_changed": [
+    "app/models/executive_dashboard.py",
+    "app/repositories/executive_dashboard_repository.py",
+    "app/services/executive_dashboard_service.py",
+    "app/web/dashboard_presentation.py",
+    "app/web/routes/dashboard.py",
+    "app/web/static/css/app.css",
+    "app/web/templates/executive_dashboard.html",
+    "tests/unit/test_executive_dashboard_presentation.py",
+    "tests/unit/test_executive_dashboard_render.py",
+    "tests/unit/test_executive_dashboard_service.py",
+    "tests/unit/test_executive_dashboard_ajustes_css.py",
+    "docs/BITACORA.md",
+    "docs/H3_3_4_REQUIREMENTS_MATRIX.md",
+    "CHANGELOG.md"
+  ],
+  "assumptions": [
+    "«Todo el stock» es un ambito de periodo valido (no un estado vacio): se elimino Funnel.periodo_activo y FUNNEL_SIN_PERIODO, y get_funnel/get_leads_ingresados/get_evolucion calculan sobre todo el stock filtrado sin fechas.",
+    "La barra de Perdido usa --danger (relleno solido) y no --tone-danger-bd (borde semitransparente), que no tendria contraste como relleno de barra.",
+    "El ancho de la columna numerica del funnel reserva 4ch (hasta 3 digitos, segun AC-3); valores mayores pueden ensanchar su fila.",
+    "La auditoria ui_css_audit.py sube estilos_en_linea_en_plantillas de 7 a 8 por la barra nueva de motivos (mismo patron --bar-fill ya usado por las otras barras).",
+    "Las pruebas de test_executive_dashboard_service.py que abren transaccion y las 2 de test_executive_dashboard_render.py que pegan a /leads requieren PostgreSQL; quedan cubiertas por el CI del SHA publicado (Tests PASS)."
+  ],
+  "migrations_included": false
+}

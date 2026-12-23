@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-EMBUDO-5-LINEA-TIEMPO",
+  "created_at": "2026-12-21T02:53:12Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612210252-deployer-sup716133",
+  "pr_number": 227,
+  "reviewed_sha": "9609fb7ad85f735911a8fad026b69a34f13b9cb9",
+  "reviewed_tree": "09445c12cdaf02cabc8e937314a4c8ac11bb2ebe",
+  "release_sha": "e2f2714fa933e73ecf0d57b6228cd65d46412c3d",
+  "release_tree": "09445c12cdaf02cabc8e937314a4c8ac11bb2ebe",
+  "main_parent_sha": "371e9619b373666d2192cb7f56f97b6ea3590665",
+  "method": "squash",
+  "match_head_commit_used": true
+}

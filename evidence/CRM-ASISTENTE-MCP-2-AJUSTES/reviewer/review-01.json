@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-ASISTENTE-MCP-2-AJUSTES",
+  "created_at": "2026-12-21T20:01:29Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612211958-reviewer-supa9be24",
+  "reviewed_sha": "deed1b656714f3c2dd2a771b21e752c39248ccfe",
+  "reviewed_tree": "2b370869909db478812e26488492842918d4d2d2",
+  "pr_number": 230,
+  "ci": {
+    "run_id": 50884423044,
+    "head_sha": "deed1b656714f3c2dd2a771b21e752c39248ccfe",
+    "conclusion": "success",
+    "jobs": {
+      "lint_format": "pass",
+      "tests_coverage_postgres": "pass",
+      "security_audit": "pass",
+      "leak_scan": "pass",
+      "docker_build": "pass",
+      "release_tooling_validation": "pass"
+    }
+  },
+  "decision": "APPROVED",
+  "checks": [
+    {
+      "name": "AC-1a: app/services/assistant/orchestrator.py:22-32 _SYSTEM_PROMPT exige espanol, texto plano estricto sin Markdown (**, __, *, #, backticks, enlaces, tablas) y 2-4 lineas o lista con vinetas",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1b: app/services/assistant/formatting.py:25-50 sanitize_plain_text_reply pura/determinista; aplicada en orchestrator.py:72 (toda respuesta de ask, incluidas degradadas) y :159; tests/unit/test_assistant_plain_text.py (15 casos: negritas, cursivas, encabezados, backticks, bloque, enlaces, separador, filas de tabla, listas -/* -> bullet, montos $85.000.000, %, fechas, horas, tildes, lineas en blanco) y test_assistant_orchestrator.py::test_sanitiza_respuesta_del_modelo_a_texto_plano",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: asistente_widget.html:10-15 (insignia en encabezado) y :56-61 (burbuja .assistant-fab) y asistente.js:71-108 createButlerIcon con viewBox 0 0 32 32, fill none raiz y 4 primitivas fill currentColor identicas a la Variante A; app.css:5973 .assistant-butler-icon fill currentColor sin fill:none ni stroke; asistente.js:126-131 estado Pensando... con role=status e icono animado; app.css:6232 pulso + halo y :6272 prefers-reduced-motion; test_assistant_web.py::test_widget_renderiza_mayordomo_sin_cerebro_anterior y test_js_indica_pensando_y_sin_svg_de_cerebro",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3a: asistente_widget.html:4 panel antes de :53 fab dentro de .assistant-widget (app.css position fixed, flex column, align-items flex-end) => fab anclada abajo a la derecha debajo del panel; test_assistant_web.py::test_widget_orden_panel_antes_de_fab",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3b: app.css:6135 white-space pre-line en .assistant-bubble; cero innerHTML/style=\"\"/!important en widget y JS (grep vacio); test_widget_construye_dom_sin_innerhtml",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3c: solo tokens del sistema de diseno (--accent, --accent-soft, --on-accent, --space-*, --radius-pill); contraste AA y desborde 0 px en 1366/768/375 claro/oscuro requieren verificacion humana en DEV (AC-5)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: scripts/ui_css_audit.py --json en reviewed_sha reproduce la linea base declarada (reglas 972, colores 64/124, important 4, en linea 8; ninguna metrica empeora); 45 pruebas del asistente pasan localmente (--no-cov); CI run 50884423044 verde en el SHA exacto (tests+cobertura>=85, lint, security, secret scan, docker); CHANGELOG.md y docs/BITACORA.md actualizados; archivos tocados solo app/**, tests/**, CHANGELOG.md, docs/BITACORA.md",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: verificacion humana en AWS DEV; el codigo que la sustenta existe (AC-1..AC-3). Pendiente de aceptacion humana tras despliegue",
+      "result": "PASS"
+    },
+    {
+      "name": "Arquitectura/seguridad: sin cambios de rutas, RBAC, CSRF, settings, dependencias ni migraciones; salida del modelo se sigue insertando via textContent",
+      "result": "PASS"
+    },
+    {
+      "name": "Casos borde: respuesta vacia o None -> '' (orchestrator.py:72); error del servidor/LLM -> mensaje degradado saneado; perfil restringido sin cambios (widget sigue gateado por roles existentes)",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "R-1",
+      "severity": "minor",
+      "file": "app/services/assistant/formatting.py:18",
+      "summary": "_ITALIC_RE elimina asteriscos sueltos en expresiones aritmeticas en una misma linea (p. ej. '2 * 3 * 4' -> '2  3  4'); efecto acotado porque el prompt prohibe '*'.",
+      "required_action": "Opcional en una tarea futura: exigir que el contenido de cursiva no empiece ni termine con espacio."
+    },
+    {
+      "id": "R-2",
+      "severity": "minor",
+      "file": "app/services/assistant/formatting.py:13",
+      "summary": "_HEADER_RE acepta '#' sin espacio, por lo que '#1 prioridad' queda como '1 prioridad' (perdida del simbolo #).",
+      "required_action": "Opcional: requerir espacio tras los '#' para tratarlo como encabezado."
+    },
+    {
+      "id": "R-3",
+      "severity": "info",
+      "file": "app/web/templates/asistente_widget.html:63",
+      "summary": "El archivo queda sin salto de linea final.",
+      "required_action": "Ninguna obligatoria."
+    }
+  ],
+  "risks": [
+    "Verificacion visual (contraste AA, 0 px de desborde en 1366/768/375, tema claro/oscuro) y comportamiento real de DeepSeek + MCP solo verificables por el humano en DEV (AC-5).",
+    "Rollback version-only al LKG; cambio clase A sin infraestructura ni BD."
+  ]
+}

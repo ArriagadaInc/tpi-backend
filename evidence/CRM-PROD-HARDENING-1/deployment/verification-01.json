@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-PROD-HARDENING-1",
+  "created_at": "2026-12-21T00:47:37Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612210040-deployer-supcdec34",
+  "verification_scope": "VERIFYING del release 371e961: infraestructura, identidad de runtime, smoke sin credenciales y conteos de logs PASS; AC-3, AC-4, AC-5 (both) y AC-7 (human) pendientes de aceptacion humana en AWS DEV.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "371e9619b373666d2192cb7f56f97b6ea3590665",
+  "deployed_commit": "371e9619b373666d2192cb7f56f97b6ea3590665",
+  "application_version": "h3-crm-prod-hardening-1-371e961-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-prod-hardening-1-371e961-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-21T00:43:05Z",
+    "observed_at": "2026-12-21T00:47Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "update completed successfully 00:43:05Z; health Ok a Info transitoria 00:43:10Z y retorno a Ok 00:44:10Z; sin WARN ni error."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "describe-environments: VersionLabel = aprobada. AV SourceBundle = key del candidate-01 (observado en el preflight, sin cambios). head-object ChecksumSHA256 9onxdk0tclQXcH18UuJaZgGDkCU9x1dtyIibc1H3W0o= = base64 del bundle_sha256 aprobado, cuyo compose fija los digests app dcbad044... / caddy 816c2bbd... segun approval-01 y candidate-01; ambos ACTIVE en ECR. No se inspecciono el contenedor en ejecucion."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "dashboard_requires_auth",
+      "result": "PASS",
+      "observed": "403 sin sesion (fail-closed, nunca 200)"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta, cuerpo ni cabecera Location referencia dominios legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-21T00:42:31Z",
+    "method": "aws_guard logs filter-log-events con --query length(events); sin leer lineas. Traceback: 0 coincidencias."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: pruebas de no-bloqueo del event loop con portal compartido y run_in_threadpool en las rutas POST (F-2/F-3 corregidos); CI verde en el SHA revisado. Post-deploy: smoke sin 5xx y 0 Traceback en logs de la app."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: Config de botocore en S3 y SNS, DATABASE_STATEMENT_TIMEOUT_MS/DATABASE_LOCK_TIMEOUT_MS en options y pool_signature, SNS en BackgroundTasks solo con created (F-5 corregido). Post-deploy: environment Ready/Green/Ok y 0 Traceback."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Automatizado: review-02 aprobada (F-1 corregido, token liberado ante excepcion). Humano: en un lead de prueba, el formulario de nota envia submission_token y un doble envio no duplica comentarios ni adjuntos."
+    },
+    {
+      "id": "AC-4",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Automatizado: review-02 aprobada (F-3, F-4, F-6 corregidos). Humano: un expected_state obsoleto responde 409 con aviso amable sin pisar el estado real ni 500."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Automatizado: review-02 aprobada. Humano: el pill Ambiente DEV se ve correctamente en el backoffice DEV."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: CI verde en el SHA exacto (suite completa, cobertura, lint/format/mypy/bandit); publish run 50699390065 success con scan HIGH/CRITICAL = 0; smoke confirma 403 fail-closed de /dashboard sin sesion."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Comprobacion en AWS DEV con sesion: (a) badge Ambiente DEV; (b) nota con submission_token sin duplicar con doble envio; (c) expected_state obsoleto con aviso amable (409) sin 500; (d) diagnostico de concurrencia con 0 errores 5xx y 0 Traceback en CloudWatch. Requiere sesion."
+    }
+  ],
+  "warnings": [
+    "AC-3, AC-4, AC-5 y AC-7 requieren aceptacion humana (approve.py accept); el Deployer no declara DONE sin ella.",
+    "Riesgo informativo (F-7 del Reviewer): statement_timeout de 10 s aplica a todas las conexiones, incluidas exportaciones XLSX y dashboard; vigilar errores de timeout de consulta durante la aceptacion humana.",
+    "Conteo de Traceback en logs de la app desde el cutover: 0; no se leyeron lineas de log."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": true,
+    "update_environment_note": "El unico update-environment se ejecuto en la etapa DEPLOYING de esta misma sesion (deployment-01); en VERIFYING no hubo escrituras.",
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

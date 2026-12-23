@@ -1,0 +1,106 @@
+schema_version: 1
+task:
+  id: CRM-EMBUDO-4-DASHBOARD
+  title: 'Dashboard ejecutivo: funnel secuencial de 8 estados, casos por estado en orden y motivos de
+    perdida'
+  objective: Actualizar el Dashboard Ejecutivo (/dashboard) al embudo de 8 estados respetando su arquitectura
+    server-side sin JS de graficos, la separacion current_snapshot vs period_activity, el control de acceso
+    exclusivo CEO/CTO (403 fail-closed) y el sistema de diseno del sitio.
+  source:
+    type: story
+    ref: Definida con el humano el 2026-12-19 tras cerrar CRM-EMBUDO-3-AJUSTES y CRM-CALIDAD-5-REFACTOR-DATOS
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: En la tarjeta «Funnel y tasas observables» (period_activity, solo con periodo activo
+      y cobertura completa post-cutover de migracion 008), se muestra el embudo secuencial de las 7 etapas
+      progresivas en orden de CRM_STATE_CONTRACT (Nuevo -> Asignado -> En seguimiento -> Reunion agendada
+      -> Reunion realizada -> En tramite -> Cerrado) y Perdido aparte como salida del embudo. Cada etapa
+      usa COUNT(DISTINCT id_lead) sobre la cohorte del periodo (colapsando codigos legacy via crm_state_aggregate_key,
+      sin doble conteo), mostrando conteo, tasa paso a paso respecto a la etapa anterior y tasa acumulada
+      desde ingreso; Perdido muestra conteo y porcentaje sobre la cohorte. Las transiciones detalladas
+      origen -> destino observables se conservan en un desplegable (<details>). Sin periodo, sin cutover
+      o con cobertura parcial sigue fallando cerrado sin mostrar tasas.
+    verification: both
+  - id: AC-2
+    description: Se agrega la tarjeta «Motivos de perdida» en el bloque de Analisis (ambito current_snapshot,
+      filtrada por los filtros de dimension y no restringida por fechas). Muestra los 6 motivos canonicos
+      de MOTIVOS_PERDIDA (app/models/crm_transitions.py) con conteo COUNT(DISTINCT id_lead) y porcentaje
+      sobre los leads en estado Perdido del filtro actual (y «Sin motivo registrado» solo si existen leads
+      perdidos sin motivo). Destaca visualmente con tono de alerta cuantos leads tienen «pidio no ser
+      contactado» (no reabribles), incluye enlace a /leads filtrado a Perdido, tabla accesible en <details>
+      y aislamiento de errores por seccion. Sin PII.
+    verification: both
+  - id: AC-3
+    description: La tarjeta «Casos por estado» (current_snapshot) muestra siempre las 8 etapas de CRM_STATE_CONTRACT
+      en el orden del embudo (Nuevo a Perdido), incluyendo las que tengan 0 leads, sumando codigos legacy
+      en su estado canonico y conservando el enlace de cada fila para filtrar por ese estado (y preservando
+      cualquier estado desconocido al final si existiera). El subtitulo del KPI «Cartera activa» se actualiza
+      a «Excluye Cerrado y Perdido», manteniendo la exclusion de codigos legacy en la consulta.
+    verification: both
+  - id: AC-4
+    description: 'El diseno visual respeta docs/UI_DESIGN_SYSTEM.md, docs/H3_3_4_DASHBOARD_DESIGN.md y
+      la skill tpi-ui-design: 100 % renderizado en servidor (sin JavaScript para graficos, sin scripts
+      ni estilos inline, CSP intacta), usando solo tokens CSS existentes en claro y oscuro con contraste
+      >= 4,5:1, sin genero ni estado civil, sin PII y con 0 px de desborde horizontal de pagina a 375,
+      768 y 1366 px.'
+    verification: both
+  - id: AC-5
+    description: 'Seguridad e integridad preservadas: /dashboard sigue restringido exclusivamente a superusuarios
+      (ceo/cto) devolviendo 403 fail-closed antes de ejecutar consultas a otros roles (incluido Coordinador)
+      o anonimos; toda la lectura corre dentro de una unica transaccion REPEATABLE READ READ ONLY (dashboard_read_snapshot)
+      con SQL parametrizado.'
+    verification: both
+  - id: AC-6
+    description: Pruebas automaticas nuevas/actualizadas que fallan sin cada regla (embudo secuencial
+      de 7 etapas + salida Perdido, tasas paso a paso y acumulada, sin doble conteo con legacy, cobertura
+      parcial fail-closed, motivos de perdida y destaque de no recontactar, casos por estado en orden
+      de 8 etapas con ceros, y 403 a no superusuarios). Todas las pruebas existentes pasan, cobertura
+      >= 85 %, lint/format/mypy/bandit en verde y el BASELINE de tests/unit/test_quality_gates.py no crece
+      (ninguna funcion nueva > 80 lineas ni complejidad sobre el umbral). CHANGELOG.md y docs/BITACORA.md
+      actualizados.
+    verification: automated
+  - id: AC-7
+    description: 'Comprobacion visual en AWS DEV con sesion de Socio a 1366, 768 y 375 px (tema claro
+      y oscuro): embudo secuencial de 8 estados con un periodo con historia completa, salida Perdido y
+      desplegable de transiciones; tarjeta «Motivos de perdida» con los motivos y destaque de «pidio no
+      ser contactado»; «Casos por estado» en orden del embudo; 0 px de desborde horizontal; y confirmar
+      que Coordinador sigue recibiendo 403 en /dashboard.'
+    verification: human
+  constraints:
+  - 'Fuente unica de verdad: los 8 estados salen de app/models/crm_states.py y los 6 motivos de perdida
+    de app/models/crm_transitions.py (MOTIVOS_PERDIDA, MOTIVO_NO_RECONTACTAR). No duplicar listas en plantillas,
+    servicios ni repositorios.'
+  - 'Respetar docs/H3_3_4_DASHBOARD_DESIGN.md y docs/UI_DESIGN_SYSTEM.md: cero librerias nuevas, cero
+    JavaScript de graficos, cero scripts o atributos style inline (CSP), solo tokens CSS existentes y
+    respeto estricto de los umbrales de test_quality_gates.py (funciones <= 80 lineas, complejidad <=
+    15).'
+  - 'change_class A: sin migraciones ni cambios de esquema, sin tocar scripts/sql/**, app/auth/**, Dockerfile,
+    deployment/** ni .github/**. Sin datos personales reales en pruebas ni evidencia.'
+  - Mantener la separacion estricta entre current_snapshot y period_activity, y el principio de cobertura
+    verificable de la migracion 008 (nunca mostrar tasas con historia incompleta).
+  dependencies:
+  - CRM-EMBUDO-3-TABLERO
+  - CRM-CALIDAD-5-REFACTOR-DATOS
+  risk:
+    level: low
+    notes: Cambio de lectura y presentacion en el Dashboard Ejecutivo (solo CEO/CTO). Sin migraciones
+      ni escrituras de datos; el riesgo principal es doble conteo al normalizar codigos legacy en el funnel,
+      cubierto con pruebas unitarias y de integracion.
+  status: closed
+closure:
+  closed_at: '2026-12-20T16:04:19Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-EMBUDO-4-DASHBOARD
+  release:
+    release_sha: 17732207fd59c3ca814c6d7846e6554032097a2a
+    pr_number: 224
+    application_version: h3-crm-embudo-4-dashboard-1773220-domainlocked-r1
+    bundle_sha256: acf8cbae5b6933a2086ff8ebb05210ad1c2e3e64cdb44511108ec38d1312e215
+    lkg: h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1
+    deployment: success
+    deployed_commit: 17732207fd59c3ca814c6d7846e6554032097a2a
+    verification: PASS
+  rework_rounds: 1

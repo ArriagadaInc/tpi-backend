@@ -22,6 +22,19 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-23 - Harness: tarea CRM-ASISTENTE-MCP-3-BD-REAL cerrada (DONE)
+
+- Titulo: Asistente TPI: conectarlo al servidor MCP de la base real (contenedor junto al backoffice) y usar un modelo DeepSeek vigente
+- Evidencia: `evidence/CRM-ASISTENTE-MCP-3-BD-REAL/` y `tasks/completed/CRM-ASISTENTE-MCP-3-BD-REAL.yaml`.
+- release_sha: `967db5fdc5a45af519d4e760596cc22c251451bc`
+- pr_number: `231`
+- application_version: `h3-crm-asistente-mcp-3-967db5f-domainlocked-r1`
+- bundle_sha256: `e49b1d83f3d4a0981be675ea6770ebd32f21cee0dde2bba0588b63eeb7972d3a`
+- lkg: `h3-crm-asistente-mcp-2-926c04f-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `967db5fdc5a45af519d4e760596cc22c251451bc`
+- verification: `PASS`
+
 ### 2026-12-23 - Excepción temporal de pip-audit para Pillow 13.0.0 (CVE-2026-137940)
 
 - Contexto: el aviso apareció después del último CI verde de `main`; el `Security Audit` fallaba en cualquier PR
@@ -59,6 +72,71 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Verificación humana (AC-6): queda para el humano en AWS DEV tras el despliegue: definir `TPI_MCP_DB_PASSWORD`,
   `ASSISTANT_MCP_TOKEN`, `ASSISTANT_MCP_URL=http://127.0.0.1:8600/mcp` y `ASSISTANT_DEMO_MCP_ENABLED=false` y, como Socio o
   Coordinador, comprobar que las preguntas responden con insignia MCP real, sin nombres/datos de clientes y sin 5xx.
+
+### 2026-12-21 - Harness: tarea CRM-ASISTENTE-MCP-2-AJUSTES cerrada (DONE)
+
+- Titulo: Asistente TPI: icono de mayordomo (Variante A), respuestas escuetas en texto plano y pulido visual
+- Evidencia: `evidence/CRM-ASISTENTE-MCP-2-AJUSTES/` y `tasks/completed/CRM-ASISTENTE-MCP-2-AJUSTES.yaml`.
+- release_sha: `926c04f4e46618921a297ce3c70428b892a4ef03`
+- pr_number: `230`
+- application_version: `h3-crm-asistente-mcp-2-926c04f-domainlocked-r1`
+- bundle_sha256: `4913a70533dea3ddcb8a514c3f63da0e37f9d58c81ff35380dc1acf89fa341d2`
+- lkg: `h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `926c04f4e46618921a297ce3c70428b892a4ef03`
+- verification: `PASS`
+
+### 2026-12-21 - Harness: tarea CRM-ASISTENTE-MCP-1 cerrada (DONE)
+
+- Titulo: Asistente TPI con MCP Client (DeepSeek + burbuja flotante con cerebro palpitante y mini MCP Server de prueba)
+- Evidencia: `evidence/CRM-ASISTENTE-MCP-1/` y `tasks/completed/CRM-ASISTENTE-MCP-1.yaml`.
+- release_sha: `5508e1cbd5bd8626b42c463d73546f7e48063c23`
+- pr_number: `229`
+- application_version: `h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1`
+- bundle_sha256: `32e72e32b9619f8239b8843dbf958aff8beee4a44b5ce7773389c60512899570`
+- lkg: `h3-crm-leads-buscador-1-644cf6c-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `5508e1cbd5bd8626b42c463d73546f7e48063c23`
+- verification: `PASS`
+
+### 2026-12-21 - Harness: tarea CRM-LEADS-BUSCADOR-1 cerrada (DONE)
+
+- Titulo: Buscador y ordenamiento de Leads: busqueda precisa por Nombre o RUT (sin ruido ni tildes) y orden por Edad y RUT numerico
+- Evidencia: `evidence/CRM-LEADS-BUSCADOR-1/` y `tasks/completed/CRM-LEADS-BUSCADOR-1.yaml`.
+- release_sha: `644cf6cef951d03d3701e3541bf6a5bd9a5f51a3`
+- pr_number: `228`
+- application_version: `h3-crm-leads-buscador-1-644cf6c-domainlocked-r1`
+- bundle_sha256: `f8df28d848801cd5e4e9b2aed0a9457682d02e73318f82b4d2e76e35cabe1c75`
+- lkg: `h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `644cf6cef951d03d3701e3541bf6a5bd9a5f51a3`
+- verification: `PASS`
+
+### 2026-12-21 - Harness: tarea CRM-EMBUDO-5-LINEA-TIEMPO cerrada (DONE)
+
+- Titulo: Ficha del lead: linea de tiempo visual de los 7 estados del embudo (fechas, dias por etapa y variante Perdido)
+- Evidencia: `evidence/CRM-EMBUDO-5-LINEA-TIEMPO/` y `tasks/completed/CRM-EMBUDO-5-LINEA-TIEMPO.yaml`.
+- release_sha: `e2f2714fa933e73ecf0d57b6228cd65d46412c3d`
+- pr_number: `227`
+- application_version: `h3-crm-embudo-5-linea-tiempo-e2f2714-domainlocked-r1`
+- bundle_sha256: `a805ffc09e2f9d3f010ebe806c22203c08488ab54bc8b341823ce207db01ba90`
+- lkg: `h3-crm-prod-hardening-1-371e961-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `e2f2714fa933e73ecf0d57b6228cd65d46412c3d`
+- verification: `PASS`
+
+### 2026-12-21 - Harness: tarea CRM-PROD-HARDENING-1 cerrada (DONE)
+
+- Titulo: Endurecimiento pre-produccion: event loop no bloqueante, timeouts acotados, idempotencia de notas y deteccion de colisiones
+- Evidencia: `evidence/CRM-PROD-HARDENING-1/` y `tasks/completed/CRM-PROD-HARDENING-1.yaml`.
+- release_sha: `371e9619b373666d2192cb7f56f97b6ea3590665`
+- pr_number: `226`
+- application_version: `h3-crm-prod-hardening-1-371e961-domainlocked-r1`
+- bundle_sha256: `f689f1764d2d725417707d7c52e25a66018390253dc7576dc8889b7351f75b4a`
+- lkg: `h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `371e9619b373666d2192cb7f56f97b6ea3590665`
+- verification: `PASS`
 
 ### 2026-12-21 - CRM-ASISTENTE-MCP-2-AJUSTES: icono de mayordomo (Variante A), respuestas escuetas en texto plano y pulido visual
 
@@ -183,6 +261,32 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   nueva), y el cálculo se extrae a un módulo dedicado para no crecer `_resolve_detail_context` ni el BASELINE de
   `tests/unit/test_quality_gates.py`. La verificación visual en AWS DEV (AC-6) queda para el humano tras el despliegue.
 
+### 2026-12-20 - Harness: tarea CRM-EMBUDO-4-AJUSTES cerrada (DONE)
+
+- Titulo: Dashboard ejecutivo: vista Todo el stock por defecto, filtros desplegables y ajustes visuales del funnel y motivos
+- Evidencia: `evidence/CRM-EMBUDO-4-AJUSTES/` y `tasks/completed/CRM-EMBUDO-4-AJUSTES.yaml`.
+- release_sha: `26184e96e3b50a2c645a7606c1e8140d366e93a1`
+- pr_number: `225`
+- application_version: `h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1`
+- bundle_sha256: `2008adffd52ea0dba5e2aa36beaed153e36839554e02ec74f86f7e3f0a88f162`
+- lkg: `h3-crm-embudo-4-dashboard-1773220-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `26184e96e3b50a2c645a7606c1e8140d366e93a1`
+- verification: `PASS`
+
+### 2026-12-20 - Harness: tarea CRM-EMBUDO-4-DASHBOARD cerrada (DONE)
+
+- Titulo: Dashboard ejecutivo: funnel secuencial de 8 estados, casos por estado en orden y motivos de perdida
+- Evidencia: `evidence/CRM-EMBUDO-4-DASHBOARD/` y `tasks/completed/CRM-EMBUDO-4-DASHBOARD.yaml`.
+- release_sha: `17732207fd59c3ca814c6d7846e6554032097a2a`
+- pr_number: `224`
+- application_version: `h3-crm-embudo-4-dashboard-1773220-domainlocked-r1`
+- bundle_sha256: `acf8cbae5b6933a2086ff8ebb05210ad1c2e3e64cdb44511108ec38d1312e215`
+- lkg: `h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `17732207fd59c3ca814c6d7846e6554032097a2a`
+- verification: `PASS`
+
 ### 2026-12-20 - CRM-PROD-HARDENING-1: endurecimiento pre-producción (event loop, timeouts, idempotencia y colisiones)
 
 - Qué se hizo: blindar el backoffice y la API pública frente a concurrencia real en producción (10-25 asesores simultáneos
@@ -235,6 +339,19 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Sin migraciones, sin cambios de esquema, sin tocar `app/auth/**`, `Dockerfile`, `deployment/**` ni `.github/**`.
   `/dashboard` conserva el 403 fail-closed y la lectura en una única transacción `REPEATABLE READ READ ONLY`.
 
+### 2026-12-19 - Harness: tarea CRM-CALIDAD-5-REFACTOR-DATOS cerrada (DONE)
+
+- Titulo: Calidad 5: partir assign_lead, _build_crm_query_filters y el dashboard ejecutivo sin cambiar el comportamiento
+- Evidencia: `evidence/CRM-CALIDAD-5-REFACTOR-DATOS/` y `tasks/completed/CRM-CALIDAD-5-REFACTOR-DATOS.yaml`.
+- release_sha: `4e4b6a80f0cba1e83958242f580160ff587ac1bd`
+- pr_number: `222`
+- application_version: `h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1`
+- bundle_sha256: `ab1a59e530936b6b0a3074e50c6e14d0da7240ff4c3d26faf53f005c9142c852`
+- lkg: `h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `4e4b6a80f0cba1e83958242f580160ff587ac1bd`
+- verification: `PASS`
+
 ### 2026-12-19 - CRM-EMBUDO-4-DASHBOARD: funnel secuencial, motivos de pérdida y casos por estado
 
 - Qué se hizo: se actualizó el Dashboard Ejecutivo (`/dashboard`, solo CEO/CTO) para mostrar el embudo de 8 estados
@@ -265,6 +382,32 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Comprobación: en el índice oficial de Alpine (rama v3.24, `main`, x86_64) los otros diez paquetes fijados siguen vigentes.
 - Corrección: `krb5-libs` pasa a `1.22.5-r0` en el `Dockerfile`, la prueba de contrato `tests/security/test_app_image_supply_chain.py` y el control del CI `.github/workflows/ci.yml`.
 - Pendiente de decidir: sexta vez que un pin exacto de Alpine deja de resolverse (PR 156, 199, 206, 210, 218 y este).
+
+### 2026-12-18 - Harness: tarea CRM-EMBUDO-3-AJUSTES cerrada (DONE)
+
+- Titulo: Embudo de 8 estados: ajustes QA de tablero, ficha, regla Nuevo y adjuntos sin nota
+- Evidencia: `evidence/CRM-EMBUDO-3-AJUSTES/` y `tasks/completed/CRM-EMBUDO-3-AJUSTES.yaml`.
+- release_sha: `1122fa8033624f0165dac068a77a1b959c70315b`
+- pr_number: `221`
+- application_version: `h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1`
+- bundle_sha256: `6acf6629d569e59e096cbccfe12fb9a581c20d3c1c6cd2468ebb2079cfcc65d8`
+- lkg: `h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `1122fa8033624f0165dac068a77a1b959c70315b`
+- verification: `PASS`
+
+### 2026-12-18 - Harness: tarea CRM-EMBUDO-3-TABLERO cerrada (DONE)
+
+- Titulo: Embudo de 8 estados en pantalla: tablero, diálogo de motivo de pérdida y ficha
+- Evidencia: `evidence/CRM-EMBUDO-3-TABLERO/` y `tasks/completed/CRM-EMBUDO-3-TABLERO.yaml`.
+- release_sha: `f4b8909346193b5aace5dba6591cad837c095606`
+- pr_number: `220`
+- application_version: `h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1`
+- bundle_sha256: `6ac7ada97961dfc5b2ea33dd1a4cbb30320748b212cf00cd184d8168ea6ca849`
+- lkg: `h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `f4b8909346193b5aace5dba6591cad837c095606`
+- verification: `PASS`
 
 ### 2026-12-18 - CRM-EMBUDO-3-AJUSTES: ajustes QA del tablero, ficha, regla Nuevo y adjuntos sin nota
 

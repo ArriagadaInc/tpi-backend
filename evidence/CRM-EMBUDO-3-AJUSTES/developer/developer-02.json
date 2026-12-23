@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-3-AJUSTES",
+  "created_at": "2026-12-18T18:47:33Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612181827-developer-sup8ded44",
+  "head_sha": "cc793f9e5817202aabb3cd7740c0879c6813c937",
+  "branch": "harness/CRM-EMBUDO-3-AJUSTES-ajustes",
+  "pr_number": 221,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit/test_attachments_service.py tests/unit/test_attachments_web.py tests/unit/test_crm_embudo3_ajustes.py tests/unit/test_attachments_marks.py --no-cov",
+    "result": "PASS",
+    "notes": "92 passed en la bateria enfocada del retrabajo. Bateria amplia (test_crm_embudo3_ajustes, test_crm_transitions, test_crm_embudo3_tablero_web, test_crm_ui5_tablero_mover_web, test_crm_ui5_ajustes_web, test_crm_perfiles_rbac, test_attachments_service, test_attachments_web, test_attachments_marks, test_web_app, test_crm_ui4_ajustes_css, test_crm_ui5_ajustes_css, test_crm_ui7_adjuntos_fechas, test_crm_calidad4_caracterizacion): 374 passed + 1 fallo preexistente de entorno ajeno al cambio (test_web_app.py::test_typography_is_hosted_locally_without_external_font_requests, mimetype woff2 como application/octet-stream en Windows). La suite completa y la cobertura >= 85% las valida el CI (Tests SUCCESS del PR #221 en cc793f9)."
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pytest_coverage": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": ".board-kanban-scroll declara max-height y overflow-y: auto; la altura se expresa ahora con el token --board-kanban-chrome (F-3) en lugar del 220px suelto: max-height: calc(100dvh - var(--board-kanban-chrome)). Pruebas: test_board_kanban_scroll_tiene_altura_controlada y test_board_kanban_scroll_max_height_usa_token_no_tamano_suelto. La comprobacion visual de 0 px de desborde a 375/768/1366 px queda para el smoke del humano."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "El radio del dialogo conserva su tamano natural (test_perdida_radio_conserva_tamano_natural); al cerrar con Cancelar/Esc el foco vuelve a la tarjeta (test_board_js_close_devuelve_foco_a_la_tarjeta). Ademas closePerdidaDialog limpia pendingPerdidaCard, resetea el dialogo y devuelve el foco tambien en el fallback sin <dialog>.close() (F-4, test_board_js_close_perdida_limpia_referencia_en_fallback_sin_close)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "#motivo_perdida y #detalle_perdida quedan dentro de .state-perdida-fields[data-state-perdida-fields]; app.js agrega .is-js y alterna .is-visible segun el valor de #estado_lead (mejora progresiva). .card.perdida-summary comparte padding var(--space-5). Pruebas: test_state_perdida_fields_tiene_mejora_progresiva, test_app_js_muestra_perdida_solo_al_elegir_perdido, test_perdida_summary_tiene_padding_de_tarjeta."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "validate_transition, allowed_transition_targets y potential_target_states rechazan 'nuevo' para ceo/cto y roles tecnicos de escritura, conservando el no-op si ya esta en nuevo. La columna Nuevo muestra «No disponible como destino» y 'nuevo' no aparece en «Mover a…» ni en el selector de la ficha. Pruebas: test_socio_no_puede_fijar_nuevo, test_potential_target_states_por_perfil, test_allowed_transition_targets_socio, test_move_socio_targets_are_role_aware, test_coordinator_and_socio_state_matrix."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "markDropTargetsForCard omite la columna de origen (column === source) antes de marcar .board-col-no-drop. Prueba: test_board_js_no_marca_columna_origen_como_no_drop."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "Corregido el hallazgo F-1: _format_follow_up_fragment ya no emite salto de linea tras el encabezado cuando la nota no tiene texto, de modo que un adjunto sin nota queda '[ts] autor\\n[adjunto:...]' (un unico bloque) y parse_lead_comments no cae en fallback; se conservan notas previas y vista/descarga. Se agregan pruebas de ida y vuelta (F-2): test_empty_note_with_attachment_round_trips_through_parser (servicio->parser, is_fallback False, nota con adjunto y notas previas intactas) y test_upload_empty_note_then_ficha_renders_attachment_and_prior_notes (POST -> render de la ficha: la marca cruda no se filtra al HTML y el adjunto se renderiza). Se mantienen test_upload_with_empty_note_is_allowed, test_append_with_attachments_and_empty_note_is_allowed, test_append_with_attachments_without_note_nor_files_is_rejected y test_comment_append_empty_note_is_400."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "Cada ajuste tiene prueba que falla sin el: AC-1 (altura + token), AC-2 (radios, foco y limpieza del fallback), AC-3, AC-5 en test_crm_embudo3_ajustes.py; AC-4 en test_crm_transitions.py + test_crm_perfiles_rbac.py + test_crm_ui5_tablero_mover_web.py; AC-6 en test_attachments_service.py (ida y vuelta parser) + test_attachments_web.py (render de ficha). Las pruebas existentes pasan sin debilitarse y el CI del PR #221 en cc793f9 esta verde (6/6)."
+    }
+  ],
+  "files_changed": [
+    "app/services/solicitud_service.py",
+    "app/web/static/css/app.css",
+    "app/web/static/js/board.js",
+    "tests/unit/test_attachments_service.py",
+    "tests/unit/test_attachments_web.py",
+    "tests/unit/test_crm_embudo3_ajustes.py"
+  ],
+  "assumptions": [
+    "Retrabajo R1 acotado a los hallazgos F-1..F-4 de la revision de f11177a3; no se tocan base de datos, Docker, CI, infraestructura ni politicas de escaneo de adjuntos.",
+    "Sin migraciones de base de datos (migrations_included=false).",
+    "El unico fallo local restante (mimetype woff2 en Windows) es preexistente y ajeno a este cambio; lo valida el CI en Linux (Tests SUCCESS).",
+    "La verificacion visual final (desborde a 375/768/1366, dialogo centrado y foco en navegador real) queda para el smoke del humano en DEV.",
+    "La cobertura >= 85% la garantiza el CI (Tests SUCCESS del PR #221 en cc793f9)."
+  ],
+  "migrations_included": false
+}

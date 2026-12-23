@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-CALIDAD-5-REFACTOR-DATOS",
+  "created_at": "2026-12-19T19:00:09Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612191856-reviewer-sup37b81d",
+  "release_sha": "4e4b6a80f0cba1e83958242f580160ff587ac1bd",
+  "reviewed_sha": "52135261402191cd3247023c7c1805c75bd28064",
+  "reviewed_tree": "e0dd7ff62d7beea90432d7476f04f44273646cae",
+  "release_tree": "e0dd7ff62d7beea90432d7476f04f44273646cae",
+  "candidate_evidence": "evidence/CRM-CALIDAD-5-REFACTOR-DATOS/deployment/candidate-01.json",
+  "merge_evidence": "evidence/CRM-CALIDAD-5-REFACTOR-DATOS/deployment/merge-01.json",
+  "review_evidence": "evidence/CRM-CALIDAD-5-REFACTOR-DATOS/reviewer/review-01.json",
+  "application_version": "h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1",
+  "lkg_version_label": "h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree: git rev-parse 4e4b6a8^{tree} == 5213526^{tree} == e0dd7ff62d7beea90432d7476f04f44273646cae (== reviewed_tree de review-01 y release_tree de merge-01)",
+      "result": "PASS"
+    },
+    {
+      "name": "release_sha_on_main: tras git fetch origin main, 4e4b6a8 es la punta de origin/main (merge-base --is-ancestor exit 0), squash de PR #222 con padre 5e291a8 (== main_parent_sha de merge-01)",
+      "result": "PASS"
+    },
+    {
+      "name": "publish_run_success_for_release_sha: gh run view 50524897969 -> conclusion success, headSha 4e4b6a80f0cba1e83958242f580160ff587ac1bd",
+      "result": "PASS"
+    },
+    {
+      "name": "digests_exist_and_immutable: ecr describe-images tpi-dev-app sha256:72bcb30f... y tpi-dev-caddy sha256:cad9ce08... -> imageStatus ACTIVE, tag 4e4b6a8...; referencias por digest sha256 (content-addressed); repos IMMUTABLE segun environments/dev.yaml (ecr_tag_mutability; describe-repositories no consultado por no figurar en las plantillas de la skill)",
+      "result": "PASS"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero: describe-image-scan-findings app y caddy -> status COMPLETE, findings [], findingSeverityCounts {} (HIGH 0, CRITICAL 0)",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match: reconstruccion independiente con build_domain_locked_bundle (template deployment/aws/docker-compose.domainlocked.yml; git diff --quiet contra el release_sha exit 0) -> sha256 ab1a59e530936b6b0a3074e50c6e14d0da7240ff4c3d26faf53f005c9142c852, b64 qxpZ5TCTa2sKMHTlDG4U0NpyQP9MPSb69T8AXJFCyFI=, 4917 bytes; identico al candidate",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain: zip con una sola entrada docker-compose.yml; sin 'build:'; sin genialabs; imagenes solo por los dos digests del candidate (3 referencias: api, backoffice, caddy)",
+      "result": "PASS"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle: s3api head-object --checksum-mode ENABLED de la key del candidate -> ChecksumSHA256 qxpZ5TCTa2sKMHTlDG4U0NpyQP9MPSb69T8AXJFCyFI= FULL_OBJECT, ContentLength 4917, SSE AES256",
+      "result": "PASS"
+    },
+    {
+      "name": "application_version_source_bundle_matches: describe-application-versions del label candidate -> SourceBundle bucket elasticbeanstalk-us-east-2-821656895812 y key .../ab1a59e5...c852.zip (== s3.key del candidate), Status UNPROCESSED",
+      "result": "PASS"
+    },
+    {
+      "name": "identity_chain_complete: reviewed tree e0dd7ff -> release_sha 4e4b6a8 -> publish run 50524897969 -> digests app 72bcb30f / caddy cad9ce08 -> bundle sha256 ab1a59e5 -> key S3 content-addressed -> AV h3-crm-calidad-5-refactor-datos-4e4b6a8-domainlocked-r1",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version: describe-environments tpi-backoffice-dev-green -> VersionLabel h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1, Ready/Green/Ok, AbortableOperationInProgress false, plataforma AL2023 v4.13.6 Docker",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_application_version_usable: AV del LKG existe (UNPROCESSED) con SourceBundle .../6acf6629...65d8.zip; head-object -> ChecksumSHA256 as9mKdVp5Z4JbLzP4S+5pYHCDTwcbNJGjrsgec/MZdg=, 4917 bytes (== candidate.lkg.source_bundle)",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr: tpi-dev-app sha256:51739916... y tpi-dev-caddy sha256:dad8738e... -> ACTIVE, tag 1122fa8...",
+      "result": "PASS"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence: inspeccion estructural del compose del bundle: las variables sensibles son solo referencias de interpolacion obligatoria sin valor literal; literales solo no secretos (dominios, bucket de adjuntos, hosted zone id publico, upstreams). candidate-01, merge-01 y este payload no contienen valores sensibles ni URLs prefirmadas. No hay scan auxiliar humano; no se ejecutaron busquedas de secretos por shell",
+      "result": "PASS"
+    },
+    {
+      "name": "smoke_plan_present: 9 pasos (HTTPS publico, login backoffice, API catalogs, /leads exige auth, CSS estatico, sin redireccion a dominio legado, cadena de identidad en runtime, conteos de logs, aceptacion humana AC-5)",
+      "result": "PASS"
+    },
+    {
+      "name": "cutover_is_version_label_only: deployment_plan.commands = un unico update-environment --environment-name --version-label; sin --option-settings, template, platform ni tier; option_settings_used false; environment_properties_required []",
+      "result": "PASS"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist: 'elasticbeanstalk update-environment' esta en aws.modes.cutover (Deployer en DEPLOYING) y aws.modes.rollback (Deployer en ROLLING_BACK); ningun flag de global_deny_flags. Verificado por inspeccion; no se ejecuto dry-run (prohibido en candidate_read)",
+      "result": "PASS"
+    },
+    {
+      "name": "single_promotion_no_retries: un solo comando de cutover; espera por polling describe-environments 30 s / max 30 min sin reintentos de update",
+      "result": "PASS"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt: rollback_plan.version_label = LKG observado, un solo update-environment --version-label, max_attempts 1, condicionado a las 7 condiciones de rollback_authorization (no por timestamp)",
+      "result": "PASS"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan: plan sin IAM, Route53, secretos ni migraciones; database_changes: ninguna (refactor sin cambio de esquema)",
+      "result": "PASS"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log: el plan solo usa aws_guard (salida minimizada); smoke de logs solo por conteos de indicadores",
+      "result": "PASS"
+    },
+    {
+      "name": "residue_classification_by_phase: S3 key content-addressed y AV ya creados (residuo esperado de PREPARING, conservables); environment sin operacion en curso; sin escrituras de datos del Deployer; asignaciones de prueba de AC-5 quedan como datos de prueba DEV",
+      "result": "PASS"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback: rollback_plan.conditions excluye explicitamente defectos puramente funcionales (not_purely_functional_defect); F-1 menor declarado como no motivo de rollback",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "CR-1",
+      "severity": "info",
+      "file": "environments/dev.yaml",
+      "summary": "La inmutabilidad de tags ECR se toma de environments/dev.yaml (IMMUTABLE) y del uso de referencias por digest; no se consulto ecr describe-repositories porque no esta entre las plantillas de comando de la skill.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "CR-2",
+      "severity": "info",
+      "file": "app/repositories/solicitud_repository.py",
+      "summary": "Se arrastra el hallazgo menor F-1 de la revision de software (assign_lead confirma tambien cuando devuelve False); sin efecto observable y no afecta al release.",
+      "required_action": "Atender en una tarea futura, segun review-01."
+    }
+  ],
+  "risks": [
+    "Refactor de asignacion de leads y consultas de tablero/dashboard (riesgo medio): cubierto por caracterizacion y por la aceptacion humana AC-5 en DEV; rollback version-only al LKG disponible y verificado.",
+    "ECR lifecycle keep-100: digests del LKG presentes hoy; riesgo menor si pasan muchas publicaciones antes del cutover."
+  ]
+}

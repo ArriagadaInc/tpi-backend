@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-4-DASHBOARD",
+  "created_at": "2026-12-19T22:10:24Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612192207-reviewer-supd98b7e",
+  "reviewed_sha": "1ebcda1f5bdd2690491bc20bb3ac1d7a32704c6d",
+  "reviewed_tree": "209ecd8daf4325481ee41144c059343a62e20dec",
+  "pr_number": 224,
+  "ci": {
+    "status": "PASS",
+    "conclusion": "success",
+    "run_id": 50544767081,
+    "head_sha": "1ebcda1f5bdd2690491bc20bb3ac1d7a32704c6d",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "info",
+      "file": "app/services/executive_dashboard_service.py:546-622",
+      "summary": "Resuelto (era major en review-01). _build_funnel_stages calcula la etapa progresiva maxima por lead (legacy colapsado via crm_state_aggregate_key, Perdido excluido del maximo) y una suma de sufijos: n no creciente, step_rate <= 100 % y cumulative_rate monotona. Semantica documentada en docstring, modelo FunnelStage y chart-summary de la plantilla. Prueba test_build_funnel_stages_skipped_stage_is_monotonic cubre asignado -> reunion_agendada y nuevo -> cerrado y falla con la implementacion anterior (reunion_agendada=1 > en_seguimiento=0).",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-2",
+      "severity": "info",
+      "file": "app/services/executive_dashboard_service.py:280-284",
+      "summary": "Resuelto (era minor). _build_motivos_perdida devuelve [] si no hay perdidos; test_motivos_perdida_empty_when_no_lost_leads y test_motivos_perdida_empty_state_when_no_lost_leads ejercen el camino real del servicio y el estado vacio de la tarjeta.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-3",
+      "severity": "info",
+      "file": "tests/unit/test_executive_dashboard_service.py:367-397",
+      "summary": "Resuelto (era minor). La prueba del embudo incluye el lead l4 con sin_contacto y asignado: asignado cuenta 3 leads, no 4.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-4",
+      "severity": "info",
+      "file": "tests/unit/test_executive_dashboard_service.py",
+      "summary": "En el entorno del Reviewer las mismas 11 pruebas fallan por falta de configuracion de base de datos (como en review-01); las 128 restantes pasan, incluidas las 2 nuevas y test_quality_gates.py. Los 12 errores locales de mypy son de stubs que faltan (import-untyped) y no estan en archivos del dashboard. El CI del SHA exacto (run 50544767081) esta verde con la suite completa, cobertura, lint y mypy.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI verde en el SHA exacto 1ebcda1 (gh pr checks 224; gh run view 50544767081 headSha=1ebcda1, conclusion=success)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: embudo de 7 etapas en el orden de CRM_STATE_CONTRACT + Perdido aparte (executive_dashboard_service.py:546-622); COUNT DISTINCT por lead via _funnel_reach (repository:850) con legacy colapsado; tasa paso a paso y acumulada monotonas (test_build_funnel_stages_skipped_stage_is_monotonic, test_build_funnel_stages_sequential_and_perdido_no_double_count); transiciones en <details> (executive_dashboard.html:368); falla cerrado sin cutover o con cobertura parcial (test_funnel_is_unavailable_without_cutover_and_explains_why, test_funnel_is_unavailable_when_coverage_is_partial)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: tarjeta Motivos de perdida (executive_dashboard.html:304-348) con los 6 motivos de MOTIVOS_PERDIDA + Sin motivo solo si aplica (service:257-300, test_motivos_perdida_shows_6_canonical_plus_sin_motivo); destaque motivo-row--alert (html:314); enlace _motivos_perdida_href (routes/dashboard.py:157); tabla en <details> (html:323); aislamiento de errores (test_motivos_perdida_card_is_isolated_when_section_fails); estado vacio real (test_motivos_perdida_empty_when_no_lost_leads)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: Casos por estado con 8 etapas en orden, ceros, legacy sumado y desconocidos al final (service:212-246; test_casos_por_estado_zero_fills_8_stages_and_sums_legacy, test_state_bars_use_funnel_order_and_escape_unknown_values); subtitulo 'Excluye Cerrado y Perdido' (executive_dashboard.html:136)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: server-side sin JS de graficos ni <script> nuevos en la plantilla, solo tokens CSS existentes en claro y oscuro (app.css), sin PII (test_contract_contains_no_lead_or_advisor_pii en CI); los 0 px de desborde se comprueban en AC-7",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: require_executive_access (routes/dashboard.py:68,335) sin cambios; 403 sin consultas (test_rejected_response_carries_no_dashboard_structure_or_data service.calls==0, test_anonymous_receives_403_without_dashboard_markup, test_hiding_the_link_is_not_the_access_control); lectura en dashboard_read_snapshot (service:106); SQL parametrizado",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: pruebas por regla (salto monotono, doble codigo legacy+canonico, fail-closed, motivos y vacio, casos por estado, 403); CI Tests con cobertura verde; ruff/black verdes locales; test_quality_gates.py pasa (BASELINE sin cambios, _build_funnel_stages ~77 lineas); CHANGELOG.md y docs/BITACORA.md actualizados",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: soporte de codigo para la verificacion humana (CSS responsive, 403 de Coordinador via require_executive_access); la comprobacion visual en AWS DEV queda pendiente del humano",
+      "result": "PASS"
+    },
+    {
+      "name": "Clase A: sin cambios en scripts/sql, app/auth, Dockerfile, deployment ni .github (git diff origin/main...HEAD vacio en esas rutas)",
+      "result": "PASS"
+    },
+    {
+      "name": "Fuente unica de verdad: estados desde CRM_STATE_CONTRACT y motivos desde MOTIVOS_PERDIDA/MOTIVO_NO_RECONTACTAR, sin listas duplicadas",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "El render del dashboard sigue en el limite de 20 consultas del test de conteo; una seccion futura lo superara.",
+    "AC-7 (comprobacion visual y 403 de Coordinador en AWS DEV) depende de la aceptacion humana."
+  ]
+}

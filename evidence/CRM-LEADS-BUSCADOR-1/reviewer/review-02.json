@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-LEADS-BUSCADOR-1",
+  "created_at": "2026-12-21T13:04:58Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612211302-reviewer-supde2f83",
+  "reviewed_sha": "12bd4d082629b0fda9f03e7b61109a61ea7ce0ad",
+  "reviewed_tree": "36cab3126f6eb8f48f3859edab9e953c274545a9",
+  "pr_number": 228,
+  "ci": {
+    "run_id": 50804351250,
+    "head_sha": "12bd4d082629b0fda9f03e7b61109a61ea7ce0ad",
+    "conclusion": "success",
+    "jobs": {
+      "Docker Build": "pass",
+      "Lint & Format": "pass",
+      "Release Tooling Validation": "pass",
+      "Secret Scan": "pass",
+      "Security Audit": "pass",
+      "Tests": "pass"
+    },
+    "tests_summary": "3102 passed, 17 skipped; cobertura total 91.78% (>= 85%); las 5 pruebas de tests/integration/test_crm_buscador_ordenamiento.py ejecutadas contra PostgreSQL en CI con PASSED (no skipped)"
+  },
+  "decision": "APPROVED",
+  "checks": [
+    {
+      "name": "AC-1: app/repositories/solicitud_repository.py:135-163 (_crm_search_filter: modo RUT por prefijo normalizado con _RUT_LIKE_RE linea 97 y _CRM_RUT_PREFIX_FRAGMENT 99-101; modo nombre por tokens AND con translate(UPPER(...)) 102-108 sin unaccent; _escape_like 120-122; parametros %s), aplicado en _build_crm_query_filters linea 457 junto a _crm_portfolio_asesor_filter linea 465 (compartido por /leads, tablero, columna y export); pruebas tests/integration/test_crm_buscador_ordenamiento.py (tildes, multi-palabra en distinto orden, prefijo RUT que ignora email/comentarios de otro lead, comodines literales) y tests/unit/test_crm_buscador_ordenamiento.py",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: app/web/templates/leads.html:32 (etiqueta 'Buscar por nombre o RUT') y :37 (placeholder con ejemplo de nombre y de RUT con puntos); filtros AFP/Estado/fechas/ocultos y flujo HTMX/GET sin cambios en el diff; contador cubierto por pruebas web existentes",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: solicitud_repository.py:369-378 (_CRM_RUT_NUMERIC_ORDER con NULLIF/REGEXP_REPLACE seguro; _CRM_SORT_COLUMNS con edad) y 484-512 (_normalize_crm_sort: nombre LOWER, RUT numerico + desempate p.rut, edad semantica con NULLS LAST en ambos sentidos); leads.html:74 opcion Edad; preservacion de sort_by=edad en paginacion, tablero (hx-get columna) y export probada en tests/unit/test_crm_buscador_web.py; orden real en PostgreSQL probado en test_sort_rut_numeric_orders_7_digit_base_before_8_digit y test_sort_edad_orders_by_age_with_null_last",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: pruebas unitarias (tests/unit/test_crm_buscador_ordenamiento.py), web (tests/unit/test_crm_buscador_web.py) e integracion PostgreSQL (tests/integration/test_crm_buscador_ordenamiento.py) agregadas; caracterizacion actualizada solo por columnas retiradas; CI run 50804351250 verde (ruff/black/mypy/bandit/pip-audit/cobertura 91.78%/docker); tests/unit/test_quality_gates.py sin cambios en el diff (BASELINE no crece); CHANGELOG.md y docs/BITACORA.md actualizados; no se toca CSS (leads.html solo texto de etiqueta/placeholder/opcion)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: criterio human (verificacion en AWS DEV sobre 10.100 leads); el codigo que lo habilita existe (solicitud_repository.py:135-163 y 484-512) y su comportamiento SQL esta probado contra PostgreSQL en CI; la verificacion real queda para aceptacion humana tras despliegue",
+      "result": "PASS",
+      "notes": "No verificable en REVIEWING."
+    },
+    {
+      "name": "Hallazgos de la ronda anterior: F-1 resuelto (5 pruebas de integracion PASSED en CI); F-2 resuelto (4 pruebas web de sort_by=edad); F-3 resuelto (translate con mayusculas y minusculas acentuadas, linea 94-95); F-4 resuelto (sufijo con prefijo alfabetico en tests/integration/test_h3_3_6_export_full.py:40)",
+      "result": "PASS"
+    },
+    {
+      "name": "Restricciones change_class A: git diff --stat origin/main...12bd4d0 solo toca app/repositories/solicitud_repository.py, app/web/templates/leads.html, CHANGELOG.md, docs/BITACORA.md y tests; sin migraciones, sin CREATE EXTENSION, sin pyproject.toml, scripts/sql, app/auth, Dockerfile, deployment ni .github",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad: SQL 100 % parametrizado (fragmentos constantes, valores por %s); ORDER BY solo desde ramas de lista blanca; filtro de cartera RBAC intacto (AND); sin PII real en pruebas (datos sinteticos con sufijo unico); sin secretos",
+      "result": "PASS"
+    },
+    {
+      "name": "Pruebas locales en el worktree del SHA (--no-cov): test_crm_buscador_ordenamiento, test_crm_buscador_web, test_crm_calidad5_caracterizacion, test_quality_gates: 67 passed",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-6",
+      "severity": "minor",
+      "file": "tests/integration/test_crm_buscador_ordenamiento.py:150-169",
+      "summary": "En test_search_treats_like_wildcards_as_literals la comprobacion negativa ('100Xok' no debe encontrar '100%_ok') no ejercita el escape: el patron '%100XOK%' no coincide con '100%_OK' con o sin escape. La comprobacion positiva si valida que el escape no rompe la consulta, y el escape esta cubierto por pruebas unitarias.",
+      "required_action": "Opcional en una tarea futura: sembrar un nombre como '100abok' y verificar que buscar '100%_ok' no lo devuelve."
+    },
+    {
+      "id": "F-7",
+      "severity": "minor",
+      "file": "tests/integration/test_crm_buscador_ordenamiento.py:131-148",
+      "summary": "El lead de ruido contiene el prefijo en email y comentarios, pero el telefono sembrado no contiene el prefijo, por lo que la exclusion por telefono solo esta cubierta a nivel de texto SQL (unitaria). En test_sort_edad la lista de limpieza se asigna tras sembrar los tres leads; si una siembra falla quedan datos sinteticos sin limpiar.",
+      "required_action": "Opcional: incluir el prefijo en el telefono del lead de ruido y acumular registros en recs tras cada siembra."
+    },
+    {
+      "id": "F-5",
+      "severity": "info",
+      "file": "app/repositories/solicitud_repository.py:373-378",
+      "summary": "Se mantienen retiradas las claves de orden telefono, afp, saldo_afp y estado_lead (solo accesibles por URL; caen a created_at). Coherente con las 4 opciones de AC-3.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Rendimiento < 2 s sobre 10.100 leads (AC-5) no se mide en CI: LIKE con translate/REPLACE no usa indice; se verifica en aceptacion humana en AWS DEV.",
+    "translate() cubre vocales acentuadas, dieresis y enie; otros diacriticos poco comunes no se normalizan (fuera del alcance de AC-1)."
+  ]
+}

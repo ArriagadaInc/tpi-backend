@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "approval",
+  "task_id": "CRM-EMBUDO-3-TABLERO",
+  "created_at": "2026-12-18T16:28:18Z",
+  "role": "human",
+  "created_by": "scripts/harness/approve.py",
+  "interactive": true,
+  "actor": {
+    "name": "Alvaro Arriagada",
+    "email": "37077654+ArriagadaInc@users.noreply.github.com"
+  },
+  "approved_commit": "f4b8909346193b5aace5dba6591cad837c095606",
+  "app_digest": "sha256:f2a597e732485b450d9be67ac7065e1b2b32a8329422b08bc337178b57118f23",
+  "caddy_digest": "sha256:369d37eb5dede446e5a177df35760ef9bfc8fb0fdbb5407d1a0918c3013d5214",
+  "bundle_sha256": "6ac7ada97961dfc5b2ea33dd1a4cbb30320748b212cf00cd184d8168ea6ca849",
+  "s3_key": "tpi-backoffice/dev-releases/h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1/6ac7ada97961dfc5b2ea33dd1a4cbb30320748b212cf00cd184d8168ea6ca849.zip",
+  "application_version": "h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "lkg_version_label": "h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1",
+  "candidate_evidence": {
+    "path": "evidence/CRM-EMBUDO-3-TABLERO/deployment/candidate-01.json",
+    "sha256": "18d668f751909d3f50305bd58f7baea3b6e26a12251c90f45893a394d23eba1a"
+  },
+  "rollback_authorization": {
+    "scope": "single_version_only_rollback_to_named_lkg",
+    "max_attempts": 1,
+    "lkg_version_label": "h3-crm-ui-8-celular-y-adjuntos-9143ca9-domainlocked-r1",
+    "conditions": [
+      "update_environment_accepted",
+      "environment_degraded_inconsistent_or_not_expected_state",
+      "lkg_application_version_usable",
+      "lkg_images_present_in_ecr",
+      "no_option_settings_required",
+      "not_purely_functional_defect",
+      "no_previous_rollback_attempt"
+    ]
+  },
+  "decision": "approved"
+}

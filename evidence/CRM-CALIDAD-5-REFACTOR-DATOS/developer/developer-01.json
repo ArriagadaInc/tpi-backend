@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-CALIDAD-5-REFACTOR-DATOS",
+  "created_at": "2026-12-19T18:27:36Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612191814-developer-sup744663",
+  "head_sha": "52135261402191cd3247023c7c1805c75bd28064",
+  "branch": "harness/CRM-CALIDAD-5-REFACTOR-DATOS",
+  "pr_number": 222,
+  "change_class": "A",
+  "tests": {
+    "command": "Local (sin PostgreSQL/Docker): python -m pytest tests/unit/test_crm_calidad5_caracterizacion.py tests/unit/test_quality_gates.py --no-cov -q -> 39 passed (35 de caracterizacion + 4 de quality gates). Las 7 pruebas de integracion de tests/integration/test_crm_calidad5_caracterizacion.py requieren PostgreSQL local (ausente) y corren en el job Tests del CI. CI PR #222 sobre 5213526: 6 jobs success (Lint & Format, Tests, Security Audit, Secret Scan, Docker Build, Release Tooling Validation).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_calidad5_caracterizacion.py (nuevo, 35 pruebas) y tests/integration/test_crm_calidad5_caracterizacion.py (nuevo, 7 pruebas) commiteados en 76fef42 ANTES de tocar el codigo, sobre origin/main 1122fa8. assign_lead (integracion): asignacion normal que asigna y audita en la misma transaccion, rechazo de una segunda asignacion activa, asesor inexistente, asesor que no es asesor, lead inexistente retorna false, concurrencia de dos solicitudes simultaneas (una sola gana, SELECT ... FOR UPDATE) y fallo de auditoria que retrocede la asignacion (rollback deja sin asignacion). _build_crm_query_filters: SQL y parametros para mas de 12 combinaciones (busqueda, estado, AFP, genero, estado civil, fechas desde/hasta, asesor, portfolio/alcance de cartera, origen, fuente, sin_asignar, estancado) y el orden con lista blanca + default via test_normalize_crm_sort_lista_blanca_y_default. _build_snapshot y executive_dashboard: snapshot y respuesta para mas de 4 combinaciones de filtros y rol (ceo/cto) via test_build_snapshot_mapea_y_propaga_filtros y test_executive_dashboard_respuesta_por_filtros_y_rol. Los valores esperados salen del codigo de origin/main antes de tocarlo."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "assign_lead se parte en la transaccion con nombre _assign_lead_tx y helpers con nombre (validacion del actor y del asesor, detalle de auditoria y fragmentos SQL), conservando el SELECT ... FOR UPDATE, el orden de las operaciones y la auditoria escrita en la misma transaccion. _build_crm_query_filters pasa a componer la clausula WHERE desde helpers con nombre (busqueda, estado, igualdad de columnas, fechas, asesor, alcance de cartera, texto, sin asignar y estancado) y constantes SQL con marcadores %s; _build_snapshot delega cada seccion en un helper; executive_dashboard extrae el render de error de filtro, el estado no disponible y el ensamblado del contexto de la plantilla. Las cuatro funciones quedan bajo 60 sentencias, complejidad 15, 15 ramas y 80 lineas (ruff C901/PLR0912/PLR0915 pasa sin noqa; test_quality_gates.py pasa). Las pruebas de AC-1 pasan sin cambios."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Se elimina el noqa de _build_crm_query_filters (la firma en app/repositories/solicitud_repository.py ya no lleva # noqa) y se retiran las cuatro entradas (assign_lead, _build_crm_query_filters, _build_snapshot y executive_dashboard) del BASELINE de tests/unit/test_quality_gates.py (diff de -4 lineas). tests/unit/test_quality_gates.py pasa (4 passed) y no se agrega ningun noqa ni entrada nueva (ruff check app/ tests/ scripts/ deployment/ -> All checks passed)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Las pruebas existentes pasan sin modificarse (CI PR #222 sobre 5213526 con 6 jobs success, incluido el job Tests con cobertura >= 85% y las 7 pruebas de integracion contra PostgreSQL). Localmente ruff, black, mypy y bandit pasan; 39 pruebas de caracterizacion + quality gates pasan. Sin dependencias nuevas (requirements/ y pyproject.toml no cambian) y sin tocar scripts/sql ni el esquema. CHANGELOG.md actualizado en Unreleased (seccion Refactorizado). docs/BITACORA.md: la entrada de cierre la genera el cierre automatico del Harness."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_verification",
+      "evidence": "Comprobacion humana en AWS DEV: asignar un lead a un asesor y ver que aparece en su cartera y en el historial; el tablero con busqueda, filtros, orden y paginacion se ve igual; el dashboard ejecutivo carga con los filtros de siempre para un Socio y para un Coordinador. Es un criterio humano: se verifica en VERIFYING tras el despliegue."
+    }
+  ],
+  "files_changed": [
+    "app/repositories/solicitud_repository.py (partir assign_lead y _build_crm_query_filters; retirar noqa)",
+    "app/services/executive_dashboard_service.py (partir _build_snapshot)",
+    "app/web/routes/dashboard.py (partir executive_dashboard)",
+    "tests/unit/test_crm_calidad5_caracterizacion.py (nuevo: caracterizacion AC-1, 35 pruebas)",
+    "tests/integration/test_crm_calidad5_caracterizacion.py (nuevo: caracterizacion AC-1, 7 pruebas)",
+    "tests/unit/test_quality_gates.py (retirar 4 entradas del BASELINE)",
+    "CHANGELOG.md (entrada en Unreleased, seccion Refactorizado)"
+  ],
+  "assumptions": [
+    "Base origin/main 1122fa8 revalidada al activar y al iniciar DEVELOPING; worktree sobre 1122fa8.",
+    "Tras el fix(docker) humano (PR #223, origin/main 5e291a8) se integro origin/main en la rama con un merge (5213526) que conserva el commit de caracterizacion (76fef42) antes del refactor (585925d); sin conflictos relevantes y sin reescribir historia ya publicada.",
+    "Refactor puro: mismas rutas, mensajes, estados HTTP, formulas, PDF, auditoria y permisos; sin cambios de comportamiento.",
+    "No se tocaron scripts/sql/**, app/auth/**, el motor ni las plantillas; el Valor Futuro de la Opcion II queda como esta (correccion de CRM-SIM-3-ESTUDIO-PENSION).",
+    "docs/BITACORA.md: la entrada de cierre la genera el cierre automatico del Harness (no la escribe el Developer).",
+    "Sin secretos, credenciales ni datos personales reales en el repositorio, pruebas ni evidencia (ejemplos ficticios)."
+  ],
+  "migrations_included": false
+}

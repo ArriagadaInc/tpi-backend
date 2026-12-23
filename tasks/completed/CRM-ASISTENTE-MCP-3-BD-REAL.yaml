@@ -1,0 +1,102 @@
+schema_version: 1
+task:
+  id: CRM-ASISTENTE-MCP-3-BD-REAL
+  title: 'Asistente TPI: conectarlo al servidor MCP de la base real (contenedor junto al backoffice) y
+    usar un modelo DeepSeek vigente'
+  objective: Que el asistente del CRM en AWS DEV pueda responder con datos reales de la base usando el
+    servidor MCP de solo lectura, desplegado como contenedor junto al backoffice y alcanzable solo por
+    loopback, sin cambiar el comportamiento hasta que el humano lo active con propiedades de Elastic Beanstalk.
+  source:
+    type: story
+    ref: Pedido del humano el 2026-12-22 (servidor MCP de la base TPI, fase de conexion con el CRM)
+  change_class: C
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: "En deployment/aws/docker-compose.domainlocked.yml agregar, despues del servicio caddy\
+      \ y antes\nde `volumes:`, este servicio tal cual (no va en docker-compose.ecr.yml):\n\n  # Servidor\
+      \ MCP de solo lectura del asistente. Comparte la red del backoffice y escucha solo\n  # en su loopback:\
+      \ no se alcanza desde Caddy, la API ni Internet.\n  mcp:\n    image: 821656895812.dkr.ecr.us-east-2.amazonaws.com/tpi-dev-mcp@sha256:66cbc2a19e0191aa96a4abc0b19cedbd9ba685197e5ced8bb28bf872ada27a51\n\
+      \    network_mode: \"service:backoffice\"\n    restart: unless-stopped\n    mem_limit: 300m\n  \
+      \  environment:\n      TPI_MCP_HTTP_HOST: 127.0.0.1\n      TPI_MCP_HTTP_PORT: \"8600\"\n      TPI_MCP_HTTP_OPCIONAL:\
+      \ \"1\"\n      TPI_MCP_HTTP_TOKEN: ${ASSISTANT_MCP_TOKEN:-}\n      TPI_MCP_DB_HOST: ${DATABASE_HOST:?DATABASE_HOST\
+      \ is required}\n      TPI_MCP_DB_PORT: ${DATABASE_PORT:-5432}\n      TPI_MCP_DB_NAME: ${DATABASE_NAME:?DATABASE_NAME\
+      \ is required}\n      TPI_MCP_DB_USER: tpi_mcp_ro\n      TPI_MCP_DB_PASSWORD: ${TPI_MCP_DB_PASSWORD:-}\n\
+      \      TPI_MCP_DB_SSLMODE: require\n      TPI_MCP_CUTOVER: ${LEAD_STATE_HISTORY_CUTOVER:-2026-09-20}\n\
+      \      TPI_MCP_MOSTRAR_NOMBRES: \"0\"\n    healthcheck:\n      test: [\"CMD\", \"python\", \"-c\"\
+      , \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8600/health', timeout=3)\"]\n\
+      \      interval: 30s\n      timeout: 5s\n      retries: 3\n    depends_on:\n      - backoffice"
+    verification: automated
+  - id: AC-2
+    description: '(a) deployment/iam/tpi-backoffice-dev-ecr-pull.json suma el recurso arn:aws:ecr:us-east-2:821656895812:repository/tpi-dev-mcp
+      en la sentencia PullOnlyTpiDevImages, sin otro cambio (el humano ya lo aplico en AWS con ese contenido).
+      (b) tests/unit/test_domain_locked_bundle.py: actualizar EXPECTED_BUNDLE_SHA256 y agregar una prueba
+      del servicio mcp: imagen fijada por sha256, sin ports, network_mode "service:backoffice", TPI_MCP_HTTP_HOST
+      127.0.0.1, TPI_MCP_DB_USER tpi_mcp_ro y TPI_MCP_MOSTRAR_NOMBRES "0". (c) deployment/build_eb_ecr_bundle.py
+      no cambia y el paquete sigue siendo reproducible.'
+    verification: automated
+  - id: AC-3
+    description: 'El modelo por defecto pasa de deepseek-chat (DeepSeek anuncio su baja para el 2026-07-24)
+      a deepseek-flash en app/config/settings.py, en la linea ASSISTANT_LLM_MODEL de deployment/aws/docker-compose.domainlocked.yml
+      y en la de docker-compose.yml. app/services/assistant/llm_client.py agrega al cuerpo de la peticion
+      "thinking": {"type": "disabled"}: deepseek-flash razona por defecto y con herramientas exigiria
+      devolver reasoning_content, que el orquestador descarta (error 400). Pruebas del cliente del modelo
+      y tests/unit/test_assistant_settings.py actualizadas.'
+    verification: automated
+  - id: AC-4
+    description: 'En app/services/assistant/orchestrator.py el mensaje de sistema: (a) incluye la fecha
+      de hoy en America/Santiago con el dia de la semana, calculada en cada consulta, para convertir «el
+      5 de enero» o «el jueves» en fechas; (b) solo afirma que los datos son de demostracion cuando assistant_demo_mcp_enabled
+      es verdadero; (c) pide que, si un resultado trae cliente «(oculto)», no invente nombres, cite el
+      id_lead y remita a la ficha. En app/web/templates/asistente_widget.html el chip «Estimar pension»
+      cambia por «Pendientes de hoy» (el servidor real no calcula pensiones). Con pruebas de orquestador
+      y widget.'
+    verification: automated
+  - id: AC-5
+    description: Suite completa verde con cobertura >= 85 %, ruff/black/mypy/bandit sin fallas, sin crecer
+      el BASELINE de tests/unit/test_quality_gates.py, y CHANGELOG.md y docs/BITACORA.md actualizados.
+    verification: automated
+  - id: AC-6
+    description: 'En AWS DEV despues del despliegue. Sin cambiar propiedades, el CRM y el asistente siguen
+      como antes. Luego el humano define en Elastic Beanstalk TPI_MCP_DB_PASSWORD, ASSISTANT_MCP_TOKEN,
+      ASSISTANT_MCP_URL=http://127.0.0.1:8600/mcp y ASSISTANT_DEMO_MCP_ENABLED=false y, como Socio o Coordinador,
+      comprueba: (a) «¿que reuniones hay hoy?» y «¿cuantos leads entraron este mes?» responden con insignia
+      MCP de una herramienta real y cifras coherentes con el CRM; (b) no aparecen nombres ni datos de
+      clientes; (c) sin errores 5xx.'
+    verification: human
+  constraints:
+  - 'change_class C acotada: en deployment/** tocar solo aws/docker-compose.domainlocked.yml e iam/tpi-backoffice-dev-ecr-pull.json;
+    en docker-compose.yml solo la linea del modelo. No tocar Dockerfile, docker-compose.ecr.yml, .github/**,
+    .ebextensions/**, Caddy, requirements/**, pyproject.toml, scripts/sql/** ni app/auth/**.'
+  - La imagen tpi-dev-mcp se construyo fuera de este repositorio y ya esta en ECR. Los agentes NO consultan
+    con AWS el repositorio tpi-dev-mcp (aws_guard solo admite tpi-dev-app y tpi-dev-caddy y el intento
+    terminaria en STOP) ni la reconstruyen.
+  - No cambiar el protocolo del cliente MCP (ya probado contra ese servidor), ni RBAC ni CSRF.
+  - 'Ningun secreto en repositorio, evidencia o registros: el token y la clave llegan solo por propiedades
+    de Elastic Beanstalk, que define el humano. Los agentes no tocan IAM ni usan --option-settings.'
+  - 'El main local del control root esta atrasado respecto de origin/main: armar el paquete con la plantilla
+    del commit del release (como en CRM-ASISTENTE-MCP-2-AJUSTES), no con la del checkout, y comprobar
+    que el docker-compose.yml del candidato tiene api, backoffice, caddy y mcp.'
+  dependencies:
+  - CRM-ASISTENTE-MCP-2-AJUSTES
+  risk:
+    level: medium
+    notes: Agrega un contenedor a la unica instancia de DEV (t3.small; el servidor midio 64 MB, limite
+      300 MB). Si no pudiera descargar la imagen, el despliegue fallaria; rollback de version al LKG.
+      Si se revierte despues de cambiar ASSISTANT_MCP_URL, hay que quitar esa propiedad.
+  status: closed
+closure:
+  closed_at: '2026-12-23T14:22:24Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-ASISTENTE-MCP-3-BD-REAL
+  release:
+    release_sha: 967db5fdc5a45af519d4e760596cc22c251451bc
+    pr_number: 231
+    application_version: h3-crm-asistente-mcp-3-967db5f-domainlocked-r1
+    bundle_sha256: e49b1d83f3d4a0981be675ea6770ebd32f21cee0dde2bba0588b63eeb7972d3a
+    lkg: h3-crm-asistente-mcp-2-926c04f-domainlocked-r1
+    deployment: success
+    deployed_commit: 967db5fdc5a45af519d4e760596cc22c251451bc
+    verification: PASS
+  rework_rounds: 0

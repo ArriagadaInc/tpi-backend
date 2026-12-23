@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "failure",
+  "task_id": "CRM-CALIDAD-5-REFACTOR-DATOS",
+  "created_at": "2026-12-19T18:35:00Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612191833-deployer-supa9423c",
+  "action": "scripts/harness/aws_guard.py sts get-caller-identity (primer paso del preflight de PREPARING_DEPLOYMENT)",
+  "resource": "sts:GetCallerIdentity (perfil logico tpi-dev, cuenta 821656895812, us-east-2)",
+  "principal": "no determinado: la sesion del perfil tpi-dev expiro antes de poder identificar el principal",
+  "error": "La sesion AWS expiro; la CLI pide reautenticar. Exit code 255. No es AccessDenied: no se evaluo ningun permiso.",
+  "state": "PREPARING_DEPLOYMENT",
+  "recommendation": "El humano reautentica el perfil tpi-dev en su terminal y reanuda el estado PREPARING_DEPLOYMENT (preflight, publish ECR del release SHA 4e4b6a80f0cba1e83958242f580160ff587ac1bd, bundle, S3, AV, plan). El merge ya esta registrado (merge-01.json).",
+  "residues": [],
+  "access_denied": false
+}

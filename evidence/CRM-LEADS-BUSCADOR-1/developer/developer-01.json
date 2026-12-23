@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-LEADS-BUSCADOR-1",
+  "created_at": "2026-12-21T12:22:58Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612211145-developer-supe075fc",
+  "head_sha": "087025b522589373d829cbb6c954b33a8d293ec1",
+  "branch": "harness/CRM-LEADS-BUSCADOR-1-buscador-ordenamiento",
+  "pr_number": 228,
+  "change_class": "A",
+  "tests": {
+    "command": "pytest tests/ --cov=app --cov-fail-under=85",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_buscador_ordenamiento.py y test_crm_calidad5_caracterizacion.py cubren prefijo RUT (con/sin puntos y guion, verificador K), modo nombre (tildes, multi-palabra), escape de comodines LIKE y retirada de columnas (email/telefono/comentarios/estado/AFP)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "app/web/templates/leads.html muestra la etiqueta 'Buscar por nombre o RUT' y un placeholder con ejemplo concreto de nombre y RUT con puntos; filtros existentes y flujo HTMX/GET intactos."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "_normalize_crm_sort y _CRM_SORT_COLUMNS soportan 4 opciones: created_at, nombre (case-insensitive), rut (numerico con desempate por p.rut) y edad (NULLS LAST, direccion semantica). sort_by=edad fluye a paginacion, tablero y exportacion XLSX."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Suite de unidad relevante verde; ruff/black/mypy/bandit verdes; test_quality_gates.py sin crecer el BASELINE; CHANGELOG.md y docs/BITACORA.md actualizados; scripts/ui_css_audit.py sin empeorar metricas."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_verification",
+      "evidence": "Verificacion sobre los 10.100 leads reales en AWS DEV requiere despliegue y aceptacion humana."
+    }
+  ],
+  "files_changed": [
+    "app/repositories/solicitud_repository.py",
+    "app/web/templates/leads.html",
+    "tests/unit/test_crm_buscador_ordenamiento.py",
+    "tests/unit/test_crm_calidad5_caracterizacion.py",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "Los nombres en la base estan en UTF-8 (no mojibake), por lo que translate() sobre UPPER(nombre_completo) normaliza tildes correctamente.",
+    "El orden numerico de RUT usa el numero base (parte antes del guion) con regexp_replace nativo; los formatos atipicos caen a NULL y quedan al final."
+  ],
+  "migrations_included": false
+}

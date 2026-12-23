@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-LEADS-BUSCADOR-1",
+  "created_at": "2026-12-21T12:27:31Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612211223-reviewer-sup0bb64a",
+  "reviewed_sha": "087025b522589373d829cbb6c954b33a8d293ec1",
+  "reviewed_tree": "9c29a1239e108b510725426f71d1e4ac425c1924",
+  "pr_number": 228,
+  "ci": {
+    "run_id": 50798187070,
+    "head_sha": "087025b522589373d829cbb6c954b33a8d293ec1",
+    "conclusion": "success",
+    "jobs": {
+      "Docker Build": "pass",
+      "Lint & Format": "pass",
+      "Release Tooling Validation": "pass",
+      "Secret Scan": "pass",
+      "Security Audit": "pass",
+      "Tests": "pass"
+    }
+  },
+  "decision": "REJECTED",
+  "checks": [
+    {
+      "name": "AC-1: app/repositories/solicitud_repository.py:131-158 (_crm_search_filter: modo RUT por prefijo normalizado con _RUT_LIKE_RE y _CRM_RUT_PREFIX_FRAGMENT; modo nombre por tokens AND con translate(UPPER(...)); _escape_like en 116-118; parametros %s) + tests/unit/test_crm_buscador_ordenamiento.py y tests/unit/test_crm_calidad5_caracterizacion.py; filtro compartido via _build_crm_query_filters (linea 453) para /leads, tablero, columna y export; filtro de cartera sin cambios",
+      "result": "PASS",
+      "notes": "Codigo cumple (a), (b) y (c). El comportamiento SQL real (tildes, ESCAPE) solo esta cubierto por pruebas de cadena SQL; ver F-1 y F-3."
+    },
+    {
+      "name": "AC-2: app/web/templates/leads.html:32-37 (etiqueta 'Buscar por nombre o RUT', placeholder con ejemplo de nombre y RUT con puntos); filtros AFP/Estado/fechas/ocultos y flujo HTMX/GET sin cambios en el diff; tests/unit/test_web_app.py:339 e integracion test_web_crm_lite.py:135",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: app/web/templates/leads.html:71-74 (opcion Edad) + solicitud_repository.py:362-374 (_CRM_RUT_NUMERIC_ORDER, _CRM_SORT_COLUMNS con edad) y 480-508 (_normalize_crm_sort: nombre LOWER, RUT numerico + desempate p.rut, edad con direccion semantica NULLS LAST); routes/leads.py:370/390/408 propagan sort_by sin lista blanca a paginacion, tablero y export",
+      "result": "PASS",
+      "notes": "El codigo existe; la preservacion de sort_by=edad en paginacion/tablero/XLSX no tiene prueba (ver F-2). El orden real en PostgreSQL no se ejercita en ninguna prueba."
+    },
+    {
+      "name": "AC-4: pruebas dedicadas de integracion (no existen: diff sin cambios en tests/integration/) y de paginacion/tablero con sort_by=edad (no existen); unitarias en tests/unit/test_crm_buscador_ordenamiento.py solo verifican texto SQL y normalizacion Python; CI verde (run 50798187070), CHANGELOG.md y docs/BITACORA.md actualizados",
+      "result": "FAIL",
+      "notes": "Exigencias explicitas del criterio sin prueba que las respalde: integracion dedicada (prefijo numerico que no matchea telefono/comentarios/email, nombre sin tilde que matchea con tilde, orden numerico de RUT, Edad asc/desc con NULLS LAST) y paginacion/tablero con sort_by=edad."
+    },
+    {
+      "name": "AC-5: verificacion humana en AWS DEV; el codigo que la habilita esta en solicitud_repository.py:131-158 y 480-508 (la verificacion real queda para aceptacion humana tras despliegue)",
+      "result": "PASS",
+      "notes": "Criterio human: no verificable en REVIEWING; se registra solo la existencia del codigo."
+    },
+    {
+      "name": "Restricciones change_class A: sin migraciones, sin CREATE EXTENSION, sin pyproject.toml, sin scripts/sql, app/auth, Dockerfile, deployment ni .github (git diff --stat origin/main...HEAD: 6 archivos permitidos)",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad: SQL 100 % parametrizado; fragmentos constantes; ORDER BY solo desde expresiones de lista blanca; cartera RBAC intacta; sin PII real en pruebas; sin secretos",
+      "result": "PASS"
+    },
+    {
+      "name": "Pruebas locales: tests de buscador, calidad5, tablero web, quality_gates y web_app con --no-cov: 110 pass, 1 fallo ambiental de tipo MIME de fuentes en Windows (no relacionado con el diff; pasa en CI)",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "major",
+      "file": "tests/integration/",
+      "summary": "AC-4 exige pruebas de integracion dedicadas y el diff no agrega ninguna. Las pruebas nuevas solo comparan el texto SQL generado y la normalizacion en Python; nada ejecuta contra PostgreSQL la busqueda por nombre sin tilde (translate sobre UPPER del servidor), el prefijo numerico que no debe matchear telefono/comentarios/email, el orden numerico de RUT (un RUT de 7 digitos base antes que uno de 8 en ascendente) ni Edad asc/desc con NULLS LAST.",
+      "required_action": "Agregar pruebas en tests/integration/ (con datos sinteticos y sufijo unico, como test_crm_lite_board.py) que siembren leads y verifiquen contra PostgreSQL: (1) 'Perez'/'alvaro' encuentran 'Perez' y 'Alvaro' con tilde, y multi-palabra en distinto orden; (2) un prefijo numerico presente en telefono/email/comentarios de otro lead no lo devuelve; (3) '%' y '_' se tratan como literales; (4) sort_by=rut asc ordena un RUT sintetico de 7 digitos base (con verificador K) antes que uno de 8 digitos; (5) sort_by=edad desc/asc ordena por edad con fecha_nacimiento NULL al final en ambos sentidos."
+    },
+    {
+      "id": "F-2",
+      "severity": "major",
+      "file": "tests/unit/ (rutas web /leads, /leads/tablero, /leads/tablero/columna, /leads/export.xlsx)",
+      "summary": "AC-3/AC-4 piden preservar sort_by=edad en paginacion, tablero y exportacion XLSX, con pruebas de paginacion/tablero con sort_by=edad. No hay ninguna prueba que lo compruebe: el unico rastro de 'edad' como clave de orden esta en pruebas de _normalize_crm_sort.",
+      "required_action": "Agregar pruebas de rutas web que con sort_by=edad (y sort_direction) verifiquen que los enlaces de paginacion, el hx-get de /leads/tablero/columna y la llamada de exportacion conservan sort_by=edad, y que el selector marca 'Edad' como seleccionada."
+    },
+    {
+      "id": "F-3",
+      "severity": "minor",
+      "file": "app/repositories/solicitud_repository.py:90-104",
+      "summary": "translate() solo mapea vocales acentuadas en mayuscula y depende de que UPPER() del servidor convierta las minusculas acentuadas (depende del LC_CTYPE de la BD). Con un ctype C, 'alvaro' no encontraria 'alvaro' con tilde en minuscula.",
+      "required_action": "Incluir tambien las minusculas acentuadas en la cadena de translate() (o aplicar translate antes de UPPER) para no depender de la configuracion regional, y cubrirlo con la prueba de integracion de F-1."
+    },
+    {
+      "id": "F-4",
+      "severity": "minor",
+      "file": "tests/integration/test_h3_3_6_export_full.py:37,143",
+      "summary": "La prueba busca por world.suffix = uuid4().hex[:8]. Con la nueva deteccion de modo RUT, un sufijo de solo digitos (aprox. 2,3 % de las ejecuciones) se trata como prefijo de RUT y no encuentra el nombre: prueba intermitente.",
+      "required_action": "Hacer que el token de busqueda de esa prueba siempre contenga una letra (p. ej. prefijo fijo alfabetico) para que caiga en modo nombre."
+    },
+    {
+      "id": "F-5",
+      "severity": "info",
+      "file": "app/repositories/solicitud_repository.py:369-374; app/web/dependencies.py:165-172",
+      "summary": "Se retiran las claves de orden telefono, afp, saldo_afp y estado_lead (solo accesibles por URL; ahora caen a created_at). Coherente con las 4 opciones de AC-3. El servicio mock local no implementa orden por edad ni RUT numerico (solo modo local, sin impacto en produccion).",
+      "required_action": "Ninguna obligatoria; opcionalmente alinear el mock con edad."
+    }
+  ],
+  "risks": [
+    "El SQL de orden numerico de RUT y de Edad no se ejecuta en ninguna prueba contra PostgreSQL; un error solo se veria en AWS DEV.",
+    "La insensibilidad a tildes depende de la configuracion regional de la BD (F-3)."
+  ]
+}

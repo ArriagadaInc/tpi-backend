@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-LEADS-BUSCADOR-1",
+  "created_at": "2026-12-21T13:44:50Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612211337-deployer-sup0fce10",
+  "verification_scope": "VERIFYING del release 644cf6c: infraestructura, identidad de runtime, smoke sin credenciales y conteos de logs PASS; AC-1 a AC-3 (both) y AC-5 (human) pendientes de aceptacion humana en AWS DEV.",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "644cf6cef951d03d3701e3541bf6a5bd9a5f51a3",
+  "deployed_commit": "644cf6cef951d03d3701e3541bf6a5bd9a5f51a3",
+  "application_version": "h3-crm-leads-buscador-1-644cf6c-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-leads-buscador-1-644cf6c-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-21T13:39:09Z",
+    "observed_at": "2026-12-21T13:46Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "update completed successfully 13:39:09Z; health Ok a Info transitoria 13:39:47Z (actualizacion de la instancia) y luego Ok; sin WARN ni error."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "describe-environments: VersionLabel = aprobada. AV SourceBundle = key del candidate-01 (observado en el preflight, sin cambios). head-object ChecksumSHA256 +N8o2EiAHNXk6bKu0KlFdoLQLnMxj4K00uduNcq+HHU= = base64 del bundle_sha256 aprobado, cuyo compose fija los digests app 9198edf3... / caddy d6a92818... segun approval-01 y candidate-01; ambos ACTIVE en ECR. No se inspecciono el contenedor en ejecucion."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "dashboard_requires_auth",
+      "result": "PASS",
+      "observed": "403 sin sesion (fail-closed, nunca 200)"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta, cuerpo ni cabecera Location referencia dominios legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-21T13:38:34Z",
+    "method": "aws_guard logs filter-log-events con --query length(events); sin leer lineas. Traceback: 0 coincidencias."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Automatizado: review-02 aprobada (busqueda solo por Nombre o RUT; 5 pruebas de integracion contra PostgreSQL PASSED; CI verde en el SHA). Humano: comprobarlo en AWS DEV sobre los 10.100+ leads (parte de AC-5)."
+    },
+    {
+      "id": "AC-2",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Automatizado: review-02 aprobada (etiqueta Buscar por nombre o RUT, placeholder con ejemplo, filtros existentes intactos). Humano: verlo en /leads en AWS DEV con sesion."
+    },
+    {
+      "id": "AC-3",
+      "status": "pending_human",
+      "method": "both",
+      "evidence": "Automatizado: review-02 aprobada (orden por Edad asc/desc con NULLS LAST y orden numerico de RUT). Humano: ordenar por Edad y RUT en AWS DEV (parte de AC-5)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: pruebas dedicadas verdes, CI PR #228 verde en el SHA (3102 passed, cobertura 91.78%, ruff/black/mypy/bandit), CHANGELOG y BITACORA actualizados. Post-deploy: smoke sin 5xx y 0 Traceback en logs de la app."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Verificacion en AWS DEV con sesion sobre los 10.100+ leads: (a) buscar 50.002 y 50002 devuelve solo leads cuyo RUT parte por 50002; (b) buscar 14 no devuelve leads ajenos; (c) Maria Rojas y Perez encuentran María y Pérez, multi-palabra en cualquier orden; (d) ordenar por Edad (Descendente = mayores primero, Ascendente = menores primero) y por RUT (orden numerico) sin 5xx, sin Traceback y en menos de 2 s. Requiere sesion."
+    }
+  ],
+  "warnings": [
+    "AC-1 a AC-3 (parte humana) y AC-5 requieren aceptacion humana (approve.py accept); el Deployer no declara DONE sin ella.",
+    "Conteo de Traceback en logs de la app desde el cutover: 0; no se leyeron lineas de log."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": true,
+    "update_environment_note": "El unico update-environment se ejecuto en la etapa DEPLOYING de esta misma sesion (deployment-01); en VERIFYING no hubo escrituras.",
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}

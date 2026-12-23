@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-PROD-HARDENING-1",
+  "created_at": "2026-12-21T00:28:57Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612210025-reviewer-supa3d3e6",
+  "release_sha": "371e9619b373666d2192cb7f56f97b6ea3590665",
+  "reviewed_sha": "1a59399a1a6790193afc145b7f11e750a838fd71",
+  "reviewed_tree": "a7736953ffdf828ed218d6831c6cbc612bdcd335",
+  "release_tree": "a7736953ffdf828ed218d6831c6cbc612bdcd335",
+  "candidate_evidence": "evidence/CRM-PROD-HARDENING-1/deployment/candidate-01.json",
+  "merge_evidence": "evidence/CRM-PROD-HARDENING-1/deployment/merge-01.json",
+  "review_evidence": "evidence/CRM-PROD-HARDENING-1/reviewer/review-02.json",
+  "application_version": "h3-crm-prod-hardening-1-371e961-domainlocked-r1",
+  "lkg_version_label": "h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree: git rev-parse 371e961^{tree} == 1a59399^{tree} == a7736953",
+      "result": "PASS"
+    },
+    {
+      "name": "release_sha_on_main: git fetch origin main; merge-base --is-ancestor 371e961 origin/main OK; origin/main HEAD = 371e961, padre 26184e9 (squash PR #226)",
+      "result": "PASS"
+    },
+    {
+      "name": "publish_run_success_for_release_sha: gh run view 50699390065 -> conclusion success, headSha 371e961",
+      "result": "PASS"
+    },
+    {
+      "name": "digests_exist_and_immutable: ecr describe-images app sha256:dcbad044... y caddy sha256:816c2bbd... ACTIVE, tag = release_sha, referenciados por digest",
+      "result": "PASS"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero: describe-image-scan-findings COMPLETE, findingSeverityCounts vacio en app y caddy",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match: reconstruccion independiente (tempfile, build_domain_locked_bundle, template y constructor identicos al release segun git diff --quiet) -> sha256 f689f176...5b4a, 4917 bytes, base64 9onxdk0t... identico al candidate",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain: entradas ['docker-compose.yml'], sin clave build, sin genialabs, imagenes por @sha256 de app y caddy",
+      "result": "PASS"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle: head-object ChecksumSHA256 9onxdk0tclQXcH18UuJaZgGDkCU9x1dtyIibc1H3W0o= FULL_OBJECT, ContentLength 4917",
+      "result": "PASS"
+    },
+    {
+      "name": "application_version_source_bundle_matches: AV h3-crm-prod-hardening-1-371e961-domainlocked-r1 UNPROCESSED, SourceBundle = bucket/key S3 del candidate",
+      "result": "PASS"
+    },
+    {
+      "name": "identity_chain_complete: reviewed tree a7736953 -> release 371e961 -> digests dcbad044/816c2bbd -> bundle f689f176 -> key S3 content-addressed -> AV label",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version: describe-environments tpi-backoffice-dev-green VersionLabel h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1, Ready/Green/Ok, sin operacion abortable",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_application_version_usable: AV LKG existe; SourceBundle S3 head-object ChecksumSHA256 IAit/9Uu... == base64 de bundle_sha256 2008adff...f162",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr: app sha256:26a6d9ad... y caddy sha256:60e0d3d4... ACTIVE; coinciden con candidate-01 de CRM-EMBUDO-4-AJUSTES",
+      "result": "PASS"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence: inspeccion estructural del compose renderizado: las variables sensibles son referencias ${...:?} sin valores literales; literales solo de dominio, bucket de adjuntos y hosted zone (no secretos). candidate-01 y esta evidencia sin valores sensibles ni URLs prefirmadas. No se ejecuto scan por shell ni existe scan auxiliar humano para este release",
+      "result": "PASS"
+    },
+    {
+      "name": "smoke_plan_present: 8 entradas (HTTPS publico, login, catalogs, auth en /leads, css, sin dominio legado, cadena de identidad, conteos de logs) + AC-7 humano",
+      "result": "PASS"
+    },
+    {
+      "name": "cutover_is_version_label_only: unico comando update-environment --environment-name --version-label, sin option settings, template, platform ni tier",
+      "result": "PASS"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist: update-environment esta en aws.modes.cutover (Deployer en DEPLOYING) y en rollback (ROLLING_BACK); flags no incluidos en global_deny_flags. Verificado por inspeccion; no se ejecuto dry-run (prohibido en candidate_read)",
+      "result": "PASS"
+    },
+    {
+      "name": "single_promotion_no_retries: un unico comando de promocion; espera por polling describe-environments 30 s / max 30 min sin reintentos",
+      "result": "PASS"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt: rollback version-only a h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1, max_attempts 1, condicionado a las 7 condiciones de rollback_authorization",
+      "result": "PASS"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan: plan sin IAM, Route53, secretos ni migraciones; clase A sin cambios de esquema",
+      "result": "PASS"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log: plan via aws_guard.py; log_counts solo conteos; smoke sin credenciales",
+      "result": "PASS"
+    },
+    {
+      "name": "residue_classification_by_phase: S3 key y AV quedan como residuos content-addressed si no hay cutover; environment observado por describe-environments; residuos funcionales de AC-7 declarados (comentarios/cambios de estado en leads de prueba)",
+      "result": "PASS"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback: rollback_plan.conditions excluye defectos puramente funcionales (not_purely_functional_defect)",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "CR-1",
+      "severity": "info",
+      "file": "app/config/settings.py",
+      "summary": "Se arrastra F-7 de la revision: statement_timeout de 10 s aplica a todas las conexiones (exportaciones XLSX, dashboard). Ya esta en el smoke plan (log_counts).",
+      "required_action": "Ninguna; observar en la verificacion en AWS DEV."
+    },
+    {
+      "id": "CR-2",
+      "severity": "info",
+      "file": "deployment/aws/docker-compose.domainlocked.yml",
+      "summary": "El check de secretos se basa en inspeccion estructural (referencias a variables vs literales); no hay scan auxiliar humano para este release.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "CR-3",
+      "severity": "info",
+      "file": null,
+      "summary": "AV del LKG en estado UNPROCESSED (creada con --no-process), igual que versiones previas desplegadas con exito; el environment la ejecuta sano.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Deduplicacion de submission_token en memoria por proceso (F-9 de la revision).",
+    "statement_timeout de 10 s sobre consultas pesadas (F-7)."
+  ]
+}

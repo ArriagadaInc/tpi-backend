@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-4-DASHBOARD",
+  "created_at": "2026-12-19T22:06:34Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612192149-developer-sup99acdb",
+  "head_sha": "1ebcda1f5bdd2690491bc20bb3ac1d7a32704c6d",
+  "branch": "harness/CRM-EMBUDO-4-DASHBOARD-dashboard",
+  "pr_number": 224,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit/test_executive_dashboard_service.py tests/unit/test_executive_dashboard_render.py tests/unit/test_executive_dashboard_presentation.py tests/unit/test_crm_calidad5_caracterizacion.py --no-cov -q",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pytest_coverage": "PASS",
+    "quality_gates_baseline": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Funnel secuencial de 7 etapas + Perdido aparte. _build_funnel_stages cuenta por etapa los leads cuya etapa progresiva maxima alcanzada (indice en CRM_STATE_CONTRACT[:-1], legacy colapsado via crm_state_aggregate_key) es esa etapa o una posterior, de modo que n es no creciente, step_rate <= 100% y cumulative_rate monotona. Perdido se reporta aparte. Documentado en el docstring del servicio y del modelo FunnelStage, y en la tarjeta del template. Tests: test_build_funnel_stages_sequential_and_perdido_no_double_count, test_build_funnel_stages_skipped_stage_is_monotonic (asignado->reunion_agendada y nuevo->cerrado)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Tarjeta Motivos de pérdida (current_snapshot) con get_motivos_perdida + _build_motivos_perdida: 6 motivos canonicos + Sin motivo registrado solo si aplica, destaque de pidió no ser contactado y enlace a /leads?estado_lead=perdido. Sin leads perdidos devuelve [] y la tarjeta muestra el estado vacio (test_motivos_perdida_empty_when_no_lost_leads y test_motivos_perdida_empty_state_when_no_lost_leads)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "_build_casos_por_estado muestra las 8 etapas en orden del embudo con ceros, suma legacy a su estado canonico, conserva enlace por estado y preserva desconocidos al final; subtitulo Cartera activa = Excluye Cerrado y Perdido. Tests: test_casos_por_estado_zero_fills_8_stages_and_sums_legacy, test_crm_calidad5_caracterizacion.py."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "100% server-side: sin JavaScript de graficos, sin scripts ni atributos style inline (CSP), usando solo tokens CSS existentes. El chequeo de 0 px de desborde a 375/768/1366 px es parte de la verificacion visual humana (AC-7)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Sin cambios en el control de acceso: /dashboard sigue 403 fail-closed para no superusuarios (require_executive_access) y la lectura corre en dashboard_read_snapshot (REPEATABLE READ READ ONLY) con SQL parametrizado."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "Pruebas nuevas/actualizadas por regla: salto de etapa monotono (F-1), doble codigo legacy+canonico en el mismo lead (F-3) y empty state de motivos (F-2). ruff/black/mypy en verde local; cobertura CI 91.39% (>= 85%); bandit/secret scan/docker build en verde; CHANGELOG.md actualizado."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_verification",
+      "evidence": "Comprobacion visual en AWS DEV con sesion de Socio a 1366/768/375 px (claro y oscuro) y 403 de Coordinador en /dashboard: pendiente de verificacion humana en el despliegue."
+    }
+  ],
+  "files_changed": [
+    "app/models/executive_dashboard.py",
+    "app/services/executive_dashboard_service.py",
+    "app/web/templates/executive_dashboard.html",
+    "tests/unit/test_executive_dashboard_service.py",
+    "tests/unit/test_executive_dashboard_render.py",
+    "tests/unit/test_crm_calidad5_caracterizacion.py",
+    "CHANGELOG.md"
+  ],
+  "assumptions": [
+    "Retrabajo R1 del review 01: corrige F-1 (embudo monotono por etapa maxima), F-2 (motivos vacios) y F-3 (doble conteo legacy+canonico en el mismo lead).",
+    "No hay PostgreSQL local: las 11 pruebas que requieren base de datos (DatabaseConfigurationError, catalogadas en F-5 del review) y la suite completa + cobertura se validan en el CI del PR, verde en el SHA exacto 1ebcda1.",
+    "El computo de etapas agrega una unica consulta (_funnel_reach) y mantiene el total de consultas del render acotado a 20.",
+    "La normalizacion de codigos legacy se hace en Python (crm_state_aggregate_key), no en SQL, para no duplicar la tabla de alias."
+  ],
+  "migrations_included": false
+}

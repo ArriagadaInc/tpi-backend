@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-4-DASHBOARD",
+  "created_at": "2026-12-19T21:44:59Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612192104-developer-sup714e52",
+  "head_sha": "78a83bbcc77e0f20f2da92f66f843d9ae0ad11e6",
+  "branch": "harness/CRM-EMBUDO-4-DASHBOARD-dashboard",
+  "pr_number": 224,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit/test_executive_dashboard_presentation.py tests/unit/test_executive_dashboard_funnel_aggregation.py tests/unit/test_executive_dashboard_render.py tests/unit/test_executive_dashboard_filters.py tests/unit/test_executive_dashboard_access.py tests/unit/test_asesor_groups_render.py tests/unit/test_asesor_groups_presentation.py tests/unit/test_crm_calidad5_caracterizacion.py tests/unit/test_crm_embudo3_ajustes.py tests/unit/test_crm_embudo3_tablero_web.py --no-cov -q",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pytest_coverage": "PASS",
+    "quality_gates_baseline": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Funnel secuencial de 7 etapas + Perdido aparte implementado en get_funnel/_funnel_reach (repositorio) y _build_funnel_stages (servicio), con COUNT(DISTINCT id_lead), colapso legacy via crm_state_aggregate_key y tasas paso a paso/acumulada. Tests: test_executive_dashboard_funnel_aggregation.py, test_executive_dashboard_service.py::test_build_funnel_stages_sequential_and_perdido_no_double_count, test_executive_dashboard_presentation.py (stage/perdido rows) y test_executive_dashboard_render.py (render + fallback cerrado sin periodo/cutover/cobertura parcial)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Tarjeta Motivos de pérdida (current_snapshot) con get_motivos_perdida + _build_motivos_perdida: 6 motivos canónicos + Sin motivo registrado solo si aplica, destaque de pidió no ser contactado y enlace a /leads?estado_lead=perdido. Tests: test_executive_dashboard_service.py::test_motivos_perdida_shows_6_canonical_plus_sin_motivo, test_executive_dashboard_presentation.py::test_motivos_perdida_rows_highlight_no_recontact, test_executive_dashboard_render.py (card, aislamiento de sección y estado vacío)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "_build_casos_por_estado muestra las 8 etapas en orden del embudo con ceros, suma legacy a su estado canónico, conserva enlace por estado y preserva desconocidos al final; subtítulo Cartera activa = Excluye Cerrado y Perdido. Tests: test_executive_dashboard_service.py::test_casos_por_estado_zero_fills_8_stages_and_sums_legacy, test_executive_dashboard_render.py::test_state_bars_use_funnel_order_and_escape_unknown_values, test_crm_calidad5_caracterizacion.py."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "100% server-side: sin JavaScript de gráficos, sin scripts ni atributos style inline (CSP), usando solo tokens CSS existentes; la auditoría de armonía visual (scripts/ui_css_audit.py) se mantiene en su baseline (tests test_crm_ui6/7/8 test_auditoria_no_suma_valores_sueltos). Tests render: test_charts_are_server_rendered_without_javascript_or_cdn, test_page_has_no_required_javascript_for_filtering. El chequeo de 0 px de desborde a 375/768/1366 px es parte de la verificación visual humana (AC-7)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Sin cambios en el control de acceso: /dashboard sigue 403 fail-closed para no superusuarios (require_executive_access) y la lectura corre en dashboard_read_snapshot (REPEATABLE READ READ ONLY) con SQL parametrizado. Tests: test_executive_dashboard_access.py, test_executive_dashboard_render.py (RBAC/403 sin estructura) y test_executive_dashboard_full.py::test_full_dashboard_reads_under_a_single_consistent_snapshot."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "Pruebas nuevas/actualizadas por regla (embudo secuencial, tasas, no doble conteo legacy, cobertura parcial fail-closed, motivos, casos por estado con ceros, 403); cobertura CI 91.39% (>= 85%); ruff/black/mypy/bandit en verde; test_quality_gates.py en verde (ninguna función nueva > 80 líneas ni complejidad sobre umbral); CHANGELOG.md y docs/BITACORA.md actualizados."
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_verification",
+      "evidence": "Comprobación visual en AWS DEV con sesión de Socio a 1366/768/375 px (claro y oscuro) y 403 de Coordinador en /dashboard: pendiente de verificación humana en el despliegue."
+    }
+  ],
+  "files_changed": [
+    "app/models/executive_dashboard.py",
+    "app/repositories/executive_dashboard_repository.py",
+    "app/services/executive_dashboard_service.py",
+    "app/web/dashboard_presentation.py",
+    "app/web/routes/dashboard.py",
+    "app/web/templates/executive_dashboard.html",
+    "app/web/templates/dashboard_macros.html",
+    "app/web/static/css/app.css",
+    "tests/unit/test_executive_dashboard_service.py",
+    "tests/unit/test_executive_dashboard_presentation.py",
+    "tests/unit/test_executive_dashboard_render.py",
+    "tests/unit/test_crm_calidad5_caracterizacion.py",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "No hay PostgreSQL local en el entorno de desarrollo: los tests de integración y los 2 tests de navegación que requieren base de datos se validan en el CI del PR (verde).",
+    "El cómputo de etapas agrega una única consulta (_funnel_reach) y mantiene el total de consultas del render acotado a 20 (independiente del volumen), dentro del límite de 20 del test de query count.",
+    "La normalización de códigos legacy se hace en Python (crm_state_aggregate_key), no en SQL, para no duplicar la tabla de alias y respetar la fuente única de verdad."
+  ],
+  "migrations_included": false
+}

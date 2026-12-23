@@ -1,0 +1,121 @@
+schema_version: 1
+task:
+  id: CRM-PROD-HARDENING-1
+  title: 'Endurecimiento pre-produccion: event loop no bloqueante, timeouts acotados, idempotencia de
+    notas y deteccion de colisiones'
+  objective: 'Blindar el backoffice y la API publica de TPI frente a concurrencia real en produccion (10-25
+    asesores simultaneos y degradaciones puntuales de servicios externos): eliminar el bloqueo del event
+    loop en rutas POST async def, acotar timeouts en S3/SNS/PostgreSQL y sacar SNS del camino critico
+    de respuesta, impedir duplicacion por doble clic en comentarios/adjuntos, evitar sobrescrituras silenciosas
+    cuando dos ejecutivos cambian el estado del mismo lead a la vez, y eliminar etiquetas hardcodeadas
+    de DEV.'
+  source:
+    type: story
+    ref: Diagnostico empirico pre-produccion de concurrencia, asincronia e idempotencia (2026-12-20)
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Event loop de Uvicorn no bloqueante en rutas POST del backoffice: todas las llamadas
+      sincronas a servicios/BD (psycopg), S3 (boto3), autenticacion Argon2 y generacion PDF/XLSX dentro
+      de rutas async def en app/web/routes/leads.py, agenda.py, auth.py, usuarios.py y simulador.py se
+      ejecutan fuera del event loop mediante starlette.concurrency.run_in_threadpool (siguiendo el patron
+      ya usado en _SessionGuardMiddleware de app/web/main.py). Prueba automatizada verifica que un POST
+      /leads/{id}/status o POST /leads/{id}/comments lento (p. ej. 0.4 s simulados) NO bloquea GET /login
+      concurrentes (los GET responden en una fraccion pequena del delay del POST).'
+    verification: automated
+  - id: AC-2
+    description: 'Timeouts cortos y acotados en S3, SNS y PostgreSQL, y SNS fuera de la respuesta HTTP:
+      (a) S3AttachmentStorage (app/attachments/storage.py) construye su cliente boto3 por defecto con
+      botocore.config.Config(connect_timeout=3, read_timeout=10, retries={"max_attempts": 2, "mode": "standard"})
+      (conservando el parametro client inyectable en pruebas); (b) SnsLeadEventPublisher (app/notifications/sns.py)
+      usa Config(connect_timeout=2, read_timeout=4, retries={"max_attempts": 2, "mode": "standard"}) y
+      POST /api/v1/leads (app/api/routes.py) programa la publicacion best-effort en FastAPI BackgroundTasks
+      solo cuando result.created es True, sin retrasar la respuesta 201 Created ni duplicar avisos en
+      reintentos idempotentes; (c) DatabaseConnectionConfig (app/config/settings.py) incorpora DATABASE_STATEMENT_TIMEOUT_MS
+      (default 10000) y DATABASE_LOCK_TIMEOUT_MS (default 3000), validados como enteros positivos, inyectados
+      en el parametro libpq options ("-c statement_timeout=... -c lock_timeout=...") de connection_parameters()
+      e incluidos en pool_signature().'
+    verification: automated
+  - id: AC-3
+    description: 'Idempotencia thread-safe en comentarios y adjuntos (POST /leads/{id}/comments): el formulario
+      de lead_detail.html incluye un campo oculto submission_token (UUID unico por render) y el servidor
+      mantiene en app.state un deduplicador acotado en memoria (con threading.Lock, TTL y tamano maximo
+      acotado para evitar fugas de memoria) indexado por (user.subject, lead_id, submission_token). Dos
+      envios simultaneos o repetidos con el mismo submission_token guardan la nota y suben adjuntos a
+      S3 una sola vez (el segundo devuelve 303 limpio hacia la ficha del lead sin duplicar datos ni objetos
+      S3). Si la peticion falla validacion (400) o error de subida/BD, el token se libera para permitir
+      reintento. Si submission_token no viene presente (compatibilidad con tests/clientes existentes),
+      la ruta sigue funcionando sin regresiones. Opcionalmente se puede deshabilitar el boton de envio
+      en envio progresivo sin romper el flujo sin JS.'
+    verification: both
+  - id: AC-4
+    description: 'Deteccion de colision optimista al cambiar estado de un lead (POST /leads/{id}/status
+      y tablero): el formulario de cambio de estado en lead_detail.html (y el movimiento de tablero si
+      aplica) envia un campo oculto expected_state con el estado que el usuario veia. Dentro de la transaccion
+      SELECT ... FOR UPDATE de update_lead_status (en solicitud_repository.py / solicitud_service.py),
+      si expected_state viene informado y el estado actual en BD difiere de expected_state (y tambien
+      difiere del nuevo estado destino, conservando la idempotencia si ya esta en el destino), el servidor
+      NO sobrescribe el lead y responde con conflicto controlado (HTTP 409 en la ficha / respuesta de
+      conflicto clara en tablero) mostrando un mensaje amable en espanol indicando que el lead cambio
+      mientras se editaba y ofreciendo el estado real actualizado. Si expected_state es None, se mantiene
+      compatibilidad total con llamadores y pruebas existentes.'
+    verification: both
+  - id: AC-5
+    description: 'Etiquetas de ambiente dinamicas (sin hardcodeo de DEV en produccion): (a) app.state.web_env_label
+      en app/web/main.py se deriva de settings.normalized_app_env ("Ambiente DEV" en aws-dev, "Ambiente
+      Local" en local, "Ambiente Pruebas" en testing, y cadena vacia "" en production para que base.html
+      oculte el pill de ambiente no productivo); (b) el asunto de SnsLeadEventPublisher en app/notifications/sns.py
+      se deriva de event.environment ("[TPI DEV] Nuevo lead recibido" en aws-dev, "[TPI] Nuevo lead recibido"
+      en production, "[TPI LOCAL] Nuevo lead recibido" en local y "[TPI TEST] Nuevo lead recibido" en
+      testing).'
+    verification: both
+  - id: AC-6
+    description: 'Calidad, seguridad y regresion cero: pruebas unitarias e integracion dedicadas para
+      AC-1 a AC-5 que fallen sin cada cambio (incluyendo prueba real de no-bloqueo del event loop, verificacion
+      de botocore.Config y options de Postgres, concurrencia/doble clic en comentarios y colision simultanea
+      de estado). Suite completa verde, cobertura >= 85 %, ruff/black/mypy/bandit verdes y sin aumentar
+      el BASELINE de tests/unit/test_quality_gates.py (funciones <= 80 lineas, complejidad <= 15). Actualizar
+      CHANGELOG.md y docs/BITACORA.md.'
+    verification: automated
+  - id: AC-7
+    description: 'Verificacion en AWS DEV tras despliegue: (a) badge "Ambiente DEV" visible correctamente
+      en el backoffice DEV; (b) en un lead de prueba, verificar que el formulario de nota envia submission_token
+      y protege contra doble envio sin duplicar comentarios; (c) verificar deteccion de conflicto al enviar
+      un expected_state obsoleto (responde con aviso amable sin pisar el estado real ni lanzar 500); (d)
+      re-ejecutar diagnostico de concurrencia en DEV confirmando 0 errores 5xx y 0 Traceback en CloudWatch.'
+    verification: human
+  constraints:
+  - 'change_class A: sin migraciones de BD ni cambios de esquema, sin nuevas librerias en pyproject.toml,
+    sin tocar scripts/sql/**, Dockerfile, deployment/** ni .github/**.'
+  - Mantener 100 % la compatibilidad con los llamadores y pruebas existentes (submission_token y expected_state
+    opcionales cuando no se envian en tests legados), el fallo cerrado RBAC/CSRF, la CSP estricta (sin
+    scripts inline) y la auditoria append-only sin PII.
+  - Al extraer helpers para run_in_threadpool, deduplicacion y conflicto optimista, mantener funciones
+    pequenas y cohesivas (<= 80 lineas, complejidad ciclomática <= 15) sin crecer el BASELINE de tests/unit/test_quality_gates.py.
+  - Respetar docs/UI_DESIGN_SYSTEM.md y agents/developer/skills/tpi-ui-design/SKILL.md en cualquier mensaje
+    de conflicto o ajuste de plantilla. Sin datos personales reales en pruebas ni evidencia.
+  dependencies:
+  - CRM-EMBUDO-4-AJUSTES
+  risk:
+    level: medium
+    notes: Toca capas transversales de rutas web (run_in_threadpool), settings de conexion Postgres (options
+      statement_timeout/lock_timeout), adaptadores AWS S3/SNS y validacion optimista en cambio de estado.
+      Riesgo controlado mediante parametros opcionales retrocompatibles, pruebas de concurrencia/no-bloqueo
+      y despliegue primero en AWS DEV con rollback version-only al LKG.
+  status: closed
+closure:
+  closed_at: '2026-12-21T01:08:15Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-PROD-HARDENING-1
+  release:
+    release_sha: 371e9619b373666d2192cb7f56f97b6ea3590665
+    pr_number: 226
+    application_version: h3-crm-prod-hardening-1-371e961-domainlocked-r1
+    bundle_sha256: f689f1764d2d725417707d7c52e25a66018390253dc7576dc8889b7351f75b4a
+    lkg: h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1
+    deployment: success
+    deployed_commit: 371e9619b373666d2192cb7f56f97b6ea3590665
+    verification: PASS
+  rework_rounds: 1

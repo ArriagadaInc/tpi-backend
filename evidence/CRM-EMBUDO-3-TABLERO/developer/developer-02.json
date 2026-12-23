@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-3-TABLERO",
+  "created_at": "2026-12-18T03:50:30Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612180330-developer-sup4e6b8e",
+  "head_sha": "fda67c4018b1fb655ea97da06d6e981865e7e41f",
+  "branch": "harness/CRM-EMBUDO-3-TABLERO-tablero",
+  "pr_number": 220,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit/test_crm_embudo3_tablero_web.py tests/unit/test_crm_ui5_ajustes_web.py tests/unit/test_crm_transitions.py --no-cov",
+    "result": "PASS",
+    "notes": "111 passed. node --check app/web/static/js/board.js OK. En test_web_app.py hay un fallo preexistente de entorno (mimetype woff2 en Windows: application/octet-stream) no relacionado con este cambio y cubierto por el CI en Linux."
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "El tablero renderiza las 8 columnas en el orden de CRM_STATE_CONTRACT con Cerrado y Perdido plegadas (board-col-collapsed) y el scroll dentro de .board-kanban-scroll. La comprobacion visual de 375/768/1366 queda para el smoke del humano."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "«Mover a…» lista solo card.move_targets (allowed_transition_targets en el servidor) y no aparece sin destinos; tras mover sin recargar la respuesta devuelve los nuevos destinos y board.js reconstruye el menu (rebuildCardMoveMenu)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "El arrastre marca .board-col-no-drop las columnas no validas (columnAccepts) y no las acepta; el servidor sigue validando y devuelve la tarjeta con mensaje si rechaza; NO_AGENDA_STATES=[cerrado, perdido]."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Pasar a Perdido abre el <dialog> nativo con los seis motivos, detalle opcional de 300 con «otro», confirmar deshabilitado sin motivo; cancelar y Esc cierran sin llamar al servidor."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Se usa <dialog>.showModal(); cancel/close se escuchan en fase de captura (no burbujean) para que Esc limpie pendingPerdidaCard; tras confirmar, focusCard devuelve el foco a la tarjeta movida (tabindex=-1). La comprobacion visual de 375 px queda para el smoke del humano."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "La tarjeta en Perdido muestra el motivo y, con «pidió no ser contactado», «No se vuelve a abrir» y sin menu ni draggable; al mover sin recargar, updateCardPerdida actualiza o retira el bloque de motivo con el motivo_perdida que devuelve el servidor."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "La ficha ofrece el estado actual como opcion por defecto (placeholder sin valor, selected disabled) y solo lead_transition_options como destinos; guardar sin elegir no mueve el lead (el servidor rechaza estado vacio con 400). Con Perdido pide el motivo sin JS; un lead perdido muestra motivo/detalle y con «pidió no ser contactado» no hay formulario."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "evidence": "Pruebas nuevas/actualizadas que fallan sin cada regla: R1 (placeholder de la ficha en test_ficha_ofrece_solo_los_destinos_del_lead), R2/R3/R4 (contenido de board.js en test_crm_ui5_ajustes_web.py) y R5 (espejo exhaustivo allowed_transition_targets vs validate_transition y potential_target_states en test_crm_transitions.py). Las existentes pasan sin debilitarse."
+    }
+  ],
+  "files_changed": [
+    "app/web/static/js/board.js",
+    "app/web/templates/lead_detail_panel.html",
+    "tests/unit/test_crm_embudo3_tablero_web.py",
+    "tests/unit/test_crm_transitions.py",
+    "tests/unit/test_crm_ui5_ajustes_web.py"
+  ],
+  "assumptions": [
+    "Retrabajo acotado a los hallazgos R1-R5 del reviewer; no se cambian las reglas, la agenda, el dashboard ni la asignacion.",
+    "Sin migraciones, sin cambios de infraestructura ni AWS.",
+    "El fallo local de test_typography_is_hosted_locally_without_external_font_requests (mimetype woff2 en Windows) es preexistente y no relacionado; lo valida el CI en Linux (6/6 PASS).",
+    "La verificacion visual (375/768/1366 y dialogo completo a 375 px) sigue pendiente del humano en su smoke de DEV.",
+    "Cobertura >= 85% la garantiza el CI (Tests SUCCESS del PR #220)."
+  ],
+  "migrations_included": false
+}

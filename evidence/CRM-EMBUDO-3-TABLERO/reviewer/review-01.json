@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-3-TABLERO",
+  "created_at": "2026-12-18T03:29:34Z",
+  "role": "reviewer",
+  "runtime": "claude",
+  "session_id": "claude-202612180324-reviewer-sup1f7645",
+  "reviewed_sha": "802f23df2880022c5d191425c34053737e0df01c",
+  "reviewed_tree": "d722a030d1700a03bfa55dc3ab346c5a7c223499",
+  "pr_number": 220,
+  "ci": {
+    "run_id": "50215731603",
+    "conclusion": "success",
+    "head_sha": "802f23df2880022c5d191425c34053737e0df01c",
+    "event": "pull_request",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ],
+    "notes": "6/6 jobs PASS en el SHA exacto. PR MERGEABLE/CLEAN y al dia con origin/main (bc1cbf0 es ancestro). Local en el worktree de revision: 169 pruebas de los archivos tocados PASS; ruff y black PASS."
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "major",
+      "file": "app/web/templates/lead_detail_panel.html:114-124; app/web/routes/leads.py:582-603; tests/unit/test_crm_embudo3_tablero_web.py:319-328",
+      "summary": "AC-7 pide que la ficha ofrezca el estado actual y solo los destinos permitidos. El selector de la ficha ya no incluye el estado actual: lista solo lead_transition_options, sin opcion seleccionada, y la prueba test_ficha_ofrece_solo_los_destinos_del_lead afirma lo contrario (value=\"en_tramite\" not in body). Consecuencia: la opcion preseleccionada es un cambio real. Pulsar «Guardar estado» sin tocar el selector mueve el lead al primer destino. Un Socio en una ficha en_tramite lo cierra (cerrado); un lead perdido con otro motivo se reabre a en_seguimiento; un Runner en asignado lo pasa a en_seguimiento. Antes de este diff la opcion por defecto era el estado actual y guardar no cambiaba nada.",
+      "required_action": "Que el selector de la ficha ofrezca el estado actual como opcion por defecto, sin que guardar sin cambios genere un movimiento. Por ejemplo, una primera opcion con el estado actual que no envie un cambio, o un placeholder sin valor que el servidor rechace sin modificar nada. Ojo: el servicio rechaza por perfil un no-op hacia asignado o nuevo (potential_target_states), asi que reenviar el estado actual tal cual puede fallar con 403 para un Runner en asignado. Los destinos siguen saliendo de allowed_transition_targets. Ajustar la prueba para que falle si falta el estado actual o si la opcion por defecto es un destino real."
+    },
+    {
+      "id": "R2",
+      "severity": "minor",
+      "file": "app/web/static/js/board.js:226-267,505-555",
+      "summary": "Al mover sin recargar, rebuildCardMoveMenu actualiza el menu y el arrastre, pero no el bloque de motivo de la tarjeta. Una tarjeta que pasa a Perdido desde el dialogo no muestra su motivo ni, con «pidió no ser contactado», el aviso «No se vuelve a abrir» hasta recargar (AC-6). Una tarjeta reabierta de Perdido a En seguimiento conserva el motivo viejo, que el servidor ya borro.",
+      "required_action": "Devolver el motivo en la respuesta (ya viene motivo_perdida) y actualizar o retirar .lead-board-card-perdida al mover; agregar el caso a las pruebas de contenido de board.js."
+    },
+    {
+      "id": "R3",
+      "severity": "minor",
+      "file": "app/web/static/js/board.js:226-235,536-543",
+      "summary": "AC-5: el foco debe volver a donde estaba al cerrar el dialogo. Al confirmar desde «Mover a…», rebuildCardMoveMenu elimina el <details> que contenia el boton de origen antes de closePerdidaDialog, y el foco cae en el body. Cancelar y Esc si devuelven el foco al boton.",
+      "required_action": "Tras confirmar, llevar el foco a un elemento que siga existiendo (la tarjeta movida o su nuevo «Mover a…»)."
+    },
+    {
+      "id": "R4",
+      "severity": "info",
+      "file": "app/web/static/js/board.js:752-764",
+      "summary": "Los eventos cancel y close de <dialog> no burbujean, asi que los listeners en document nunca se ejecutan. Es inocuo, porque openPerdidaDialog reinicia el estado y Cancelar llama a closePerdidaDialog, pero es codigo muerto.",
+      "required_action": "Opcional: registrar los listeners sobre el dialogo o en fase de captura (addEventListener(..., true)), o eliminarlos."
+    },
+    {
+      "id": "R5",
+      "severity": "info",
+      "file": "app/models/crm_transitions.py:183-221; tests/unit/test_crm_transitions.py",
+      "summary": "Compare a mano allowed_transition_targets con validate_transition y potential_target_states para advisor, coordinator, socio y roles tecnicos, incluidos perdido y no recontactar, y coinciden. Las pruebas cubren muestras, pero no comparan las dos funciones sobre todo el producto rol x estado x destino.",
+      "required_action": "Opcional: una prueba exhaustiva que compare las dos funciones sobre todos los roles, estados y motivos."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/services/solicitud_service.py:84 CRM_BOARD_INACTIVE_STATES={cerrado,perdido} (plegadas) + leads_tablero.html:8 board-col-collapsed; app.css:4318-4324 .board-kanban-scroll overflow-x:auto, max-width:100%. Orden por CRM_STATE_CONTRACT. Verificacion visual 375/768/1366 pendiente del humano",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: leads.py:553-579 _move_targets_for_lead/_attach_card_move_targets desde allowed_transition_targets; lead_board_card.html:40-46 menu solo con card.move_targets y ausente si vacio; leads.py:605-617 + board.js:226-267 reconstruyen el menu tras mover; test_tablero_runner_solo_ofrece_sus_destinos, test_tablero_coordinador_desde_en_tramite_solo_cerrado_y_perdido, test_tablero_runner_lead_cerrado_no_tiene_menu_ni_draggable, test_move_route_returns_new_move_targets",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: board.js:143-150 columnAccepts y 617-637 markDropTargetsForCard (.board-col-no-drop), dragover/drop rechazan columnas no validas; rechazo del servidor devuelve la tarjeta y muestra el mensaje (handleMove onError; confirmPerdida 537-552 en el dialogo); board.js:19 NO_AGENDA_STATES=[cerrado,perdido]; pruebas de contenido en test_crm_ui5_ajustes_web.py y test_crm_ui5_tablero_mover_web.py",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: leads_tablero.html:46-86 <dialog> con los seis MOTIVOS_PERDIDA, textarea maxlength=300 visible solo con otro (board.js change listener), #perdida-confirm disabled hasta elegir; menu y arrastre a perdido abren el dialogo antes de llamar al servidor (handleMove); Cancelar/Esc cierran sin moveLead; test_tablero_renderiza_dialogo_de_perdida_con_seis_motivos",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: board.js openPerdidaDialog usa showModal (foco atrapado y devuelto, Esc=cancel); app.css .perdida-dialog width:min(100% - 2*space-4, 420px). Hallazgo R3 (minor): tras confirmar, el foco cae en body porque se elimina el boton de origen. Verificacion a 375 px pendiente del humano",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: lead_board_card.html:31-39 motivo y «No se vuelve a abrir»; allowed_transition_targets devuelve vacio para perdido+no recontactar con cualquier perfil (sin menu ni draggable); test_tablero_perdido_no_contactar_muestra_motivo_y_no_se_mueve, test_tablero_perdido_reabre_solo_a_en_seguimiento. Hallazgo R2 (minor): no se refresca sin recargar",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: lead_detail_panel.html:91-104 motivo/detalle/«No se vuelve a abrir»; 114 sin formulario si no hay destinos; 126-137 motivo y detalle sin JS cuando perdido es destino; test_ficha_perdido_muestra_motivo_y_detalle, test_ficha_perdido_no_contactar_no_tiene_formulario. FALLA la exigencia «ofrece el estado actual»: el selector (120-124) no lo incluye y preselecciona un destino real (R1, major)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-8: tests/unit/test_crm_embudo3_tablero_web.py (destinos por perfil y estado, dialogo, no contactar en tablero y ficha, respuesta move_targets) y test_crm_transitions.py allowed_transition_targets; 169 pruebas PASS local, CI Tests PASS (cobertura >= 85 por gate). La prueba de la ficha fija el comportamiento de R1",
+      "result": "PASS"
+    },
+    {
+      "name": "Constraint unica fuente: plantillas y board.js consumen move_targets del servidor; no hay reglas duplicadas en el cliente",
+      "result": "PASS"
+    },
+    {
+      "name": "Server-side: el servicio (potential_target_states, validate_perdida_payload) y el repositorio (validate_transition bajo FOR UPDATE, motivo/detalle a NULL fuera de perdido) siguen validando; la ruta no relaja nada",
+      "result": "PASS"
+    },
+    {
+      "name": "CSP/UI: sin scripts ni manejadores inline; dialogo nativo; CSS con tokens (--overlay nuevo en claro y oscuro); sin librerias nuevas; BITACORA.md con entrada",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad/PII: solo se agregan motivo_perdida y detalle_perdida (no son PII) a las consultas; masking sin cambios; CSRF en el dialogo (moveLead) y en la ficha",
+      "result": "PASS"
+    },
+    {
+      "name": "Migraciones: ninguna en el diff (014 la aplica el humano antes del deploy)",
+      "result": "PASS"
+    },
+    {
+      "name": "CI verde en el SHA exacto: run 50215731603, 6/6 jobs",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "El deploy de esta tarea publica tambien las reglas de CRM-EMBUDO-2 y requiere la migracion 014 aplicada en DEV por el humano.",
+    "AC-1 y AC-5 (375/768/1366 y el dialogo completo a 375 px) dependen de la verificacion visual humana."
+  ]
+}

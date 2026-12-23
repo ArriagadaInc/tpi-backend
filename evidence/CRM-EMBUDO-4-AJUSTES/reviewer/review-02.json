@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-4-AJUSTES",
+  "created_at": "2026-12-20T17:14:13Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612201711-reviewer-sup7f99f4",
+  "reviewed_sha": "6c92cef75401541d9963434a099b142175f7a19f",
+  "reviewed_tree": "e09c0f2dbadf139be793b1e89908faa0c08c846b",
+  "pr_number": 225,
+  "ci": {
+    "run_id": 50653646112,
+    "head_sha": "6c92cef75401541d9963434a099b142175f7a19f",
+    "conclusion": "success",
+    "jobs": {
+      "Docker Build": "pass",
+      "Lint & Format": "pass",
+      "Release Tooling Validation": "pass",
+      "Secret Scan": "pass",
+      "Security Audit": "pass",
+      "Tests": "pass"
+    }
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "info",
+      "file": "tests/integration/test_executive_dashboard_repository.py:395-454,788-844",
+      "summary": "Resuelto (era major en review-01): 4 pruebas de integracion sin fecha_desde/fecha_hasta cubren get_leads_ingresados (== 3, no 0), get_evolucion (buckets no vacios, suma 2), get_funnel solo post-corte (excluidos 0, denominador 1, steps y reach) y el fail-closed pre-corte (excluidos 1 y, a nivel servicio, disponible False con motivo cobertura_parcial). Cada una falla con los early return restaurados. Corren en el job Tests del CI con servicio postgres:15 (ci.yml:42).",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-2",
+      "severity": "info",
+      "file": "app/web/static/css/app.css:1590-1594",
+      "summary": "Resuelto (era minor): .motivo-row .bar-track usa var(--border) (claro #d9e2ea, oscuro #334155), token existente distinto del fondo --surface-muted de la fila y de --tone-danger-bg de la fila alerta; el relleno sigue en var(--accent). Prueba test_motivo_bar_track_contrasts_with_the_row_background.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-3",
+      "severity": "info",
+      "file": "app/web/routes/dashboard.py:241-259",
+      "summary": "Decision documentada en el docstring de _filters_ui_state: la granularidad sola no abre el desplegable ni muestra 'Hay filtros activos'. Confirmar en la aceptacion humana de AC-2.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-4",
+      "severity": "info",
+      "file": "app/repositories/executive_dashboard_repository.py",
+      "summary": "Preexistente: get_tiempo_asignacion y get_tiempo_primera_gestion ignoran el rango de fechas (solo dimension). No introducido por este PR.",
+      "required_action": "Ninguna en esta tarea; considerar en backlog."
+    },
+    {
+      "id": "F-5",
+      "severity": "info",
+      "file": "tests/unit/test_executive_dashboard_service.py, tests/unit/test_executive_dashboard_render.py",
+      "summary": "Localmente sin configuracion de base de datos fallan 9 pruebas preexistentes de servicio (test_contract_*, test_funnel_rate_includes_base, test_alerts_*) y 2 de render que golpean /leads, todas por DatabaseConfigurationError del entorno; el job Tests del CI en el SHA exacto esta verde.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI verde en el SHA exacto 6c92cef (gh pr checks 225 6/6 pass; gh run view 50653646112 headSha coincide, conclusion success)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: app/web/routes/dashboard.py:170-190 (_quick_ranges: Todo el stock, Ultimo ano 365 dias, 90, 30 en orden; preserva dimension), :227-235 (_period_label 'Todo el stock'); app/repositories/executive_dashboard_repository.py:662-760 (sin early return: stock completo); app/models/executive_dashboard.py:335-350 (disponible sin periodo_activo, fail-closed por excluidos_pre_cutover); executive_dashboard.html:28-33 (nav rangos rapidos arriba, is-active); pruebas test_quick_ranges_* (render:715-750) y tests/integration/test_executive_dashboard_repository.py:395-454,788-844 (stock sin fechas y cobertura parcial)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: executive_dashboard.html:35 (<details class=filters-details> nativo, form GET con Aplicar/Limpiar dentro), dashboard.py:241-259 (_filters_ui_state: plegado en vista limpia, abierto con dimension o rango personalizado); pruebas render:751-780 test_detailed_filters_* y :796 test_page_has_no_required_javascript_for_filtering",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: app.css:1532-1541 (.funnel-stage-n min-width 4ch, text-align right, tabular-nums), :1565-1567 (.funnel-stage--perdido .bar-fill var(--danger), claro #dc2626 / oscuro #f87171), @media (max-width: 800px) app.css:1920-1971 (.funnel-stage .bar-track grid-column 1 / -1, tasas ordenadas debajo); tests/unit/test_executive_dashboard_ajustes_css.py",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: executive_dashboard.html:320-334 (motivo-row con bar-track/bar-fill y value_text, alerta motivo-row--alert, enlace a /leads?estado_lead=perdido y tabla <details>); app.css:1570-1594 (pista con var(--border) contrastada); dashboard_presentation.py build_motivos_perdida_rows width_pct; pruebas test_motivos_perdida_renders_horizontal_bars, test_motivos_perdida_rows_carry_a_proportional_bar_width, test_motivo_bar_track_contrasts_with_the_row_background, test_motivos_perdida_shows_6_canonical_plus_sin_motivo",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: app/services/executive_dashboard_service.py:592-607 (cohorte_n = denominador; Nuevo = cohorte_n; acumulado y step_rate sobre la misma base; Perdido comparte denominador); pruebas service:457 test_build_funnel_stages_nuevo_es_el_denominador_completo_de_la_cohorte, :367 y :400 (no creciente, sin doble conteo, salto monotono) PASS local",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: sin migraciones ni librerias, sin JS, sin tocar app/auth, scripts/sql, deployment, .github, Dockerfile (diff --stat contra 1773220); solo tokens CSS existentes; CHANGELOG.md y docs/BITACORA.md actualizados; pruebas que fallan sin cada cambio (incluido repositorio, F-1 resuelto); test_quality_gates PASS local (BASELINE sin crecer); lint/format/mypy/bandit/cobertura verdes en CI",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-7: el codigo que soporta la comprobacion visual existe (rangos arriba, desplegable plegado, funnel visible sin fechas, Nuevo 100 %, Perdido en var(--danger), barras en 800px de funnel y motivos); la aceptacion visual en AWS DEV queda para el humano",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad/RBAC/PII: acceso CEO/CTO y 403 fail-closed sin cambios; la ronda 2 solo agrega un docstring en dashboard.py; sin PII en HTML; datos de prueba ficticios (example.com, RUT de prueba)",
+      "result": "PASS"
+    },
+    {
+      "name": "Arquitectura: ruta -> servicio -> repositorio; SQL parametrizado; constante FUNNEL_SIN_PERIODO y periodo_activo eliminados sin referencias residuales en app/ ni tests/",
+      "result": "PASS"
+    },
+    {
+      "name": "Casos borde: vista por defecto con leads pre-corte (cobertura_parcial, probado), cohorte vacia (disponible exige denominador > 0), fecha invalida (400 sin consulta), solo granularidad (F-3), rango rapido activo con dimension preservada",
+      "result": "PASS"
+    },
+    {
+      "name": "Pruebas locales sin PostgreSQL: ajustes_css 8/8, presentation, quality_gates y funnel stages PASS; 11 fallos por configuracion de BD ausente (F-5), verdes en CI",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "La vista por defecto consulta todo el stock en cada apertura de /dashboard: mayor costo de consulta que antes; sin evidencia de rendimiento, aceptable para el volumen DEV.",
+    "En DEV, si existen leads anteriores al corte de 008 sin filtros, el funnel por defecto mostrara el aviso de cobertura parcial en lugar de las barras: comportamiento correcto (fail-closed) pero puede sorprender en la aceptacion visual de AC-7."
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-5-LINEA-TIEMPO",
+  "created_at": "2026-12-21T02:44:02Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612210156-developer-supfede1a",
+  "head_sha": "9609fb7ad85f735911a8fad026b69a34f13b9cb9",
+  "branch": "harness/CRM-EMBUDO-5-LINEA-TIEMPO-linea-tiempo",
+  "pr_number": 227,
+  "change_class": "A",
+  "tests": {
+    "command": "pytest tests/unit/test_lead_funnel_timeline.py tests/unit/test_lead_funnel_timeline_web.py tests/unit/test_crm_ui3_seguimiento_web.py tests/unit/test_crm_ui4_ajustes_web.py tests/unit/test_crm_ui5_ajustes_web.py tests/unit/test_crm_ui3_timeline_presentation.py tests/unit/test_h3_3_3_timeline_presentation.py tests/unit/test_crm_states.py tests/unit/test_crm_transitions.py tests/unit/test_quality_gates.py --no-cov (locales); pytest tests/ --cov=app --cov-report=xml --cov-fail-under=85 (CI verde en 9609fb7ad85f)",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS",
+    "ui_css_audit": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Bloque «Recorrido del lead» dentro de section.lead-hero-card (lead_detail_panel.html), debajo de .lead-identity separado por border-top sutil y encima de Estudios/Reunión; 7 estados progresivos en orden y resumen del tiempo total a la derecha del título. tests/unit/test_lead_funnel_timeline_web.py::test_ficha_renderiza_recorrido_del_lead."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "app/web/lead_funnel_timeline.py calcula fecha corta (dd/mm, America/Santiago) y días por etapa («< 1 día» si < 24 h), usa fecha_ingreso (o created_at) para Nuevo y los eventos de historial ya cargados; etapas saltadas/sin evento muestran «—» y retrocesos/sin historial no lanzan error. tests/unit/test_lead_funnel_timeline.py (inicial, intermedia, cerrada, saltos, retrocesos, alias, sin historial)."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Variante Perdido: nodo de salida en tono danger con fecha de pérdida y motivo (si existe), etapas alcanzadas completadas y posteriores tenues. tests/unit/test_lead_funnel_timeline.py::test_perdida_con_motivo y tests/unit/test_lead_funnel_timeline_web.py::test_ficha_perdida_renderiza_nodo_de_salida."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "100 % HTML/CSS server-side sin JavaScript; en > 800 px stepper horizontal y en <= 800 px vertical compacta (media query existente). Solo tokens, sin style=\"\" ni !important; semántica ol/li con aria-current=\"step\" y textos de negocio sin PII. tests/unit/test_lead_funnel_timeline_web.py::test_recorrido_no_introduce_pii_nueva."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "scripts/ui_css_audit.py --json sin métricas que empeoren (colores sueltos 64, tamaños 13, radios 11, sombras 6, espaciados 65, cortes responsive y !important/inline sin cambios); ruff/black/mypy/bandit verdes; BASELINE de tests/unit/test_quality_gates.py intacto; CHANGELOG.md y docs/BITACORA.md actualizados. CI PR #227 verde en 9609fb7ad85f."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_verification",
+      "evidence": "Comprobación visual en AWS DEV (1366, 768 y 375 px, claro y oscuro) de un lead intermedio, uno Cerrado y uno Perdido con motivo; queda para el humano tras el despliegue."
+    }
+  ],
+  "files_changed": [
+    "app/web/lead_funnel_timeline.py",
+    "app/web/routes/leads.py",
+    "app/repositories/solicitud_repository.py",
+    "app/web/templates/lead_detail_panel.html",
+    "app/web/static/css/app.css",
+    "tests/unit/test_lead_funnel_timeline.py",
+    "tests/unit/test_lead_funnel_timeline_web.py",
+    "tests/integration/test_web_crm_lite.py",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "fecha_ingreso se agrega como columna al SELECT existente de get_solicitud_by_id (no es una consulta SQL nueva); en la ficha el cálculo usa fecha_ingreso con created_at como respaldo.",
+    "El cálculo del recorrido reutiliza los timeline_items ya cargados (kind event/state_change), sin consultas SQL adicionales en _resolve_detail_context.",
+    "Los 12 fallos locales de tests/unit son ambientales (11 de test_executive_dashboard_* requieren PostgreSQL local; 1 de test_web_app.py es el MIME .woff2 en Windows) y no se reproducen en CI (Docker Linux con PostgreSQL y mimetype correcto): CI verde en 9609fb7ad85f.",
+    "AC-6 (verificación visual en AWS DEV) queda pendiente de la aceptación humana tras el despliegue.",
+    "La aserción de test_web_crm_lite.py::test_web_status_update_rejects_direct_transition_to_asignado se precisó para verificar el estado actual por la insignia (badge-nuevo) en lugar de la ausencia literal de «Asignado», porque el bloque nuevo muestra «Asignado» como etapa futura."
+  ],
+  "migrations_included": false
+}

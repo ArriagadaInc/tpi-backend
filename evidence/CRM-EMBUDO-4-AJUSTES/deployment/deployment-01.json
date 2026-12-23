@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "kind": "deployment",
+  "task_id": "CRM-EMBUDO-4-AJUSTES",
+  "created_at": "2026-12-20T17:47:59Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612201742-deployer-supea61b9",
+  "approved_commit": "26184e96e3b50a2c645a7606c1e8140d366e93a1",
+  "deployed_commit": "26184e96e3b50a2c645a7606c1e8140d366e93a1",
+  "application_version": "h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "update_accepted": true,
+  "result": "success",
+  "started_at": "2026-12-20T17:44:01Z",
+  "finished_at": "2026-12-20T17:44:35Z",
+  "failure_class": null,
+  "previous_version_label": "h3-crm-embudo-4-dashboard-1773220-domainlocked-r1",
+  "final_state": {
+    "version_label": "h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "observed_at": "2026-12-20T17:47:00Z"
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "application_version_status": "UNPROCESSED",
+    "s3_key": "tpi-backoffice/dev-releases/h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1/2008adffd52ea0dba5e2aa36beaed153e36839554e02ec74f86f7e3f0a88f162.zip",
+    "s3_checksum_sha256_b64": "IAit/9UuoNul4qo2vq7RU+NoOVVOAux0+G9+PwqI8WI=",
+    "s3_content_length": 4917,
+    "bundle_sha256": "2008adffd52ea0dba5e2aa36beaed153e36839554e02ec74f86f7e3f0a88f162",
+    "note": "Observado tras el cutover: describe-environments VersionLabel = aprobada; describe-application-versions SourceBundle = key aprobada; s3api head-object ChecksumSHA256 = IAit/9Uu... (== candidate-01 y approval-01). Digests app 26a6d9ad... / caddy 60e0d3d4... ACTIVE en ECR en el preflight y fijados en el compose del bundle por candidate-01 (reconstruccion reproducible y verificada por el Reviewer). No se inspecciono el contenedor en ejecucion: la identidad de imagen se infiere de la cadena."
+  },
+  "preflight": {
+    "at": "2026-12-20T17:43Z",
+    "result": "PASS",
+    "checks": [
+      "sts get-caller-identity: cuenta 821656895812",
+      "environment Ready/Green/Ok con VersionLabel = LKG observado (h3-crm-embudo-4-dashboard-1773220-domainlocked-r1), sin update en curso",
+      "AV candidata UNPROCESSED con SourceBundle = key aprobada",
+      "AV del LKG UNPROCESSED con su SourceBundle",
+      "ECR: digests app y caddy del candidate y del LKG ACTIVE",
+      "CodePipeline tpi-backoffice-dev-promotion: transicion inbound de Promote deshabilitada",
+      "approval-01 coincide con candidate-01 (commit, digests, bundle, key, AV, LKG)"
+    ]
+  },
+  "cutover": {
+    "mechanism": "update-environment version-label only via aws_guard, ejecutado por el Deployer",
+    "deployer_update_attempts": 1,
+    "updates_applied": 1,
+    "retries": 0,
+    "option_settings": false,
+    "restart_app_server": false,
+    "rollback_executed": false,
+    "convergence": "exitosa en ~34 s (aceptado 17:44:01Z, Environment update completed successfully 17:44:35Z); Ready/Green/Ok observado a las 17:45Z y reconfirmado estable tras la transicion de salud Info a Ok de las 17:46:05Z"
+  },
+  "events": {
+    "levels_observed": [
+      "INFO"
+    ],
+    "errors": 0,
+    "note": "describe-events: update starting, deploy All at Once a 1 instancia, instance deployment completed, new version deployed, update completed successfully, health Ok a Info transitoria (17:45:05Z) y Info a Ok (17:46:05Z). Sin WARN ni error."
+  },
+  "warnings": [
+    "Conteos de logs (aws-observability) y smoke HTTP corresponden a VERIFYING; no se ejecutaron en DEPLOYING.",
+    "AC-7 (aceptacion humana en AWS DEV a 1366, 768 y 375 px, tema claro y oscuro) sigue pendiente; confirmar F-3 del Reviewer (granularidad sola no abre el desplegable).",
+    "Riesgo informativo: el render del dashboard queda en el limite de 20 consultas; vigilar 5xx en /dashboard."
+  ]
+}

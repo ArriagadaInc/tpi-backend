@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-4-AJUSTES",
+  "created_at": "2026-12-20T16:49:56Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612201646-reviewer-sup3fca9a",
+  "reviewed_sha": "7cb3b754c99ef528230e6ef8519984dbb6002218",
+  "reviewed_tree": "12cc8e725d637e4129306da5a0d1b2fe118c9c7b",
+  "pr_number": 225,
+  "ci": {
+    "run_id": 50651346139,
+    "head_sha": "7cb3b754c99ef528230e6ef8519984dbb6002218",
+    "conclusion": "success",
+    "jobs": {
+      "Docker Build": "pass",
+      "Lint & Format": "pass",
+      "Release Tooling Validation": "pass",
+      "Secret Scan": "pass",
+      "Security Audit": "pass",
+      "Tests": "pass"
+    }
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "major",
+      "file": "app/repositories/executive_dashboard_repository.py:662-760",
+      "summary": "El cambio central de AC-1 (quitar los early return 'if not period_clauses' de get_leads_ingresados, get_evolucion y get_funnel para calcular sobre todo el stock sin fechas) no tiene ninguna prueba que falle si se revierte. Las pruebas nuevas de render usan un servicio stub, y tests/integration/test_executive_dashboard_repository.py siempre pasa fecha_desde/fecha_hasta. Tampoco existe prueba del escenario fail-closed exigido por AC-1 y declarado 'probado' en risk.notes: «Todo el stock» (sin fechas) con leads anteriores al corte de 008 -> excluidos_pre_cutover > 0 y funnel no disponible (cobertura parcial). AC-6 exige pruebas automaticas que fallen sin cada cambio.",
+      "required_action": "Agregar pruebas de integracion en tests/integration/test_executive_dashboard_repository.py con DashboardFilters sin fecha_desde/fecha_hasta (filtrando por marcador): (a) get_leads_ingresados devuelve el conteo de todo el stock filtrado (no 0); (b) get_evolucion devuelve buckets (no lista vacia); (c) get_funnel con cutover y solo leads post-corte devuelve denominador > 0, excluidos_pre_cutover == 0 y steps/reach; (d) get_funnel sin fechas con un lead pre-corte y otro post-corte devuelve excluidos_pre_cutover >= 1, y a nivel de servicio/modelo el funnel queda no disponible con motivo cobertura_parcial. Cada una debe fallar con los early return restaurados."
+    },
+    {
+      "id": "F-2",
+      "severity": "minor",
+      "file": "app/web/static/css/app.css:1572-1580,1644-1651",
+      "summary": "En «Motivos de perdida» la fila .motivo-row usa background var(--surface-muted) y la pista .bar-track tambien var(--surface-muted): en filas no destacadas la pista vacia es invisible (solo se ve el relleno), a diferencia de «Casos por estado» y «Funnel», cuyas filas no tienen fondo. Un motivo con pocos casos queda sin referencia visual de escala; afecta la armonia exigida en AC-4.",
+      "required_action": "Dar contraste a la pista dentro de .motivo-row con un token existente (p. ej. .motivo-row .bar-track { background: var(--surface) } o var(--border)), en claro y oscuro, con su prueba de contenido CSS."
+    },
+    {
+      "id": "F-3",
+      "severity": "info",
+      "file": "app/web/routes/dashboard.py:239-259",
+      "summary": "_filters_ui_state no considera granularidad como filtro activo: con solo granularidad=mensual el desplegable queda plegado y sin la pill 'Hay filtros activos'. Es defendible (la granularidad no filtra datos), pero conviene confirmarlo en la aceptacion humana de AC-2.",
+      "required_action": "Ninguna obligatoria; documentar la decision o incluir granularidad no por defecto en el estado 'abierto'."
+    },
+    {
+      "id": "F-4",
+      "severity": "info",
+      "file": "app/repositories/executive_dashboard_repository.py:897-960",
+      "summary": "get_tiempo_asignacion y get_tiempo_primera_gestion ya ignoraban el rango de fechas antes de esta tarea (solo filtros de dimension); con «Todo el stock» por defecto quedan coherentes, pero en rangos rapidos no reflejan el periodo. Preexistente, no introducido por este PR.",
+      "required_action": "Ninguna en esta tarea; considerar en el backlog."
+    },
+    {
+      "id": "F-5",
+      "severity": "info",
+      "file": "tests/unit/test_executive_dashboard_render.py",
+      "summary": "Localmente (sin PostgreSQL) fallan test_nav_link_is_hidden_for_other_roles y test_hiding_the_link_is_not_the_access_control porque golpean /leads; es la limitacion declarada por el Developer y el job Tests del CI en el SHA exacto esta verde.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI verde en el SHA exacto 7cb3b75 (gh pr checks 225; gh run view 50651346139 headSha coincide)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-1: app/web/routes/dashboard.py:170-210 (_quick_ranges con 4 rangos en orden, Todo el stock activo sin fechas, preserva dimension) y :230-235 (_period_label 'Todo el stock'); render tests test_quick_ranges_*; app/models/executive_dashboard.py:335-350 (disponible sin periodo_activo). Falta prueba del calculo sobre todo el stock en el repositorio y del fail-closed pre-cutover sin fechas (F-1)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-2: app/web/templates/executive_dashboard.html:35-109 (<details> nativo, GET, Aplicar/Limpiar dentro) + dashboard.py:_filters_ui_state; tests test_detailed_filters_* (plegado por defecto, abierto con dimension y con rango personalizado, plegado con rango rapido)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: app.css:1539-1540 (.funnel-stage-n min-width 4ch, text-align right), :1565-1567 (.funnel-stage--perdido .bar-fill var(--danger), definido en claro #dc2626 y oscuro #f87171), @media 800px .funnel-stage .bar-track grid-column 1 / -1; tests/unit/test_executive_dashboard_ajustes_css.py",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: executive_dashboard.html:322-327 (bar-track/bar-fill por motivo), dashboard_presentation.py:build_motivos_perdida_rows width_pct; tests test_motivos_perdida_renders_horizontal_bars y test_motivos_perdida_rows_carry_a_proportional_bar_width; alerta danger y enlace a /leads?estado_lead=perdido conservados. Pista invisible en filas no destacadas (F-2, minor)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: app/services/executive_dashboard_service.py:590-606 (Nuevo = denominador, cohorte_n comun); test_build_funnel_stages_nuevo_es_el_denominador_completo_de_la_cohorte (falla con el codigo anterior: counts[nuevo]=4 != 5) ejecutado PASS localmente",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: gates CI verdes, sin migraciones ni librerias, sin JS, sin tocar app/auth, scripts/sql, deployment, .github, Dockerfile; tokens CSS existentes; CHANGELOG.md y docs/BITACORA.md actualizados; test_quality_gates PASS local. Pero el requisito 'pruebas que fallen sin cada cambio' no se cumple para el repositorio (F-1)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-7: el codigo que soporta la comprobacion visual existe (template de rangos/desplegable, CSS 800px de funnel y motivos, Perdido en var(--danger)); la aceptacion visual en AWS DEV queda para el humano",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad/RBAC: acceso CEO/CTO y 403 fail-closed sin cambios (app/web/routes/dashboard.py sin cambios en la resolucion de rol); sin PII nueva en HTML",
+      "result": "PASS"
+    },
+    {
+      "name": "Arquitectura: ruta -> servicio -> repositorio respetada; SQL parametrizado; lectura en el mismo snapshot",
+      "result": "PASS"
+    },
+    {
+      "name": "Casos borde: fecha invalida (filters_open se calcula antes del try y el panel abre), solo fecha_hasta (rango personalizado), granularidad sola (F-3), cohorte vacia (disponible exige denominador > 0)",
+      "result": "PASS"
+    },
+    {
+      "name": "Pruebas locales sin PostgreSQL: 117 passed, 2 fallos esperados por /leads (F-5)",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Sin pruebas del repositorio, una regresion que vuelva a devolver 0/vacio sin fechas (o que rompa el fail-closed de cobertura parcial en la vista por defecto) pasaria el CI.",
+    "La vista por defecto ahora consulta todo el stock: costo de consultas mayor que antes en cada apertura de /dashboard; sin evidencia de rendimiento, aceptable para el volumen DEV."
+  ]
+}

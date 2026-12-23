@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-EMBUDO-3-TABLERO",
+  "created_at": "2026-12-18T03:23:29Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612180237-developer-sup0a3c26",
+  "head_sha": "802f23df2880022c5d191425c34053737e0df01c",
+  "branch": "harness/CRM-EMBUDO-3-TABLERO-tablero",
+  "pr_number": 220,
+  "change_class": "A",
+  "tests": {
+    "command": "python -m pytest tests/unit -q --no-cov",
+    "result": "PASS",
+    "notes": "Local: 1755 passed y 13 fallos solo de entorno (dashboard sin PostgreSQL y mimetype woff2 en Windows). CI del PR #220 en verde (Tests SUCCESS)."
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "El tablero renderiza las 8 columnas en el orden de CRM_STATE_CONTRACT (nuevo, asignado, en_seguimiento, reunion_agendada, reunion_realizada, en_tramite, cerrado, perdido) y mantiene Cerrado y Perdido plegadas con board-col-collapsed; el scroll queda dentro de .board-kanban-scroll (overflow-x:auto) sin desborde de pagina. La comprobacion visual de 375/768/1366 queda para el smoke del humano en DEV."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "«Mover a…» lista solo card.move_targets, computados en el servidor con allowed_transition_targets(role, estado, motivo) desde crm_transitions.py; si no hay destinos el menu no se renderiza. Tras mover sin recargar, la respuesta de /leads/tablero/{id}/mover devuelve los nuevos destinos y board.js reconstruye el menu. Pruebas: test_crm_embudo3_tablero_web.py (runner/coordinator/perdido/no-contactar) y test_crm_ui5_tablero_mover_web.py."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "El arrastre marca con .board-col-no-drop las columnas que no son destino valido para la tarjeta (columnAccepts) y no las acepta; el servidor sigue validando y, si rechaza, la tarjeta vuelve y se ve el mensaje. NO_AGENDA_STATES ahora es [cerrado, perdido]: cerrado y perdido no agendan. Pruebas de contenido de board.js en test_crm_ui5_ajustes_web.py y test_crm_ui5_tablero_mover_web.py."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Pasar a Perdido (menu o arrastre) abre el <dialog> nativo con los seis motivos; «otro» muestra un detalle opcional de maxlength=300; confirmar (#perdida-confirm) se renderiza disabled y solo se habilita con un motivo elegido; cancelar y Esc cierran sin llamar al servidor (board.js: cancel/close no invocan moveLead). Pruebas: test_tablero_renderiza_dialogo_de_perdida_con_seis_motivos y contenido de board.js."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "Se usa <dialog>.showModal(): foco atrapado y devuelto al cerrar por el navegador; Esc dispara cancel y cierra sin enviar. El CSS del dialogo usa tokens y ancho min(100% - 2*space-4, 420px) para verse completo a 375 px; la comprobacion visual de 375 px queda para el smoke del humano."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "La tarjeta en Perdido muestra card.motivo_perdida; con motivo «pidió no ser contactado» muestra «No se vuelve a abrir» y card.move_targets es vacio (sin menu ni draggable, con ningun perfil). Pruebas: test_tablero_perdido_no_contactar_muestra_motivo_y_no_se_mueve y test_tablero_perdido_reabre_solo_a_en_seguimiento."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "evidence": "La ficha muestra el estado actual y solo lead_transition_options (destinos por lead desde allowed_transition_targets); con Perdido como destino pide el motivo y el detalle sin JavaScript; un lead perdido muestra motivo y detalle y, con «pidió no ser contactado», no hay formulario de cambio. Pruebas: test_ficha_ofrece_solo_los_destinos_del_lead, test_ficha_perdido_muestra_motivo_y_detalle, test_ficha_perdido_no_contactar_no_tiene_formulario."
+    },
+    {
+      "id": "AC-8",
+      "status": "met",
+      "evidence": "Pruebas nuevas que fallan sin cada regla de pantalla: destinos por perfil/estado (test_tablero_runner_solo_ofrece_sus_destinos, test_tablero_coordinador_desde_en_tramite_solo_cerrado_y_perdido), motivo pedido y enviado (dialogo y respuesta move_targets), y no contactar (menu/drag/ficha). allowed_transition_targets cubierto en test_crm_transitions.py. Las existentes se actualizaron sin debilitarse y el baseline de calidad no crece (ui_css_audit sin regresion)."
+    }
+  ],
+  "files_changed": [
+    "app/models/crm_transitions.py",
+    "app/repositories/solicitud_repository.py",
+    "app/web/routes/leads.py",
+    "app/web/static/css/app.css",
+    "app/web/static/js/board.js",
+    "app/web/templates/lead_board_card.html",
+    "app/web/templates/lead_detail_panel.html",
+    "app/web/templates/leads_tablero.html",
+    "docs/BITACORA.md",
+    "tests/unit/test_crm_embudo3_tablero_web.py",
+    "tests/unit/test_crm_perfiles_rbac.py",
+    "tests/unit/test_crm_transitions.py",
+    "tests/unit/test_crm_ui5_ajustes_web.py",
+    "tests/unit/test_crm_ui5_tablero_mover_web.py"
+  ],
+  "assumptions": [
+    "No se cambian las reglas, la agenda, el dashboard ni la asignacion: solo se expone allowed_transition_targets como espejo de validate_transition (unica fuente); ni las plantillas ni board.js reimplementan las transiciones.",
+    "Sin librerias nuevas, sin scripts ni manejadores en linea (CSP): el dialogo es <dialog> nativo y board.js es externo same-origin.",
+    "La migracion 014 debe aplicarla el humano en AWS DEV antes de desplegar; esta tarea publica tambien las reglas de CRM-EMBUDO-2.",
+    "Cobertura >= 85% la garantiza el CI (Tests SUCCESS del PR #220); localmente no se pudo correr cobertura por falta de PostgreSQL.",
+    "La verificacion visual (375/768/1366, dialogo completo a 375, tema claro/oscuro) es del Revisor con capturas de la vista previa local y del humano con su smoke en DEV."
+  ],
+  "migrations_included": false
+}

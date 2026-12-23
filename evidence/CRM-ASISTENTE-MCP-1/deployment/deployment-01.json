@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "deployment",
+  "task_id": "CRM-ASISTENTE-MCP-1",
+  "created_at": "2026-12-21T18:10:14Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612211804-deployer-sup42839a",
+  "approved_commit": "5508e1cbd5bd8626b42c463d73546f7e48063c23",
+  "deployed_commit": "5508e1cbd5bd8626b42c463d73546f7e48063c23",
+  "application_version": "h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "update_accepted": true,
+  "result": "success",
+  "final_state": {
+    "version_label": "h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok"
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "started_at": "2026-12-21T18:07:16Z",
+  "finished_at": "2026-12-21T18:10:04Z",
+  "warnings": [
+    "Preflight inmediato PASS antes del cutover: cuenta 821656895812, region us-east-2, environment Ready/Green/Ok con VersionLabel = LKG h3-crm-leads-buscador-1-644cf6c-domainlocked-r1, sin update en curso, AV candidata UNPROCESSED con SourceBundle igual a la key aprobada, S3 ChecksumSHA256 MucuMrlhn4I5uIQ9v5WK/4vu5KRLXOd3M4nGBRKJlXA= igual al bundle aprobado, digests del candidate (app 1aa030dc, caddy 28158e11) y del LKG (app 9198edf3, caddy d6a92818) ACTIVE en ECR, Promote de CodePipeline deshabilitado.",
+    "Un unico update-environment version-only (sin option settings) aceptado a las 18:07:28Z. EB: Environment update completed successfully 18:08:02Z; Instance deployment completed successfully; salud Info -> Ok a las 18:09:11Z ('Application update completed ... took 31 seconds'). Se observaron dos lecturas consecutivas de describe-environments con VersionLabel exacta y Ready/Green/Ok. Sin eventos de error, AccessDenied, abort ni rollback.",
+    "Cadena de identidad: VersionLabel observada == aprobada; AV SourceBundle S3Key == key aprobada; head-object ChecksumSHA256 == bundle aprobado (bundle inmutable, key content-addressed); los digests del bundle fueron verificados en el candidate y reconstruidos de forma independiente por el Reviewer (app 1aa030dc, caddy 28158e11).",
+    "El asistente nace APAGADO (ASSISTANT_ENABLED false por defecto en el compose): habilitarlo exige propiedades de entorno de EB fuera del Harness (AC-7, accion humana). No se modifico ninguna configuracion del environment."
+  ],
+  "failure_class": null
+}

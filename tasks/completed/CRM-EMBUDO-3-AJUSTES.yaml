@@ -1,0 +1,82 @@
+schema_version: 1
+task:
+  id: CRM-EMBUDO-3-AJUSTES
+  title: 'Embudo de 8 estados: ajustes QA de tablero, ficha, regla Nuevo y adjuntos sin nota'
+  objective: Corregir los hallazgos visuales, de accesibilidad, de transicion y de adjuntos levantados
+    durante el QA en DEV de CRM-EMBUDO-3-TABLERO en los perfiles Socio, Coordinador y Runner, sin tocar
+    la base de datos ni las reglas de seguridad de adjuntos.
+  source:
+    type: story
+    ref: Auditoria QA en AWS DEV del 2026-12-18 tras CRM-EMBUDO-3-TABLERO
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: En el Tablero Kanban, el desplazamiento horizontal para recorrer las 8 columnas queda
+      siempre accesible sin bajar hasta el final de la columna mas larga (altura controlada del tablero
+      con scroll interno por columna y/o barra horizontal accesible), manteniendo 0 px de desborde horizontal
+      de la pagina a 375, 768 y 1366 px y Cerrado/Perdido plegadas.
+    verification: both
+  - id: AC-2
+    description: En el dialogo de Motivo de perdida (.perdida-dialog), los botones de radio conservan
+      su tamano natural y las opciones quedan bien alineadas dentro del dialogo centrado a 1366 y 375
+      px. Al cerrar con Cancelar o Esc sin confirmar, el foco vuelve al elemento o tarjeta que abrio el
+      dialogo (no cae en body).
+    verification: both
+  - id: AC-3
+    description: 'En la ficha del lead, #motivo_perdida y #detalle_perdida se muestran con JavaScript
+      solo cuando se selecciona Perdido en #estado_lead (conservando el soporte sin JavaScript), y .state-control-bar
+      mantiene alineacion limpia. En leads en estado Perdido, la tarjeta .card.perdida-summary tiene padding
+      y alineacion coherentes con el resto de las tarjetas de la ficha.'
+    verification: both
+  - id: AC-4
+    description: Ningun perfil —incluido Socio (ceo/cto) y roles tecnicos de escritura— puede mover un
+      lead hacia el estado nuevo (validate_transition, allowed_transition_targets y potential_target_states
+      en app/models/crm_transitions.py lo rechazan, conservando el no-op si ya esta en nuevo). La columna
+      Nuevo muestra «No disponible como destino» para todos los perfiles y Nuevo nunca aparece en «Mover
+      a...» ni en el selector de la ficha.
+    verification: both
+  - id: AC-5
+    description: Al arrastrar una tarjeta en el Tablero, su propia columna origen no recibe la clase .board-col-no-drop;
+      las demas columnas no validas si se ven no disponibles y rechazan el drop sin llamar al servidor.
+    verification: both
+  - id: AC-6
+    description: En la ficha de un lead con permiso de escritura (incluido estado Cerrado), el formulario
+      de comentarios permite enviar uno o mas archivos adjuntos (PDF, PNG, JPEG) aunque el campo de nota
+      (#new_comment) este vacio; si faltan tanto nota como archivos, sigue rechazando. Se conservan las
+      validaciones, escaneo y vista/descarga de adjuntos.
+    verification: both
+  - id: AC-7
+    description: Hay pruebas automaticas que fallan sin cada ajuste (regla de nuevo bloqueado para Socio,
+      CSS de radios y perdida-summary, foco al cancelar/Esc, columna origen en drag, mejora progresiva
+      en ficha y adjunto con nota vacia en /leads/{id}/comments). Todas las pruebas existentes pasan,
+      la cobertura no baja de 85% y el baseline de calidad no crece.
+    verification: automated
+  constraints:
+  - Las reglas de transicion siguen centralizadas en app/models/crm_transitions.py; ni las plantillas
+    ni board.js las duplican.
+  - Seguir docs/UI_DESIGN_SYSTEM.md y la skill tpi-ui-design. Sin librerias nuevas, sin scripts ni manejadores
+    inline (CSP) y sin colores ni tamanos sueltos (usar tokens).
+  - Sin migraciones de base de datos, sin cambios en infraestructura, Docker, CI ni politicas de seguridad/escaneo
+    de adjuntos. Sin datos personales reales en pruebas ni evidencia. Agregar la entrada en docs/BITACORA.md.
+  dependencies: []
+  risk:
+    level: low
+    notes: Ajuste acotado a UI, regla de bloqueo de destino nuevo y validacion de nota vacia cuando hay
+      adjuntos. No requiere migracion de base de datos.
+  status: closed
+closure:
+  closed_at: '2026-12-18T20:05:47Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-EMBUDO-3-AJUSTES
+  release:
+    release_sha: 1122fa8033624f0165dac068a77a1b959c70315b
+    pr_number: 221
+    application_version: h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1
+    bundle_sha256: 6acf6629d569e59e096cbccfe12fb9a581c20d3c1c6cd2468ebb2079cfcc65d8
+    lkg: h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1
+    deployment: success
+    deployed_commit: 1122fa8033624f0165dac068a77a1b959c70315b
+    verification: PASS
+  rework_rounds: 1

@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-EMBUDO-4-AJUSTES",
+  "created_at": "2026-12-20T17:34:22Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612201730-reviewer-supd6d947",
+  "release_sha": "26184e96e3b50a2c645a7606c1e8140d366e93a1",
+  "reviewed_sha": "6c92cef75401541d9963434a099b142175f7a19f",
+  "reviewed_tree": "e09c0f2dbadf139be793b1e89908faa0c08c846b",
+  "release_tree": "e09c0f2dbadf139be793b1e89908faa0c08c846b",
+  "decision": "APPROVED",
+  "cause": null,
+  "candidate_evidence": "evidence/CRM-EMBUDO-4-AJUSTES/deployment/candidate-01.json",
+  "merge_evidence": "evidence/CRM-EMBUDO-4-AJUSTES/deployment/merge-01.json",
+  "review_evidence": "evidence/CRM-EMBUDO-4-AJUSTES/reviewer/review-02.json",
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse 26184e96^{tree} = e09c0f2dbadf139be793b1e89908faa0c08c846b == reviewed_tree de review-02 y merge-01."
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "git fetch origin main; origin/main HEAD = 26184e96 (squash #225, padre 17732207 = release anterior/LKG); merge-base --is-ancestor exit 0."
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 50655595065: completed/success, headSha 26184e96, workflow Publish immutable DEV images to ECR, workflow_dispatch."
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ecr describe-images: tpi-dev-app sha256:26a6d9ad... y tpi-dev-caddy sha256:60e0d3d4... ACTIVE con tag = release_sha; describe-repositories: imageTagMutability IMMUTABLE y scanOnPush true en ambos repos."
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "describe-image-scan-findings: status COMPLETE, findings [] y findingSeverityCounts {} en ambos digests (HIGH=0, CRITICAL=0)."
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "git diff --quiet 26184e96 -- template y constructor: exit 0. Reconstruccion independiente con build_domain_locked_bundle en tempfile.mkdtemp(): sha256 2008adffd52ea0dba5e2aa36beaed153e36839554e02ec74f86f7e3f0a88f162, 4917 bytes == candidate."
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "zip con una sola entrada docker-compose.yml; sin 'build:'; sin genialabs; 3 referencias de imagen por digest @sha256 (api, backoffice, caddy); dominios TPI literales."
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "s3api head-object --checksum-mode ENABLED: ChecksumSHA256 IAit/9Uu...8WI= (FULL_OBJECT) decodifica a 2008adff...f162; ContentLength 4917; key content-addressed con el mismo sha256."
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1: SourceBundle bucket/key == key S3 del candidate; Status UNPROCESSED."
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "reviewed_tree e09c0f2d -> release_sha 26184e96 -> digests app 26a6d9ad / caddy 60e0d3d4 (tags = release_sha) -> bundle 2008adff -> S3 key .../2008adff...zip -> AV h3-crm-embudo-4-ajustes-26184e9-domainlocked-r1."
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments tpi-backoffice-dev-green: VersionLabel h3-crm-embudo-4-dashboard-1773220-domainlocked-r1, Ready/Green/Ok, AbortableOperationInProgress false, plataforma AL2023 v4.13.6 Docker. Coincide con lkg y rollback_plan del candidate."
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV del LKG existe (UNPROCESSED, desplegado previamente en el environment); SourceBundle .../acf8cbae...zip; head-object ChecksumSHA256 rPjLrl...4hU= decodifica a acf8cbae...e215 == bundle_sha256 del manifest local del LKG; 4917 bytes."
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "ecr describe-images: tpi-dev-app sha256:fed30648... y tpi-dev-caddy sha256:7c56e7c6... ACTIVE con tag 17732207 (release del LKG), mismos digests del manifest local del LKG."
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "Inspeccion estructural del compose reconstruido: las variables sensibles solo aparecen como referencias ${VAR:?...} o ${VAR:-default} sin valores literales; los literales son dominios publicos, bucket de adjuntos, hosted zone id y digests (no secretos). candidate-01.json y merge-01.json revisados: solo identificadores, hashes, digests y URLs publicas; sin credenciales ni URLs prefirmadas. Este payload tampoco contiene valores sensibles. No se ejecuto busqueda de secretos por shell."
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "9 entradas: HTTPS publico, login, catalogs, /leads y /dashboard requieren auth, CSS estatico, sin redireccion a dominio heredado, cadena de identidad en runtime, conteos de logs y aceptacion humana AC-7 (incluye F-3)."
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "deployment_plan: un unico update-environment con --environment-name y --version-label; sin --option-settings, template, platform ni tier; option_settings_used false; environment_properties_required []."
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "Por inspeccion: update-environment pertenece a aws.modes.cutover (DEPLOYING/deployer) y aws.modes.rollback (ROLLING_BACK/deployer); las esperas usan describe-environments/describe-events del modo read. Ningun flag de global_deny_flags. No se ejecuto dry-run (candidate_read no lo permite)."
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "deployment_plan.commands con un solo comando; espera acotada (30 s, max 30 min) sin reintento del update."
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "rollback_plan: version-only a h3-crm-embudo-4-dashboard-1773220-domainlocked-r1 (LKG observado), max_attempts 1, condicionado a las 7 condiciones de rollback_authorization; no por timestamp."
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "Plan solo EB update-environment; database_changes: ninguna (clase A sin migraciones); sin IAM, Route53, secretos ni migraciones."
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "Comandos via aws_guard.py; smoke de logs solo por conteo de indicadores; evidencia sin valores sensibles."
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "Residuos por fase: S3 objeto content-addressed y AV creados en PREPARING (inertes si no se despliega); environment en transicion cubierto por la espera y rollback condicionado; smoke declara ningun residuo de datos esperado (solo lectura/presentacion)."
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "rollback_plan.conditions: 'Un defecto puramente funcional no autoriza rollback' (condicion not_purely_functional_defect)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CR-1",
+      "severity": "info",
+      "file": "evidence/CRM-EMBUDO-4-AJUSTES/deployment/candidate-01.json",
+      "summary": "Las AV del candidate y del LKG estan en UNPROCESSED (creadas con --no-process); es el patron vigente y el LKG ya fue desplegado con ese estado.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "CR-2",
+      "severity": "info",
+      "file": "evidence/CRM-EMBUDO-4-AJUSTES/deployment/candidate-01.json",
+      "summary": "Riesgo informativo heredado: el render de /dashboard queda en el limite de 20 consultas; el smoke vigila 5xx en /dashboard. Riesgo conocido de falso positivo de indicadores de logs en lineas de acceso de Caddy.",
+      "required_action": "Ninguna en esta etapa; vigilar en VERIFYING."
+    },
+    {
+      "id": "CR-3",
+      "severity": "info",
+      "file": "ECR lifecycle",
+      "summary": "LKG digests presentes hoy; lifecycle keep-100 mantiene el riesgo menor de expiracion futura.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Bundle reproducido con el template y constructor del arbol de trabajo, verificados identicos al release_sha con git diff --quiet.",
+    "No se ejecuto dry-run del cutover (no permitido en candidate_read); el plan se valido por inspeccion contra harness/policies.yaml."
+  ]
+}

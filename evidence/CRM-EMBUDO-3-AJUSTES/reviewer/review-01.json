@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-EMBUDO-3-AJUSTES",
+  "created_at": "2026-12-18T18:26:51Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612181823-reviewer-sup15bbab",
+  "reviewed_sha": "f11177a3a3b98ee84938dcf04831330dcc295f16",
+  "reviewed_tree": "2fc5caeab6ff6a4898f359da95cc20c78707e868",
+  "pr_number": 221,
+  "ci": {
+    "status": "PASS",
+    "conclusion": "success",
+    "run_id": 50357920156,
+    "head_sha": "f11177a3a3b98ee84938dcf04831330dcc295f16",
+    "checks": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "blocker",
+      "file": "app/services/solicitud_service.py:1122 (+ _format_follow_up_fragment:1522 y app/web/presentation.py:49)",
+      "summary": "Adjunto con nota vacia rompe la linea de tiempo completa del lead. Con comment_text vacio, _format_follow_up_fragment devuelve '[ts] autor\\n' y _format_follow_up_fragment_with_marks agrega '\\n[adjunto:...]', quedando '[ts] autor\\n\\n[adjunto:...]'. parse_lead_comments separa bloques por '\\n\\n': el bloque '[adjunto:...]' no calza con el encabezado y el parser cae en fallback (is_fallback=True, 0 notas, original_request = blob crudo con marcas visibles). Reproducido en el worktree del reviewed_sha con parse_lead_comments: 'fallback True notes 0'. Consecuencia: tras subir un adjunto sin nota desaparecen del timeline todas las notas del lead y la vista/descarga de adjuntos, contrario a AC-6 ('se conservan ... vista/descarga de adjuntos'). Ademas el dato persiste en tpi.leads.comentarios, por lo que el dano no se revierte con un rollback de codigo.",
+      "required_action": "Garantizar que una nota sin texto con adjuntos produzca un bloque que parse_lead_comments interprete como nota valida (p. ej. no emitir linea vacia entre encabezado y marcas cuando el texto esta vacio, o un texto neutro generado por el servidor) y agregar una prueba de ida y vuelta: append_lead_comment_with_attachments con nota vacia -> parse_lead_comments sobre el blob resultante (con nota previa) -> is_fallback False, nota con attachments y notas previas intactas; idealmente tambien una prueba web que renderice la ficha tras el POST y vea el adjunto."
+    },
+    {
+      "id": "F-2",
+      "severity": "major",
+      "file": "tests/unit/test_attachments_web.py:219, tests/unit/test_attachments_service.py:172",
+      "summary": "Las pruebas de AC-6 solo verifican que el fragmento contiene '[adjunto:' y que hubo put/auditoria; no comprueban que la nota resultante se pueda leer ni mostrar, por eso no detectan F-1. AC-7 exige pruebas que fallen sin el ajuste y que respalden la conservacion de vista/descarga.",
+      "required_action": "Agregar la prueba de ida y vuelta descrita en F-1 (servicio -> parser de presentacion / render de la ficha)."
+    },
+    {
+      "id": "F-3",
+      "severity": "minor",
+      "file": "app/web/static/css/app.css:4344",
+      "summary": "max-height: calc(100dvh - 220px) usa un tamano suelto (220px) pese a la restriccion de usar tokens; ademas el scroll vertical se aplica al contenedor del tablero, no por columna (aceptable por el 'y/o' de AC-1, a validar en el smoke humano a 375/768/1366).",
+      "required_action": "Expresar el desplazamiento con tokens/variables del sistema de diseno o documentar la excepcion en docs/UI_DESIGN_SYSTEM.md."
+    },
+    {
+      "id": "F-4",
+      "severity": "info",
+      "file": "app/web/static/js/board.js:547",
+      "summary": "closePerdidaDialog ya no limpia pendingPerdidaCard; depende del evento 'close'. En el camino sin dialog.close (fallback setAttribute('open')) la referencia queda colgada. Riesgo bajo; navegadores soportados implementan <dialog>.",
+      "required_action": "Opcional: limpiar pendingPerdidaCard tambien en el camino sin soporte de close()."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: app/web/static/css/app.css:4338-4344 (.board-kanban-scroll overflow-y:auto + max-height) + tests/unit/test_crm_embudo3_ajustes.py::test_board_kanban_scroll_tiene_altura_controlada; desborde 0px a 375/768/1366 queda para aceptacion humana",
+      "result": "PASS",
+      "notes": "Ver F-3 (tamano suelto, minor)."
+    },
+    {
+      "name": "AC-2: app/web/static/css/app.css:4710-4718 (radio tamano natural) + app/web/static/js/board.js:821-832 (close -> focusCard(card)) + test_perdida_radio_conserva_tamano_natural, test_board_js_close_devuelve_foco_a_la_tarjeta",
+      "result": "PASS",
+      "notes": "focusCard es null-safe (board.js:308). Ver F-4 (info)."
+    },
+    {
+      "name": "AC-3: app/web/templates/lead_detail_panel.html:133-144 (.state-perdida-fields[data-state-perdida-fields]) + app/web/static/js/app.js:53-66 (is-js/is-visible) + app.css:2841-2855 y 4752-4763 (.card.perdida-summary padding var(--space-5)) + test_state_perdida_fields_tiene_mejora_progresiva, test_app_js_muestra_perdida_solo_al_elegir_perdido, test_perdida_summary_tiene_padding_de_tarjeta",
+      "result": "PASS",
+      "notes": "Sin JS los campos quedan visibles (mejora progresiva)."
+    },
+    {
+      "name": "AC-4: app/models/crm_transitions.py:164-165 (_validate_permissive rechaza nuevo), :185 (potential_target_states), :227 (allowed_transition_targets); no-op en :111-112; leads_tablero.html:18-22 nota 'No disponible como destino' por move_states + tests/unit/test_crm_transitions.py::test_socio_no_puede_fijar_nuevo, test_potential_target_states_por_perfil, test_crm_ui5_tablero_mover_web.py::test_move_socio_targets_are_role_aware",
+      "result": "PASS",
+      "notes": "Coordinador y Runner ya excluian nuevo; reglas siguen centralizadas."
+    },
+    {
+      "name": "AC-5: app/web/static/js/board.js:670-682 (column === source se omite) + test_board_js_no_marca_columna_origen_como_no_drop",
+      "result": "PASS",
+      "notes": ""
+    },
+    {
+      "name": "AC-6: app/web/routes/leads.py:1604-1622 (rechazo solo sin nota y sin archivos) + app/services/solicitud_service.py:1121 + test_upload_with_empty_note_is_allowed, test_append_with_attachments_and_empty_note_is_allowed",
+      "result": "FAIL",
+      "notes": "La subida se acepta, pero la exigencia 'se conservan vista/descarga de adjuntos' no se cumple: el fragmento con nota vacia rompe parse_lead_comments y todo el timeline cae en fallback (F-1)."
+    },
+    {
+      "name": "AC-7: tests/unit/test_crm_embudo3_ajustes.py, test_crm_transitions.py, test_attachments_web.py, test_attachments_service.py; 235 passed local (--no-cov) en el reviewed_sha; CI Tests SUCCESS run 50357920156",
+      "result": "FAIL",
+      "notes": "Falta prueba que respalde AC-6 de extremo a extremo (F-2)."
+    },
+    {
+      "name": "CI verde en SHA exacto",
+      "result": "PASS",
+      "notes": "gh pr view 221 headRefOid y gh run view 50357920156 headSha = f11177a3; 6/6 checks pass."
+    },
+    {
+      "name": "Alcance: sin migraciones, infra, Docker, CI ni politicas de escaneo",
+      "result": "PASS",
+      "notes": "Diff limitado a 16 archivos de app/tests/docs; docs/BITACORA.md actualizado."
+    },
+    {
+      "name": "Seguridad: CSRF, RBAC, escaneo y validacion de adjuntos intactos; sin JS inline",
+      "result": "PASS",
+      "notes": "La validacion de tipos/cantidad de archivos y el escaneo no cambian."
+    }
+  ],
+  "risks": [
+    "F-1 corrompe de forma persistente la presentacion del historial del lead en datos reales de DEV si se despliega; el dato queda en tpi.leads.comentarios.",
+    "AC-1 depende de verificacion visual humana a 375/768/1366 px."
+  ]
+}

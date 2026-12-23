@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-EMBUDO-4-DASHBOARD",
+  "created_at": "2026-12-19T22:11:54Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612192210-deployer-supcaa743",
+  "pr_number": 224,
+  "reviewed_sha": "1ebcda1f5bdd2690491bc20bb3ac1d7a32704c6d",
+  "reviewed_tree": "209ecd8daf4325481ee41144c059343a62e20dec",
+  "release_sha": "17732207fd59c3ca814c6d7846e6554032097a2a",
+  "release_tree": "209ecd8daf4325481ee41144c059343a62e20dec",
+  "main_parent_sha": "4e4b6a80f0cba1e83958242f580160ff587ac1bd",
+  "method": "squash",
+  "match_head_commit_used": true
+}

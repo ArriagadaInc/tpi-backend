@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-EMBUDO-3-AJUSTES",
+  "created_at": "2026-12-18T19:12:06Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612181908-reviewer-supae0c4e",
+  "release_sha": "1122fa8033624f0165dac068a77a1b959c70315b",
+  "reviewed_tree": "6d38793982f12108853e8f780c8c9f792e73739d",
+  "release_tree": "6d38793982f12108853e8f780c8c9f792e73739d",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree: git rev-parse release_sha^{tree} = 6d387939 = reviewed_tree de review-02 y merge-01",
+      "result": "PASS"
+    },
+    {
+      "name": "release_sha_on_main: tras git fetch origin main, origin/main = 1122fa80 = release_sha (merge-base --is-ancestor OK), padre f4b89093",
+      "result": "PASS"
+    },
+    {
+      "name": "publish_run_success_for_release_sha: gh run view 50365404791 conclusion=success headSha=release_sha",
+      "result": "PASS"
+    },
+    {
+      "name": "digests_exist_and_immutable: ECR describe-images tpi-dev-app 51739916 y tpi-dev-caddy dad8738e ACTIVE, tag = release_sha; referenciados por digest sha256 en el bundle",
+      "result": "PASS"
+    },
+    {
+      "name": "ecr_scan_high_critical_zero: describe-image-scan-findings COMPLETE en ambas imagenes, findings vacio y findingSeverityCounts vacio",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_reproducible_sha256_match: reconstruccion independiente con build_domain_locked_bundle en tempdir da sha256 6acf6629...65d8, base64 as9mKdVp...MZdg=, 4917 bytes, igual al candidate; template y constructor identicos al release_sha (git diff --quiet, codigo 0)",
+      "result": "PASS"
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain: unica entrada docker-compose.yml, sin build:, sin dominio legacy, 3 referencias image por digest",
+      "result": "PASS"
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle: head-object ChecksumSHA256 as9mKdVp5Z4JbLzP4S+5pYHCDTwcbNJGjrsgec/MZdg= FULL_OBJECT, 4917 bytes, SSE AES256",
+      "result": "PASS"
+    },
+    {
+      "name": "application_version_source_bundle_matches: AV h3-crm-embudo-3-ajustes-1122fa8-domainlocked-r1 (UNPROCESSED) apunta al bucket y key S3 del candidate con el sha256 del bundle",
+      "result": "PASS"
+    },
+    {
+      "name": "identity_chain_complete: reviewed_tree 6d387939 -> release_sha 1122fa80 -> digests app 51739916 / caddy dad8738e -> bundle 6acf6629 -> key S3 -> AV -> VersionLabel, consistentes entre review-02, merge-01, candidate-01 y AWS",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_is_observed_healthy_version: describe-environments tpi-backoffice-dev-green VersionLabel h3-crm-embudo-3-tablero-f4b8909-domainlocked-r1, Ready/Green/Ok, sin operacion abortable en curso",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_application_version_usable: AV LKG existe con SourceBundle igual al de candidate-01.lkg; head-object del bundle LKG ChecksumSHA256 asetqXlh38Wy6jPdGky7MDIHSLISzwDNGE2BaOpsqEk=, 4917 bytes",
+      "result": "PASS"
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr: app f2a597e7 y caddy 369d37eb ACTIVE (tag f4b89093)",
+      "result": "PASS"
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence: inspeccion estructural del compose: 47 referencias ${...}, ninguna clave sensible con valor literal; candidate-01, merge-01 y esta evidencia sin valores sensibles",
+      "result": "PASS"
+    },
+    {
+      "name": "smoke_plan_present: 9 pasos, incluidos identidad de runtime, conteos de logs y aceptacion humana AC-1 a AC-6",
+      "result": "PASS"
+    },
+    {
+      "name": "cutover_is_version_label_only: un update-environment con --environment-name y --version-label, sin option-settings, template, platform ni tier",
+      "result": "PASS"
+    },
+    {
+      "name": "plan_commands_in_state_allowlist: elasticbeanstalk update-environment permitido al Deployer en aws.modes.cutover y aws.modes.rollback (policies.yaml 277-278); inspeccion del plan, no se ejecuto dry-run",
+      "result": "PASS"
+    },
+    {
+      "name": "single_promotion_no_retries: un solo comando de cutover, espera por describe-environments con limite de 30 min, sin reintentos",
+      "result": "PASS"
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt: max_attempts 1, version-label del LKG nombrado, sujeto a las 7 condiciones de rollback_authorization",
+      "result": "PASS"
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan: sin IAM, DNS, secretos ni migraciones; la tarea no incluye migraciones",
+      "result": "PASS"
+    },
+    {
+      "name": "outputs_redacted_safe_to_log: plan con salidas minimas; log_counts solo conteos de indicadores",
+      "result": "PASS"
+    },
+    {
+      "name": "residue_classification_by_phase: S3 y AV ya creados y consistentes (verificados en AWS); environment sin transicion en curso; sin residuos huerfanos",
+      "result": "PASS"
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback: rollback_plan.conditions excluye defectos puramente funcionales",
+      "result": "PASS"
+    }
+  ],
+  "findings": [
+    {
+      "id": "C1",
+      "severity": "info",
+      "file": "evidence/CRM-EMBUDO-3-AJUSTES/deployment/candidate-01.json",
+      "summary": "No se ejecuto dry-run de update-environment (no permitido en candidate_read). El artifact del run de CI no se descargo; los digests se contrastaron con ECR y el manifest local del Deployer.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "C2",
+      "severity": "info",
+      "file": "deployment/build_eb_ecr_bundle.py",
+      "summary": "El checkout local esta en bc1cbf0 (atrasado respecto de origin/main). Se comprobo con git diff --quiet que template y constructor son identicos a los del release_sha antes de reconstruir.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Clase A, riesgo bajo: sin migraciones; LKG compatible con el esquema vigente.",
+    "Falta la aceptacion humana en AWS DEV (computador y celular) de AC-1 a AC-6, incluida la verificacion visual de F-6."
+  ]
+}

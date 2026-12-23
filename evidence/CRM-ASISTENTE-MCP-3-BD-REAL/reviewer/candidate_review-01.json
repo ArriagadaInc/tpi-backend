@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-ASISTENTE-MCP-3-BD-REAL",
+  "created_at": "2026-12-23T13:08:15Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612231303-reviewer-supcfa09d",
+  "release_sha": "967db5fdc5a45af519d4e760596cc22c251451bc",
+  "reviewed_sha": "1b6cd8da1ef8e94248f5207f1d7f976c627dcdff",
+  "reviewed_tree": "4b387b219ecd35807a20e4119aa9a0bbffec92e6",
+  "release_tree": "4b387b219ecd35807a20e4119aa9a0bbffec92e6",
+  "decision": "APPROVED",
+  "cause": null,
+  "candidate_evidence": "evidence/CRM-ASISTENTE-MCP-3-BD-REAL/deployment/candidate-01.json",
+  "merge_evidence": "evidence/CRM-ASISTENTE-MCP-3-BD-REAL/deployment/merge-01.json",
+  "review_evidence": "evidence/CRM-ASISTENTE-MCP-3-BD-REAL/reviewer/review-01.json",
+  "identity_chain": {
+    "reviewed_tree": "4b387b219ecd35807a20e4119aa9a0bbffec92e6",
+    "release_sha": "967db5fdc5a45af519d4e760596cc22c251451bc",
+    "app_digest": "sha256:756a6605dd8947bb8ba693644061ca9e52be7ad68011a02ce8d182478cbd5db2",
+    "caddy_digest": "sha256:bce728722f11bea735f8a5612e4bfe16174ad4e2405a3162651f532213b67ba1",
+    "mcp_digest_in_template": "sha256:66cbc2a19e0191aa96a4abc0b19cedbd9ba685197e5ced8bb28bf872ada27a51",
+    "bundle_sha256": "e49b1d83f3d4a0981be675ea6770ebd32f21cee0dde2bba0588b63eeb7972d3a",
+    "s3_key": "tpi-backoffice/dev-releases/h3-crm-asistente-mcp-3-967db5f-domainlocked-r1/e49b1d83f3d4a0981be675ea6770ebd32f21cee0dde2bba0588b63eeb7972d3a.zip",
+    "s3_checksum_sha256": "5Jsdg/PUoJgb5nXqZ3Dr0y8hzuDd4rugWItj7reXLTo=",
+    "application_version": "h3-crm-asistente-mcp-3-967db5f-domainlocked-r1"
+  },
+  "lkg": {
+    "version_label": "h3-crm-asistente-mcp-2-926c04f-domainlocked-r1",
+    "app_digest": "sha256:325bab3cdc6711eb10c4fd6e7df2a363d2e8cd9da2acf7b4d8321e7a05506f13",
+    "caddy_digest": "sha256:1627a564fda7e15346a7f53c3473a936aa13827ededaa8bdf19b5893057929d8",
+    "bundle_sha256": "4913a70533dea3ddcb8a514c3f63da0e37f9d58c81ff35380dc1acf89fa341d2"
+  },
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "note": "git rev-parse 967db5f^{tree} = 4b387b2 = reviewed_tree de review-01."
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "note": "Tras git fetch origin main: origin/main = 967db5f; merge-base --is-ancestor OK; parent e388294."
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "note": "gh run view 51336354974: conclusion success, headSha 967db5f."
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "note": "Alcance: imagenes construidas por este repo. ecr describe-images: tpi-dev-app 756a6605... y tpi-dev-caddy bce72872... ACTIVE con tag 967db5f; compose referencia todas las imagenes por digest sha256. La imagen tpi-dev-mcp queda fuera del alcance verificable (ver hallazgo CR-1)."
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "note": "Alcance: app y caddy. describe-image-scan-findings COMPLETE, findingSeverityCounts vacio en ambas. tpi-dev-mcp: scan declarado por el humano en el backlog, no verificado por agentes (CR-1)."
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "note": "Reconstruido con build_domain_locked_bundle desde un worktree del release_sha (.harness-worktrees/CRM-ASISTENTE-MCP-3-BD-REAL-reviewer-967db5f; git diff --quiet de plantilla y constructor contra 967db5f = 0): sha256 e49b1d83... y 7035 bytes, identico al candidate."
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "note": "Entradas [docker-compose.yml]; servicios api, backoffice, caddy, mcp; sin build; sin genialabs; solo puertos 80:80 y 443:443 (caddy); mcp con network_mode service:backoffice, host 127.0.0.1, usuario de BD de solo lectura, nombres ocultos; modelo por defecto deepseek-flash."
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "note": "head-object: ChecksumSHA256 5Jsdg/PUoJgb5nXqZ3Dr0y8hzuDd4rugWItj7reXLTo= = base64 del sha256 reconstruido; ContentLength 7035; FULL_OBJECT."
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "note": "AV h3-crm-asistente-mcp-3-967db5f-domainlocked-r1 UNPROCESSED con SourceBundle = bucket/key del candidate."
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "note": "reviewed_tree -> release_sha -> digests app/caddy (tag 967db5f) -> bundle sha256 -> key S3 content-addressed -> AV. El digest mcp va fijado en la plantilla revisada."
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "note": "describe-environments: tpi-backoffice-dev-green VersionLabel h3-crm-asistente-mcp-2-926c04f-domainlocked-r1, Ready/Green/Ok, sin operacion abortable en curso."
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "note": "AV del LKG existe (UNPROCESSED) y su objeto S3 existe con ChecksumSHA256 SROnBTPeo93L... (5835 bytes), consistente con el bundle_sha256 4913a705... del candidate de MCP-2."
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "note": "ecr describe-images: app 325bab3c... y caddy 1627a564... ACTIVE (tag 926c04f), ultimo pull 2026-12-23."
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "note": "Inspeccion estructural del compose reconstruido: ninguna clave de tipo clave/token/secreto con valor literal; todas son interpolaciones de propiedades EB con default vacio. Evidencia del candidate y esta evidencia revisadas: solo identificadores, digests y hashes. No se leyeron archivos de credenciales ni variables de entorno."
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "note": "14 pasos: HTTPS publico, login, catalogos, auth en leads, estaticos, bloqueo /internal, mcp no expuesto, asistente con auth, cadena de identidad, salud de contenedores, conteos de logs y AC-6 humano."
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "note": "Unico comando: aws_guard update-environment --environment-name tpi-backoffice-dev-green --version-label <candidate>; sin --option-settings, template, platform ni tier."
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "note": "update-environment esta en aws.modes.cutover (DEPLOYING, deployer) y en rollback (ROLLING_BACK); flags del plan fuera de global_deny_flags. No se ejecuto dry-run (prohibido en candidate_read)."
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "note": "Un solo update-environment; espera por describe-environments con limite de 30 min; sin reintentos."
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "note": "Rollback a h3-crm-asistente-mcp-2-926c04f-domainlocked-r1, max_attempts 1, condicionado a las 7 condiciones de rollback_authorization."
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "note": "Sin IAM, DNS, secretos ni migraciones en el plan; el cambio IAM del pull de tpi-dev-mcp lo aplico el humano fuera del Harness."
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "note": "Plan y smoke solo registran estados, labels, checksums y conteos; logs por conteo de indicadores."
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "note": "Fase previa al cutover: residuos S3 (key content-addressed) y AV UNPROCESSED nuevas, sin cambio de environment; tras cutover rige el plan de rollback version-only."
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "note": "rollback_plan.conditions: un defecto puramente funcional no autoriza rollback."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CR-1",
+      "severity": "minor",
+      "file": "deployment/aws/docker-compose.domainlocked.yml",
+      "summary": "La tercera imagen del bundle (tpi-dev-mcp@sha256:66cbc2a1...) no fue verificada por agentes en ECR (existencia, inmutabilidad, scan HIGH/CRITICAL) porque la tarea lo prohibe y aws_guard no admite ese repositorio. Su respaldo es lo declarado por el humano en el backlog (imagen v2 en ECR, scan COMPLETE sin hallazgos, permiso de pull verificado el 2026-12-22). El digest si esta fijado en la plantilla revisada y en el bundle reproducido.",
+      "required_action": "Humano en el Human Gate: confirmar que el digest 66cbc2a1... existe en tpi-dev-mcp con scan sin HIGH/CRITICAL y que el rol de la instancia puede descargarlo; si el pull falla, aplicar el rollback version-only planificado."
+    },
+    {
+      "id": "CR-2",
+      "severity": "info",
+      "file": "(control root)",
+      "summary": "El checkout local esta en bc1cbf0, atrasado respecto de origin/main (967db5f); su plantilla domain-locked no tiene el servicio mcp (git diff --quiet rc=1). La reconstruccion se hizo desde un worktree del release_sha, donde plantilla y constructor coinciden con el release.",
+      "required_action": "Ninguna para este release; actualizar el main local fuera del Harness cuando corresponda."
+    },
+    {
+      "id": "CR-3",
+      "severity": "info",
+      "file": "evidence/CRM-ASISTENTE-MCP-3-BD-REAL/deployment/merge-01.json",
+      "summary": "Tarea de clase C (fuera de harness_deployable_classes). El workflow la llevo a BLOCKED_HUMAN (merged_non_fast_path) y el humano la resolvio a PREPARING_DEPLOYMENT (resolution-01). El campo fast_path=true de merge-01 no coincide con la transicion aplicada; el cutover en si es version-only.",
+      "required_action": "Ninguna para este release; el humano asume el camino C en el Human Gate."
+    }
+  ],
+  "risks": [
+    "Si el pull de tpi-dev-mcp fallara, el despliegue falla y corresponde el rollback version-only al LKG.",
+    "Contenedor adicional en t3.small con limite de memoria 300m.",
+    "Si se revierte despues de definir la URL del MCP en propiedades EB, hay que quitar esa propiedad (fuera del Harness)."
+  ],
+  "aws_access": "candidate_read via aws_guard: ecr describe-images (4), ecr describe-image-scan-findings (2), s3api head-object (2), elasticbeanstalk describe-application-versions (2), describe-environments (1). Sin escrituras."
+}

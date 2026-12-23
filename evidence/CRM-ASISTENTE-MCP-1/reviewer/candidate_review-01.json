@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "kind": "candidate_review",
+  "task_id": "CRM-ASISTENTE-MCP-1",
+  "created_at": "2026-12-21T17:25:09Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612211720-reviewer-sup038ac5",
+  "release_sha": "5508e1cbd5bd8626b42c463d73546f7e48063c23",
+  "reviewed_sha": "fe04ee34f7ffbba8dff1cbfe0f1292d4502d7933",
+  "reviewed_tree": "a4a6700b047136f01639723db9a37f00b08e6239",
+  "release_tree": "a4a6700b047136f01639723db9a37f00b08e6239",
+  "candidate_evidence": "evidence/CRM-ASISTENTE-MCP-1/deployment/candidate-01.json",
+  "merge_evidence": "evidence/CRM-ASISTENTE-MCP-1/deployment/merge-01.json",
+  "review_evidence": "evidence/CRM-ASISTENTE-MCP-1/reviewer/review-02.json",
+  "resolution_evidence": "evidence/CRM-ASISTENTE-MCP-1/approvals/resolution-01.json",
+  "application_version": "h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1",
+  "lkg_version_label": "h3-crm-leads-buscador-1-644cf6c-domainlocked-r1",
+  "decision": "APPROVED",
+  "cause": null,
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "detail": "git rev-parse 5508e1c^{tree} = a4a6700b = reviewed_tree de review-02 (APPROVED) y release_tree de merge-01."
+    },
+    {
+      "name": "release_sha_on_main",
+      "result": "PASS",
+      "detail": "git fetch origin main: origin/main = 5508e1c; parent unico 644cf6c (main_parent de merge-01). Merge squash del PR 229."
+    },
+    {
+      "name": "publish_run_success_for_release_sha",
+      "result": "PASS",
+      "detail": "gh run view 50853444968 --json conclusion,headSha: completed/success, headSha 5508e1c, workflow Publish immutable DEV images to ECR."
+    },
+    {
+      "name": "digests_exist_and_immutable",
+      "result": "PASS",
+      "detail": "ecr describe-images: tpi-dev-app sha256:1aa030dc... y tpi-dev-caddy sha256:28158e11... ACTIVE con tag 5508e1c; describe-repositories: ambos IMMUTABLE, scanOnPush true."
+    },
+    {
+      "name": "ecr_scan_high_critical_zero",
+      "result": "PASS",
+      "detail": "describe-image-scan-findings: ambas imagenes COMPLETE, findings vacio y findingSeverityCounts vacio (HIGH=0, CRITICAL=0)."
+    },
+    {
+      "name": "bundle_reproducible_sha256_match",
+      "result": "PASS",
+      "detail": "El checkout local de main esta atrasado (git diff --quiet 5508e1c en el arbol de trabajo: exit 1), por lo que se uso el worktree de revision fe04ee3 (arbol a4a6700 = arbol del release, status limpio): git diff --quiet 5508e1c -- template domain-locked y constructor = exit 0. Reconstruccion independiente con build_domain_locked_bundle en tempdir: sha256 32e72e32...9570, 5835 bytes = candidate."
+    },
+    {
+      "name": "bundle_only_compose_no_build_no_legacy_domain",
+      "result": "PASS",
+      "detail": "Zip con unica entrada docker-compose.yml; sin 'build:'; sin dominio legado; 3 referencias image por digest (app x2, caddy x1)."
+    },
+    {
+      "name": "s3_object_checksum_matches_bundle",
+      "result": "PASS",
+      "detail": "head-object --checksum-mode ENABLED: ChecksumSHA256 MucuMrlhn4I5uIQ9v5WK/4vu5KRLXOd3M4nGBRKJlXA= (hex 32e72e32...9570 = bundle reconstruido), FULL_OBJECT, ContentLength 5835, SSE AES256; key content-addressed."
+    },
+    {
+      "name": "application_version_source_bundle_matches",
+      "result": "PASS",
+      "detail": "describe-application-versions del candidate: SourceBundle = bucket/key del candidate, Status UNPROCESSED."
+    },
+    {
+      "name": "identity_chain_complete",
+      "result": "PASS",
+      "detail": "reviewed_tree a4a6700 -> release_sha 5508e1c -> publish run 50853444968 -> digests app 1aa030dc / caddy 28158e11 -> bundle 32e72e32 -> S3 key .../32e72e32...zip -> AV h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1."
+    },
+    {
+      "name": "lkg_is_observed_healthy_version",
+      "result": "PASS",
+      "detail": "describe-environments tpi-backoffice-dev-green: VersionLabel h3-crm-leads-buscador-1-644cf6c-domainlocked-r1, Ready/Green/Ok, AbortableOperationInProgress false."
+    },
+    {
+      "name": "lkg_application_version_usable",
+      "result": "PASS",
+      "detail": "AV LKG existe (UNPROCESSED) con SourceBundle .../f8df28d8...zip; head-object ChecksumSHA256 +N8o2EiAHNXk6bKu0KlFdoLQLnMxj4K00uduNcq+HHU= (hex f8df28d8...1c75 = bundle_sha256 del LKG), 4917 bytes."
+    },
+    {
+      "name": "lkg_all_digests_present_in_ecr",
+      "result": "PASS",
+      "detail": "describe-images: tpi-dev-app sha256:9198edf3... y tpi-dev-caddy sha256:d6a92818... ACTIVE (tag 644cf6c)."
+    },
+    {
+      "name": "no_secrets_in_bundle_or_evidence",
+      "result": "PASS",
+      "detail": "Inspeccion estructural del compose reconstruido: las nuevas variables ASSISTANT_* son referencias con default seguro (bandera en false, clave del LLM y token MCP con default vacio, sin valores literales); las variables sensibles preexistentes solo como referencias. candidate-01, merge-01 y esta evidencia contienen solo SHAs, digests, hashes, labels y keys; sin URLs prefirmadas ni credenciales. No se ejecuto scan por shell de patrones de secretos."
+    },
+    {
+      "name": "smoke_plan_present",
+      "result": "PASS",
+      "detail": "smoke_plan con HTTPS publico, login, catalogs, /leads requiere auth, CSS, sin redireccion legacy, POST /internal/mcp-demo = 404, asistente apagado por defecto, cadena de identidad runtime, conteos de logs y aceptacion humana AC-7."
+    },
+    {
+      "name": "cutover_is_version_label_only",
+      "result": "PASS",
+      "detail": "Unico comando: aws_guard elasticbeanstalk update-environment --environment-name tpi-backoffice-dev-green --version-label <candidate>; sin --option-settings, template, platform ni tier; environment_properties_required vacio."
+    },
+    {
+      "name": "plan_commands_in_state_allowlist",
+      "result": "PASS",
+      "detail": "policies.yaml aws.modes.cutover y rollback incluyen 'elasticbeanstalk update-environment' para deployer en DEPLOYING/ROLLING_BACK; ningun flag del plan esta en global_deny_flags. Verificado por inspeccion; no se ejecuto dry-run (prohibido en candidate_read)."
+    },
+    {
+      "name": "single_promotion_no_retries",
+      "result": "PASS",
+      "detail": "deployment_plan.commands contiene un unico update-environment; espera por polling describe-environments (30 s, max 30 min) sin reintentos."
+    },
+    {
+      "name": "rollback_version_only_to_named_lkg_single_attempt",
+      "result": "PASS",
+      "detail": "rollback_plan: un update-environment al LKG nombrado h3-crm-leads-buscador-1-644cf6c-domainlocked-r1, max_attempts 1, condicionado a las 7 condiciones de rollback_authorization."
+    },
+    {
+      "name": "no_iam_dns_secrets_migrations_in_plan",
+      "result": "PASS",
+      "detail": "Plan sin IAM, Route53, secretos ni migraciones. git diff --stat 644cf6c..5508e1c: app/, tests/, CHANGELOG, BITACORA y, en deployment/, solo docker-compose.domainlocked.yml, docker-compose.yml (reenvio ASSISTANT_*) y Caddyfile (handle /internal/* respond 404, horneado en la imagen caddy por digest). Sin cambios en Dockerfile, pyproject, lockfile, .github, scripts/sql ni app/auth. Clase C acotada aprobada por el humano en resolution-01."
+    },
+    {
+      "name": "outputs_redacted_safe_to_log",
+      "result": "PASS",
+      "detail": "Plan y evidencia registran solo identificadores, estados, hashes y conteos; log_counts del smoke usa conteos sin leer lineas."
+    },
+    {
+      "name": "residue_classification_by_phase",
+      "result": "PASS",
+      "detail": "Residuos por fase: objeto S3 content-addressed y AV UNPROCESSED ya creados (reutilizables, no se borran); environment Ready/Green/Ok en LKG sin operacion en curso; sin residuos de datos (sin cambios de BD)."
+    },
+    {
+      "name": "functional_failure_does_not_trigger_rollback",
+      "result": "PASS",
+      "detail": "rollback_plan.conditions: 'Un defecto puramente funcional no autoriza rollback' (condicion not_purely_functional_defect)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CR-1",
+      "severity": "info",
+      "file": "harness/project-profile.yaml",
+      "summary": "change_class C no esta en harness_deployable_classes [A, B]; el flujo paso por merged_non_fast_path -> BLOCKED_HUMAN y el humano autorizo explicitamente la clase C acotada (resolution-01). El despliegue efectivo sigue siendo version-only, sin cambios de infraestructura AWS.",
+      "required_action": "Ninguna; el Human Gate debe confirmar la aprobacion para el SHA exacto."
+    },
+    {
+      "id": "CR-2",
+      "severity": "info",
+      "file": "evidence/CRM-ASISTENTE-MCP-1/deployment/candidate-01.json",
+      "summary": "El checkout local de main esta atrasado respecto de origin/main; la comparacion de template y constructor se hizo contra el worktree de revision con arbol identico al release.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "CR-3",
+      "severity": "info",
+      "file": "deployment/aws/docker-compose.domainlocked.yml",
+      "summary": "El asistente nace apagado; AC-7(a) requiere que el humano fije propiedades de entorno de EB (bandera y clave del LLM) fuera del Harness. Con la bandera apagada solo son verificables AC-7(b), (c) y (d).",
+      "required_action": "Validar AC-7 en la aceptacion humana segun smoke_plan human_AC-7."
+    },
+    {
+      "id": "CR-4",
+      "severity": "info",
+      "file": "evidence/CRM-ASISTENTE-MCP-1/deployment/candidate-01.json",
+      "summary": "Las AV del candidate y del LKG estan en UNPROCESSED (creadas con --no-process), comportamiento esperado del flujo domain-locked.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "risks": [
+    "Nueva superficie /internal/mcp-demo protegida por triple defensa (Caddy 404, loopback/X-Forwarded-For, token); verificar 404 desde internet en el smoke.",
+    "Habilitar el asistente exige configuracion de entorno fuera del Harness (option settings prohibidas al Deployer)."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-EMBUDO-3-TABLERO",
+  "created_at": "2026-12-18T03:55:47Z",
+  "role": "deployer",
+  "runtime": "claude",
+  "session_id": "claude-202612180354-deployer-sup0c3449",
+  "pr_number": 220,
+  "reviewed_sha": "fda67c4018b1fb655ea97da06d6e981865e7e41f",
+  "reviewed_tree": "1c74a104b22fe4e08cd77fa7a1f466b87ee07e9a",
+  "release_sha": "f4b8909346193b5aace5dba6591cad837c095606",
+  "release_tree": "1c74a104b22fe4e08cd77fa7a1f466b87ee07e9a",
+  "main_parent_sha": "bc1cbf0b0c867059c5546815baaf539bf816a655",
+  "method": "squash",
+  "match_head_commit_used": true
+}

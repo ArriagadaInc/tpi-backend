@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-PROD-HARDENING-1",
+  "created_at": "2026-12-21T00:07:51Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612202340-developer-sup59bf58",
+  "head_sha": "1a59399a1a6790193afc145b7f11e750a838fd71",
+  "branch": "harness/CRM-PROD-HARDENING-1-hardening",
+  "pr_number": 226,
+  "change_class": "A",
+  "tests": {
+    "command": "pytest tests/unit/test_crm_prod_hardening_1.py tests/unit/test_public_api.py tests/unit/test_attachments_web.py tests/unit/test_web_app.py tests/unit/test_attachments_service.py tests/unit/test_crm_perfiles_rbac.py --no-cov (locales); pytest tests/ --cov=app --cov-report=xml --cov-fail-under=85 (CI)",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_prod_hardening_1.py::test_slow_status_post_does_not_block_login y test_slow_status_conflict_does_not_block_login (portal/event loop compartido)"
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_prod_hardening_1.py (Config S3/SNS y opciones de PostgreSQL) + tests/unit/test_public_api.py (publicacion en BackgroundTasks: una vez en lead nuevo, ninguna en replay, 201 sin esperar al publicador fallido)"
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_prod_hardening_1.py (deduplicacion y liberacion del token en fallo de BD) + tests/unit/test_attachments_web.py (liberacion en fallo de S3)"
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_prod_hardening_1.py (colision optimista en ficha y tablero, y comparacion de estados historicos equivalentes)"
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "tests/unit/test_crm_prod_hardening_1.py::test_web_env_label_derives_from_environment y test_sns_subject_derives_from_event_environment"
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "evidence": "CI PR #226 verde en 1a59399a1a67 (Tests con cobertura >= 85%, Lint, Security Audit, Secret Scan, Docker Build, Release Tooling); BASELINE de test_quality_gates.py sin cambios"
+    },
+    {
+      "id": "AC-7",
+      "status": "pending_verification",
+      "evidence": "verificacion visual y diagnostico de concurrencia en AWS DEV tras despliegue (humano)"
+    }
+  ],
+  "files_changed": [
+    "app/repositories/solicitud_repository.py",
+    "app/web/routes/leads.py",
+    "tests/unit/test_attachments_web.py",
+    "tests/unit/test_crm_prod_hardening_1.py",
+    "tests/unit/test_public_api.py",
+    "tests/unit/test_web_app.py"
+  ],
+  "assumptions": [
+    "Rework de la revision 1: corrige los hallazgos F-1 a F-6 del review-01.json sin cambiar la clase A ni el alcance original.",
+    "Los 12 fallos locales de tests/unit son ambientales (test_executive_dashboard_* requieren PostgreSQL local; test_typography_* falla por el MIME type de .woff2 en Windows) y no se reproducen en CI (Docker Linux con PostgreSQL y mimetype correcto).",
+    "El deduplicador de submission_token vive en app.state por proceso; al ser el token UUID unico por render, no requiere almacenamiento compartido entre workers.",
+    "AC-7 (verificacion visual y diagnostico de concurrencia en AWS DEV) queda pendiente de la aceptacion humana tras el despliegue."
+  ],
+  "migrations_included": false
+}

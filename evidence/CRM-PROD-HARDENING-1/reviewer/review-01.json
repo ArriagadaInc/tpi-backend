@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-PROD-HARDENING-1",
+  "created_at": "2026-12-20T23:39:35Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612202335-reviewer-sup6a29c1",
+  "reviewed_sha": "bbf794e23ae7e9aa5e8496b214fd8ee1ff708455",
+  "reviewed_tree": "5fa09c49283b3d56607a54aeee5b84d367d4e71b",
+  "pr_number": 226,
+  "ci": {
+    "status": "PASS",
+    "conclusion": "success",
+    "run_id": 50694217938,
+    "head_sha": "bbf794e23ae7e9aa5e8496b214fd8ee1ff708455",
+    "jobs": [
+      "Docker Build",
+      "Lint & Format",
+      "Release Tooling Validation",
+      "Secret Scan",
+      "Security Audit",
+      "Tests"
+    ]
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "major",
+      "file": "app/web/routes/leads.py",
+      "summary": "AC-3: el submission_token solo se libera cuando la respuesta tiene status >= 400 (leads.py:1706-1718). Un fallo de subida a S3 (S3AttachmentStorage.put deja propagar ClientError/BotoCoreError y append_lead_comment_with_attachments lo relanza) o un DatabaseAppError de append_lead_comment/append_lead_comment_with_attachments no lo capturan _comment_append_text_only ni _comment_append_with_files, asi que la excepcion sale de lead_comment_append sin liberar el token. Un reintento con el mismo token (reenvio del formulario tras el error) responde 303 de exito sin guardar la nota: perdida silenciosa, contraria a 'error de subida/BD, el token se libera'.",
+      "required_action": "Liberar el token ante cualquier excepcion (try/except con release y re-raise, o try/finally que conserve el token solo con 303 de exito) y agregar pruebas que simulen fallo de S3 y de BD y verifiquen que el reintento con el mismo token guarda la nota una vez."
+    },
+    {
+      "id": "F-2",
+      "severity": "major",
+      "file": "tests/unit/test_crm_prod_hardening_1.py",
+      "summary": "AC-1/AC-6: test_slow_status_post_does_not_block_login usa _build_client, que devuelve TestClient(app) sin context manager. En Starlette 1.3.1 (testclient.py _portal_factory) cada peticion abre su propio blocking portal con su propio event loop, por lo que el POST lento y el GET /login nunca comparten loop: la prueba pasa igual sin run_in_threadpool y no es la 'prueba real de no-bloqueo del event loop' que exige AC-6.",
+      "required_action": "Reescribir la prueba para que ambas peticiones compartan un unico event loop (p. ej. 'with TestClient(app) as client' con portal compartido, o httpx.AsyncClient + ASGITransport con asyncio.gather en un solo loop) y comprobar que falla si se quita run_in_threadpool de lead_status_update."
+    },
+    {
+      "id": "F-3",
+      "severity": "major",
+      "file": "app/web/routes/leads.py",
+      "summary": "AC-1: en rutas POST async def siguen ejecutandose en el event loop llamadas sincronas a BD: _resolve_detail_context (service.get_solicitud_detalle_masked, historial, agenda) invocado por _status_error_response (leads.py:1326, incluida la nueva respuesta 409 de conflicto de AC-4), por _comment_error_response (leads.py:1369) y por las ramas de error de lead_assign (leads.py:1157-1230). AC-1 pide que 'todas' las llamadas sincronas a servicios/BD de esas rutas salgan del loop, y el camino de conflicto es justamente el de concurrencia.",
+      "required_action": "Ejecutar _resolve_detail_context (o las respuestas de error que lo usan) con run_in_threadpool en las rutas POST async def de leads.py y cubrir al menos el camino 409 con la prueba de no-bloqueo."
+    },
+    {
+      "id": "F-4",
+      "severity": "major",
+      "file": "app/repositories/solicitud_repository.py",
+      "summary": "AC-4: _ensure_expected_state_matches compara el estado crudo de BD (estado_anterior, p. ej. codigos historicos 'pendiente', 'sin_contacto', 'ficha_generada', 'no_interesado') con expected_state canonico, que la ficha emite ya normalizado por normalize_crm_state_for_display (leads.py:592-602) y el tablero toma de data-estado de la columna canonica. Para un lead con codigo historico el conflicto es permanente (409 en cada intento) y el mensaje dice que 'ahora esta en' el mismo estado que el usuario veia: falso positivo que bloquea el cambio de estado.",
+      "required_action": "Comparar estados equivalentes (normalizar estado_anterior con normalize_crm_state_for_display antes de comparar) y agregar una prueba con un estado historico (p. ej. 'sin_contacto' con expected_state 'asignado') que no produzca conflicto."
+    },
+    {
+      "id": "F-5",
+      "severity": "major",
+      "file": "tests/unit/test_public_api.py",
+      "summary": "AC-2(b)/AC-6: ninguna prueba ejercita que POST /api/v1/leads programe la publicacion en BackgroundTasks solo cuando result.created es True. FakeSolicitudService.published se agrega pero nunca se aserta, y tests/integration/test_public_api_idempotency.py reproduce la condicion 'if created' dentro del propio test en vez de pasar por la ruta. Quitar add_task (dejando de avisar todos los leads) o la condicion created no haria fallar ninguna prueba.",
+      "required_action": "Agregar pruebas de la ruta (TestClient) que verifiquen publicacion exactamente una vez para un lead nuevo, ninguna en el replay idempotente y que el 201 no espera a un publicador lento o fallido."
+    },
+    {
+      "id": "F-6",
+      "severity": "minor",
+      "file": "app/web/routes/leads.py",
+      "summary": "AC-4: la rama de conflicto del tablero (lead_tablero_move -> _status_conflict_json 409, y el envio de expected_state desde board.js) no tiene prueba dedicada; solo se prueba la ficha.",
+      "required_action": "Agregar una prueba del endpoint /leads/tablero/{id}/mover con expected_state obsoleto que devuelva 409 JSON con mensaje amable y sin cambiar el estado."
+    },
+    {
+      "id": "F-7",
+      "severity": "info",
+      "file": "app/config/settings.py",
+      "summary": "statement_timeout=10000 ms se aplica a todas las conexiones del pool, incluidas exportaciones XLSX y consultas del dashboard. Es lo que pide AC-2; se deja como riesgo a observar en el diagnostico de AC-7.",
+      "required_action": "Ninguna en esta ronda; observar en AWS DEV."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: run_in_threadpool en servicios de leads.py (status 1017, tablero 1011, comments 1500/1575/1609, assign 1201), agenda.py, auth.py:85, usuarios.py, simulador.py; quedan lecturas de BD sincronas en rutas de error y en el 409 (F-3) y la prueba de no-bloqueo no comparte event loop (F-2)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-2a: app/attachments/storage.py _S3_CONFIG connect 3 / read 10 / retries 2 standard, client inyectable conservado; test_s3_storage_builds_client_with_bounded_timeouts",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2b: app/notifications/sns.py _SNS_CONFIG 2/4/2 standard; app/api/routes.py:91 BackgroundTasks solo si result.created; publicacion sin acceso a BD tras la respuesta; sin prueba de la ruta (F-5)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-2c: app/config/settings.py statement_timeout_ms/lock_timeout_ms (10000/3000), validate_positive_int, options libpq y pool_signature; test_database_connection_options_include_statement_and_lock_timeouts y test_database_timeout_ms_reject_non_positive_values",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: submission_token en lead_detail_panel.html:430 y leads.py:908; SubmissionDeduplicator con Lock/TTL/max_size (submission_idempotency.py); duplicado -> 303; liberacion en 400; sin liberacion ante excepcion de S3/BD (F-1)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-4: expected_state en lead_detail_panel.html:120 y board.js; LeadStateConflictError bajo FOR UPDATE (solicitud_repository.py:1529); idempotencia al destino conservada; 409 amable en ficha (test_status_conflict_returns_409_with_friendly_message); falso conflicto con codigos historicos (F-4); tablero sin prueba (F-6)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-5: app/web/main.py _web_env_label (DEV/Local/Pruebas/'' en production; base.html oculta pill vacio); sns.py _sns_subject desde event.environment = settings.normalized_app_env; tests test_web_env_label_derives_from_environment y test_sns_subject_derives_from_event_environment",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-6: CI run 50694217938 verde en bbf794e (Tests con cobertura, Lint, Security, Secret Scan, Docker); BASELINE de test_quality_gates.py sin cambios; CHANGELOG.md y docs/BITACORA.md actualizados; pruebas dedicadas que no fallan sin el cambio en AC-1 y AC-2b (F-2, F-5)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-7: criterio human en AWS DEV tras despliegue; correctamente declarado pending_verification por el Developer y delegado a la aceptacion humana (sus piezas de codigo se evaluan en AC-3, AC-4 y AC-5)",
+      "result": "PASS"
+    },
+    {
+      "name": "Restricciones clase A: sin cambios en pyproject.toml, scripts/sql, Dockerfile, deployment ni .github; sin migraciones",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad: CSRF y RBAC previos al deduplicador; clave de dedup con user.subject del servidor; sin PII nueva en logs ni en mensajes",
+      "result": "PASS"
+    },
+    {
+      "name": "Pruebas locales: tests/unit/test_crm_prod_hardening_1.py 15 passed (--no-cov)",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Perdida silenciosa de notas/adjuntos al reintentar tras un fallo de S3 o BD (F-1).",
+    "Leads con codigos de estado historicos quedarian bloqueados para cambiar de estado desde ficha y tablero (F-4).",
+    "La garantia de no-bloqueo del event loop no esta demostrada por pruebas (F-2) y es incompleta en las rutas de error (F-3)."
+  ]
+}

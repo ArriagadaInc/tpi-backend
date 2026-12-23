@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-ASISTENTE-MCP-3-BD-REAL",
+  "created_at": "2026-12-23T03:51:00Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612230349-deployer-sup46c78b",
+  "pr_number": 231,
+  "pr_url": "https://github.com/ArriagadaInc/tpi-backend/pull/231",
+  "pr_state_after_merge": "MERGED",
+  "reviewed_sha": "1b6cd8da1ef8e94248f5207f1d7f976c627dcdff",
+  "reviewed_tree": "4b387b219ecd35807a20e4119aa9a0bbffec92e6",
+  "release_sha": "967db5fdc5a45af519d4e760596cc22c251451bc",
+  "release_tree": "4b387b219ecd35807a20e4119aa9a0bbffec92e6",
+  "main_parent_sha": "e388294246024cd1ced41c98088b23b56eed3e25",
+  "main_before_merge": "e388294246024cd1ced41c98088b23b56eed3e25",
+  "main_after_merge": "967db5fdc5a45af519d4e760596cc22c251451bc",
+  "method": "squash",
+  "match_head_commit_used": true,
+  "result": "PASS",
+  "change_class": "C",
+  "deploy_required": true,
+  "fast_path": true,
+  "gh_pr_merge_command": "python scripts/harness/merge_reviewed_pr.py",
+  "tree_equivalence": {
+    "reviewed_tree": "4b387b219ecd35807a20e4119aa9a0bbffec92e6",
+    "release_tree": "4b387b219ecd35807a20e4119aa9a0bbffec92e6",
+    "equal": true,
+    "verification": "git rev-parse 967db5f^{tree} == reviewed_tree tras git fetch origin main; parent unico e388294."
+  },
+  "references": {
+    "developer_evidence": "evidence/CRM-ASISTENTE-MCP-3-BD-REAL/developer/developer-02.json",
+    "review_evidence": "evidence/CRM-ASISTENTE-MCP-3-BD-REAL/reviewer/review-01.json"
+  },
+  "checks": [
+    {
+      "name": "release_tree_equals_reviewed_tree",
+      "result": "PASS",
+      "note": "4b387b2 == 4b387b2."
+    },
+    {
+      "name": "merge_not_repeated",
+      "result": "PASS",
+      "note": "una sola ejecucion de merge_reviewed_pr.py; already_merged=false."
+    }
+  ],
+  "cloud_access": "ninguno (MERGING)"
+}

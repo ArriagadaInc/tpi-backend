@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-LEADS-BUSCADOR-1",
+  "created_at": "2026-12-21T13:01:43Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612211228-developer-sup79aa06",
+  "head_sha": "12bd4d082629b0fda9f03e7b61109a61ea7ce0ad",
+  "branch": "harness/CRM-LEADS-BUSCADOR-1-buscador-ordenamiento",
+  "pr_number": 228,
+  "change_class": "A",
+  "tests": {
+    "command": "pytest tests/ --cov=app --cov-report=xml --cov-fail-under=85 (CI, PR #228, commit 12bd4d0); local sin BD: pytest tests/unit/test_crm_buscador_ordenamiento.py tests/unit/test_crm_calidad5_caracterizacion.py tests/unit/test_crm_buscador_web.py --no-cov (63 passed)",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "_crm_search_filter busca solo p.rut (prefijo normalizado) y p.nombre_completo (tokens AND, translate sin unaccent); pruebas unitarias e integracion cubren prefijo RUT, tildes, multi-palabra y escape de comodines LIKE."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "app/web/templates/leads.html muestra 'Buscar por nombre o RUT' con placeholder de ejemplo; filtros AFP/Estado/fechas/operacionales y flujo HTMX/GET intactos."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "_normalize_crm_sort y _CRM_SORT_COLUMNS soportan 4 opciones (created_at, nombre case-insensitive, RUT numerico con desempate, Edad NULLS LAST). sort_by=edad fluye a paginacion, tablero y export XLSX; cubierto por tests/unit/test_crm_buscador_web.py."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Pruebas unitarias (test_crm_buscador_ordenamiento.py), de rutas web (test_crm_buscador_web.py), de integracion contra PostgreSQL (test_crm_buscador_ordenamiento.py) y caracterizacion actualizada; CI verde (ruff/black/mypy/bandit/pip_audit/cobertura>=85%/docker); test_quality_gates.py sin crecer el BASELINE; CHANGELOG.md y docs/BITACORA.md actualizados."
+    },
+    {
+      "id": "AC-5",
+      "status": "pending_verification",
+      "evidence": "Verificacion sobre los 10.100 leads reales en AWS DEV requiere despliegue y aceptacion humana."
+    }
+  ],
+  "files_changed": [
+    "app/repositories/solicitud_repository.py",
+    "tests/unit/test_crm_buscador_ordenamiento.py",
+    "tests/unit/test_crm_calidad5_caracterizacion.py",
+    "tests/unit/test_crm_buscador_web.py",
+    "tests/integration/test_crm_buscador_ordenamiento.py",
+    "tests/integration/test_h3_3_6_export_full.py",
+    "CHANGELOG.md",
+    "docs/BITACORA.md"
+  ],
+  "assumptions": [
+    "Los nombres en la base estan en UTF-8; el mapeo de tildes cubre mayusculas y minusculas acentuadas, por lo que la insensibilidad a tildes no depende del LC_CTYPE de la BD.",
+    "El orden numerico de RUT usa el numero base (parte antes del guion) con regexp_replace nativo; los formatos atipicos caen a NULL y quedan al final."
+  ],
+  "migrations_included": false
+}

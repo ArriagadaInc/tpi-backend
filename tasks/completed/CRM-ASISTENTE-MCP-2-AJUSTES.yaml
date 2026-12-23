@@ -1,0 +1,112 @@
+schema_version: 1
+task:
+  id: CRM-ASISTENTE-MCP-2-AJUSTES
+  title: 'Asistente TPI: icono de mayordomo (Variante A), respuestas escuetas en texto plano y pulido
+    visual'
+  objective: Mejorar la identidad visual y la legibilidad de las respuestas del Asistente TPI en el CRM
+    adoptando la silueta de mayordomo aprobada (Variante A), posicionando correctamente la burbuja flotante
+    bajo el panel abierto, mostrando un estado animado «Pensando...» claro y garantizando respuestas breves
+    y en texto plano sin Markdown residual.
+  source:
+    type: story
+    ref: Retroalimentacion del humano tras prueba en vivo de CRM-ASISTENTE-MCP-1 y aprobacion de Variante
+      A (2026-12-21)
+  change_class: A
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: 'Respuestas escuetas y en texto plano puro (sin Markdown): (a) Actualizar _SYSTEM_PROMPT
+      en app/services/assistant/orchestrator.py para indicar explicitamente al modelo que responda en
+      espanol, en texto plano estricto (prohibido usar Markdown: nada de **, __, *, #, backticks, enlaces
+      [texto](url) ni tablas |---|---|), y de forma muy escueta y directa (maximo 2 a 4 lineas cortas,
+      o lista breve con vinetas simples «• » cuando enumere elementos, sin introducciones ni cierres redundantes).
+      (b) Implementar una funcion pura y determinista de limpieza defensiva (p. ej. sanitize_plain_text_reply
+      en app/services/assistant/formatting.py o orchestrator.py) y aplicarla a toda respuesta devuelta
+      por AssistantOrchestrator.ask antes de retornar: elimina encabezados (#), negritas/cursivas (**texto**,
+      __texto__, *texto*), bloques/codigo inline (`texto`, ```), enlaces Markdown ([etiqueta](url) ->
+      etiqueta), filas separadoras de tablas (|---|---|) y normaliza listas con «- » o «* » a «• » y filas
+      de tabla a texto plano legible, colapsando lineas en blanco excesivas y preservando intactos montos
+      CLP ($85.000.000), UF, porcentajes, fechas, horas y tildes.'
+    verification: both
+  - id: AC-2
+    description: 'Icono SVG oficial del mayordomo (Variante A aprobada) en burbuja, encabezado y estado
+      «Pensando...»: reemplazar completamente el SVG del cerebro en app/web/templates/asistente_widget.html
+      y app/web/static/js/asistente.js por la silueta solida exacta aprobada por el humano (viewBox="0
+      0 32 32", fill="none", 4 primitivas con fill="currentColor"): cabeza solida peinada hacia el lado:
+      path d="M12.9 4.8C13.6 3.5 15.2 3 16.9 3.1C20.2 3.3 22.3 5.5 22.2 9.4C22.2 10.3 22 11.1 21.8 11.7C22.6
+      11.8 23 12.4 22.8 13.5C22.6 14.7 22.1 15.6 21.4 15.8C20.6 18.4 18.6 20.6 16 20.6C13.4 20.6 11.4
+      18.4 10.6 15.8C9.9 15.6 9.4 14.7 9.2 13.5C9 12.4 9.4 11.8 10.2 11.7C9.8 10.5 9.6 8.8 10 7.1C10.4
+      5.5 11.6 4.7 12.9 4.8Z" fill="currentColor"; ala izquierda corbatin: path d="M10.4 23C10.4 22.5
+      10.8 22.2 11.3 22.4L14.8 23.8V26.4L11.3 27.8C10.8 28 10.4 27.7 10.4 27.2V23Z" fill="currentColor";
+      ala derecha corbatin: path d="M21.6 23C21.6 22.5 21.2 22.2 20.7 22.4L17.2 23.8V26.4L20.7 27.8C21.2
+      28 21.6 27.7 21.6 27.2V23Z" fill="currentColor"; nudo central: rect x="14.5" y="23.6" width="3"
+      height="3" rx="0.9" fill="currentColor". Asegurar en app/web/static/css/app.css que la clase del
+      icono del mayordomo NO aplique fill: none ni stroke sobre esas primitivas (debe verse como silueta
+      solida blanca nitida sobre la burbuja teal/oscura). Mostrar el mismo icono del mayordomo en: (1)
+      la burbuja flotante (.assistant-fab), (2) una insignia sobria en .assistant-header junto a «Asistente
+      TPI», y (3) el indicador de espera (.assistant-thinking) animado con pulso suave + halo y acompanado
+      del texto visible «Pensando...» (respetando prefers-reduced-motion).'
+    verification: both
+  - id: AC-3
+    description: 'Pulido de posicionamiento y lectura del panel (tpi-ui-design): leer y aplicar agents/developer/skills/tpi-ui-design/SKILL.md
+      y docs/UI_DESIGN_SYSTEM.md. (a) Reordenar/posicionar el widget en app/web/templates/asistente_widget.html
+      y app.css para que la burbuja flotante (.assistant-fab) permanezca anclada en la esquina inferior
+      derecha DEBAJO del panel abierto (.assistant-panel), sin quedar flotando arriba del panel. (b) Aplicar
+      white-space: pre-line a las burbujas de mensaje para que los saltos de linea y vinetas «• » del
+      texto plano se lean ordenados y limpios (manteniendo construccion DOM segura con textContent/createElement,
+      cero innerHTML, cero style="" inline, cero !important). (c) Mantener contraste AA en tema claro
+      y oscuro, y 0 px de desborde horizontal en 1366, 768 y 375 px. Sin cambios de rutas, RBAC, CSRF
+      ni seguridad.'
+    verification: both
+  - id: AC-4
+    description: 'Calidad, auditoria CSS y pruebas automatizadas sin regresiones: correr python scripts/ui_css_audit.py
+      antes y despues (adjuntar salida --json en evidencia, ninguna metrica empeora respecto a la linea
+      base); pruebas unitarias completas para el limpiador de texto plano (negritas **, cursivas *, encabezados
+      #, backticks, enlaces Markdown, tablas con |---|, listas -/* -> •, preservacion de montos $85.000.000
+      y tildes) y pruebas de orquestador + render HTML del widget verificando el nuevo SVG del mayordomo,
+      el orden panel-antes-de-fab, ausencia del SVG de cerebro anterior y cero innerHTML. Suite completa
+      verde (cobertura >= 85 %), ruff/black/mypy/bandit verdes y sin crecer el BASELINE de tests/unit/test_quality_gates.py.
+      Actualizar CHANGELOG.md y docs/BITACORA.md.'
+    verification: automated
+  - id: AC-5
+    description: 'Verificacion visual y funcional en AWS DEV (1366, 768 y 375 px, tema claro y oscuro):
+      abrir el CRM como Socio/Coordinador en DEV, confirmar: (a) la burbuja flotante muestra el icono
+      solido del mayordomo (cabeza peinada de lado + corbatin) y queda anclada abajo a la derecha debajo
+      del panel al abrirlo; (b) al enviar una consulta se ve el mayordomo palpitando con el texto «Pensando...»;
+      (c) las respuestas de DeepSeek + MCP llegan escuetas y en texto plano limpio sin ningun **, # ni
+      tabla Markdown rota, manteniendo los badges «MCP · <herramienta>»; (d) tema claro/oscuro y movil
+      (375 px) sin desborde ni errores 5xx/Traceback.'
+    verification: human
+  constraints:
+  - Leer y aplicar explicitamente agents/developer/skills/tpi-ui-design/SKILL.md y docs/UI_DESIGN_SYSTEM.md
+    antes de editar CSS o plantillas; registrar salida de scripts/ui_css_audit.py --json antes y despues
+    en la evidencia.
+  - 'change_class A (fast-path): tocar unicamente codigo de aplicacion y pruebas (app/**, tests/**, CHANGELOG.md,
+    docs/BITACORA.md). NO tocar deployment/**, docker-compose*.yml, Dockerfile, pyproject.toml, requirements/**,
+    scripts/sql/**, app/auth/** ni .github/**.'
+  - Mantener funciones pequenas y cohesivas (<= 80 lineas, complejidad <= 15) sin crecer el BASELINE de
+    tests/unit/test_quality_gates.py; cero innerHTML con texto del modelo/usuario, cero style="" inline,
+    cero !important, cero recursos externos.
+  dependencies:
+  - CRM-ASISTENTE-MCP-1
+  risk:
+    level: low
+    notes: Ajuste puramente de presentacion del widget del asistente y formateo/prompt de texto plano
+      (change_class A fast-path). Sin cambios de infraestructura, BD, dependencias ni permisos; rollback
+      version-only al LKG.
+  status: closed
+closure:
+  closed_at: '2026-12-21T21:04:16Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-ASISTENTE-MCP-2-AJUSTES
+  release:
+    release_sha: 926c04f4e46618921a297ce3c70428b892a4ef03
+    pr_number: 230
+    application_version: h3-crm-asistente-mcp-2-926c04f-domainlocked-r1
+    bundle_sha256: 4913a70533dea3ddcb8a514c3f63da0e37f9d58c81ff35380dc1acf89fa341d2
+    lkg: h3-crm-asistente-mcp-1-5508e1c-domainlocked-r1
+    deployment: success
+    deployed_commit: 926c04f4e46618921a297ce3c70428b892a4ef03
+    verification: PASS
+  rework_rounds: 0

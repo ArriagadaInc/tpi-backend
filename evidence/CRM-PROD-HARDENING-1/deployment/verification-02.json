@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-PROD-HARDENING-1",
+  "created_at": "2026-12-21T01:08:02Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612210106-deployer-supcb1d43",
+  "verification_scope": "VERIFYING del release 371e961 (CRM-PROD-HARDENING-1): infraestructura, identidad de runtime, smoke sin credenciales y conteos de logs PASS (verification-01); AC-3, AC-4, AC-5 y AC-7 aceptados por el humano en AWS DEV (acceptance-01, approve.py).",
+  "state_at_record": "VERIFYING",
+  "approved_commit": "371e9619b373666d2192cb7f56f97b6ea3590665",
+  "deployed_commit": "371e9619b373666d2192cb7f56f97b6ea3590665",
+  "application_version": "h3-crm-prod-hardening-1-371e961-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "result": "PASS",
+  "failure_class": null,
+  "final_state": {
+    "version_label": "h3-crm-prod-hardening-1-371e961-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "abortable_operation_in_progress": false,
+    "date_updated": "2026-12-21T00:43:05Z",
+    "observed_at": "2026-12-21T00:47Z"
+  },
+  "events": {
+    "observed": 20,
+    "levels": {
+      "INFO": 20
+    },
+    "errors": 0,
+    "note": "Observado en verification-01 (00:47Z): update completed successfully 00:43:05Z; health Ok a Info transitoria 00:43:10Z y retorno a Ok 00:44:10Z; sin WARN ni error. Sin nuevas escrituras ni lecturas AWS en este registro."
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "chain": "VersionLabel -> AV SourceBundle -> S3 ChecksumSHA256 -> digests ECR",
+    "note": "Cadena verificada en deployment-01 y verification-01: VersionLabel = aprobada; AV SourceBundle = key del candidate-01; head-object ChecksumSHA256 = base64 del bundle_sha256 aprobado, cuyo compose fija los digests aprobados (ACTIVE en ECR). No se inspecciono el contenedor en ejecucion."
+  },
+  "smoke_client": "python urllib (cliente independiente), TLS por defecto, sin seguir redirects (resultados de verification-01)",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "observed": "307 -> /login"
+    },
+    {
+      "name": "dashboard_requires_auth",
+      "result": "PASS",
+      "observed": "403 sin sesion (fail-closed, nunca 200)"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "observed": "200"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "observed": "ninguna respuesta, cuerpo ni cabecera Location referencia dominios legacy"
+    }
+  ],
+  "logs": {
+    "log_group": "/aws/elasticbeanstalk/tpi-backoffice-dev-green/var/log/eb-docker/containers/eb-current-app/stdouterr.log",
+    "window_start": "2026-12-21T00:42:31Z",
+    "method": "aws_guard logs filter-log-events con --query length(events); sin leer lineas. Traceback: 0 coincidencias (verification-01)."
+  },
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "strong_hits": {},
+    "weak_matches": {},
+    "classification_required": false,
+    "patterns": [
+      "Authorization -REDACTED",
+      "Bearer",
+      "password -bytes_read -HTTP",
+      "cookie -bytes_read -HTTP",
+      "raw_payload",
+      "secret -bytes_read -HTTP",
+      "token -bytes_read -HTTP",
+      "hash -ACME"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: pruebas de no-bloqueo del event loop y run_in_threadpool en rutas POST; CI verde en el SHA revisado. Post-deploy: smoke sin 5xx y 0 Traceback."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: Config de botocore en S3 y SNS, timeouts de PostgreSQL en options y pool_signature, SNS en BackgroundTasks solo con created. Post-deploy: environment Ready/Green/Ok y 0 Traceback."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "both",
+      "evidence": "Automatizado: review-02 aprobada. Humano: aceptado en approvals/acceptance-01.json (approve.py)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "both",
+      "evidence": "Automatizado: review-02 aprobada. Humano: aceptado en approvals/acceptance-01.json (approve.py)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "both",
+      "evidence": "Automatizado: review-02 aprobada. Humano: aceptado en approvals/acceptance-01.json (approve.py)."
+    },
+    {
+      "id": "AC-6",
+      "status": "met",
+      "method": "automated",
+      "evidence": "review-02 aprobada: CI verde en el SHA exacto (suite completa, cobertura, lint/format/mypy/bandit); publish run 50699390065 success con scan HIGH/CRITICAL = 0."
+    },
+    {
+      "id": "AC-7",
+      "status": "met",
+      "method": "human",
+      "evidence": "Aceptado por el humano en approvals/acceptance-01.json (approve.py, 2026-12-21T01:06:05Z): badge Ambiente DEV, nota con submission_token sin duplicar, expected_state obsoleto con aviso amable, sin errores 5xx."
+    }
+  ],
+  "warnings": [
+    "Riesgo informativo (F-7 del Reviewer): statement_timeout de 10 s aplica a todas las conexiones, incluidas exportaciones XLSX y dashboard; vigilar errores de timeout de consulta en operacion.",
+    "Riesgo informativo (F-9 del Reviewer): el deduplicador de submission_token es por proceso; correcto con una sola instancia de la API."
+  ],
+  "rollback_executed": false,
+  "safety": {
+    "aws_writes": [],
+    "update_environment_in_this_session": false,
+    "update_environment_note": "El unico update-environment se ejecuto en DEPLOYING (deployment-01); este registro no realizo escrituras.",
+    "secrets_accessed": false,
+    "log_lines_read": false,
+    "credentials_used_in_smoke": false
+  }
+}
