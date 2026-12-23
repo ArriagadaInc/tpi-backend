@@ -42,7 +42,7 @@ def _base_row(**overrides: Any) -> dict[str, Any]:
         "saldo_afp": 5120000,
         "comentarios": "Comentario inicial",
         "estado_lead": "en_seguimiento",
-        "created_at": datetime(2026, 9, 1, 10, 30),
+        "fecha_ingreso": datetime(2026, 9, 1, 10, 30),
         "id_asesor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
         "asesor_nombre": "Asesor Uno",
     }
@@ -120,8 +120,8 @@ def test_numbers_native_clp_format() -> None:
 
 def test_dates_native_date_cells() -> None:
     created = datetime(2026, 9, 1, 10, 30)
-    _, sheet = _load_sheet(build_xlsx_workbook([_base_row(created_at=created)]))
-    cell = _cell(sheet, 2, "created_at")
+    _, sheet = _load_sheet(build_xlsx_workbook([_base_row(fecha_ingreso=created)]))
+    cell = _cell(sheet, 2, "fecha_ingreso")
     assert cell.data_type == "d"
     assert cell.number_format == "dd/mm/yyyy"
 
@@ -151,8 +151,8 @@ def test_phone_with_leading_zero_kept_as_text() -> None:
 def test_timezone_aware_timestamp_converted_to_crm_local_naive() -> None:
     # 2026-09-01 02:30 UTC == 2026-08-31 22:30 America/Santiago (UTC-4 before DST).
     created = datetime(2026, 9, 1, 2, 30, tzinfo=UTC)
-    _, sheet = _load_sheet(build_xlsx_workbook([_base_row(created_at=created)]))
-    cell = _cell(sheet, 2, "created_at")
+    _, sheet = _load_sheet(build_xlsx_workbook([_base_row(fecha_ingreso=created)]))
+    cell = _cell(sheet, 2, "fecha_ingreso")
     assert cell.data_type == "d"
     assert cell.value == datetime(2026, 8, 31, 22, 30)
     assert cell.value.tzinfo is None
@@ -162,16 +162,16 @@ def test_timezone_aware_timestamp_converted_to_crm_local_naive() -> None:
 def test_timezone_aware_non_utc_offset_preserves_instant() -> None:
     # Same instant expressed with another offset yields the same local value (DST, UTC-3).
     created = datetime(2026, 12, 1, 15, 0, tzinfo=timezone(timedelta(hours=2)))
-    _, sheet = _load_sheet(build_xlsx_workbook([_base_row(created_at=created)]))
+    _, sheet = _load_sheet(build_xlsx_workbook([_base_row(fecha_ingreso=created)]))
     expected = created.astimezone(EXPORT_TIMEZONE).replace(tzinfo=None)
     assert expected == datetime(2026, 12, 1, 10, 0)
-    assert _cell(sheet, 2, "created_at").value == expected
+    assert _cell(sheet, 2, "fecha_ingreso").value == expected
 
 
 def test_naive_timestamp_written_unchanged() -> None:
     created = datetime(2026, 9, 1, 10, 30)
-    _, sheet = _load_sheet(build_xlsx_workbook([_base_row(created_at=created)]))
-    assert _cell(sheet, 2, "created_at").value == created
+    _, sheet = _load_sheet(build_xlsx_workbook([_base_row(fecha_ingreso=created)]))
+    assert _cell(sheet, 2, "fecha_ingreso").value == created
 
 
 def test_unicode_survives_roundtrip() -> None:

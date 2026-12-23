@@ -6146,6 +6146,16 @@ input[type="time"]::-webkit-date-and-time-value {
   color: var(--text);
 }
 
+.assistant-lead-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.assistant-lead-link:hover {
+  color: var(--accent-strong);
+}
+
 .assistant-tags {
   display: flex;
   flex-wrap: wrap;

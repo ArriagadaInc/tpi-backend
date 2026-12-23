@@ -336,9 +336,8 @@ class SolicitudService:
     ) -> dict[str, Any]:
         """Return a CRM-oriented lead board without changing the schema.
 
-        ``sin_asignar`` and ``estancado`` mirror the executive dashboard alerts:
-        both use the shared predicates, so the listing linked from an alert
-        returns exactly the population the alert counted.
+        ``sin_asignar``/``estancado`` mirror the dashboard alerts and share its
+        predicates (the listing linked from an alert counts the same population).
         """
         if page < 1:
             raise ValueError("page must be greater than zero")
@@ -411,6 +410,7 @@ class SolicitudService:
                 )
                 for solicitud in solicitudes
             ]
+        self._attach_fecha_ingreso_display(solicitudes)
 
         total_pages = (total + page_size - 1) // page_size if page_size else 0
         return {
@@ -509,6 +509,17 @@ class SolicitudService:
                 value = value.replace(tzinfo=tz)
             return value.astimezone(tz).strftime("%d/%m/%Y")
         return fecha_ingreso.strftime("%d/%m/%Y")
+
+    def _attach_fecha_ingreso_display(self, solicitudes: list[dict[str, Any]]) -> None:
+        """Adjunta ``fecha_ingreso_display`` (dd/mm/aaaa en Chile) a cada fila de la lista.
+
+        Reutiliza el mismo formato que el tablero para que lista, tablero y dashboard
+        muestren la misma fecha de ingreso (CRM-ASISTENTE-MCP-4-ENLACES, AC-2).
+        """
+        for solicitud in solicitudes:
+            solicitud["fecha_ingreso_display"] = self._fecha_ingreso_display(
+                solicitud.get("fecha_ingreso")
+            )
 
     def _enrich_board_card(self, card: dict[str, Any], *, inactive: bool) -> dict[str, Any]:
         """Attach the computed days, age bucket and display date to one board card.

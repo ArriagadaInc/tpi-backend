@@ -20,6 +20,7 @@
   var csrf = widget.getAttribute("data-csrf") || "";
   var maxChars = parseInt(widget.getAttribute("data-max-chars") || "1000", 10);
   var history = [];
+  var leadIds = [];
 
   function openPanel() {
     panel.hidden = false;
@@ -36,6 +37,92 @@
   function clearConversation() {
     messages.textContent = "";
     history = [];
+    leadIds = [];
+  }
+
+  function escapeRegExp(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function buildLeadLinkRegex(ids) {
+    var fullPatterns = [];
+    var prefixCounts = {};
+    var idByPrefix = {};
+    ids.forEach(function (id) {
+      if (typeof id !== "string" || !id) {
+        return;
+      }
+      fullPatterns.push(escapeRegExp(id));
+      var prefix = id.slice(0, 8);
+      prefixCounts[prefix] = (prefixCounts[prefix] || 0) + 1;
+      idByPrefix[prefix] = id;
+    });
+    var prefixPatterns = [];
+    Object.keys(idByPrefix).forEach(function (prefix) {
+      // La abreviación solo se enlaza si corresponde a un único id recibido.
+      if (prefixCounts[prefix] === 1) {
+        prefixPatterns.push(escapeRegExp(prefix) + "(?:\\.\\.\\.)?");
+      }
+    });
+    var patterns = fullPatterns.concat(prefixPatterns);
+    if (!patterns.length) {
+      return null;
+    }
+    return new RegExp("(" + patterns.join("|") + ")", "gi");
+  }
+
+  function leadIdForMatch(match) {
+    var bare = match.replace(/\.+$/, "");
+    var lower = bare.toLowerCase();
+    for (var i = 0; i < leadIds.length; i++) {
+      if (leadIds[i].toLowerCase() === lower) {
+        return leadIds[i];
+      }
+      if (leadIds[i].slice(0, 8).toLowerCase() === lower) {
+        return leadIds[i];
+      }
+    }
+    return null;
+  }
+
+  function createLeadLink(id) {
+    var link = document.createElement("a");
+    link.className = "assistant-lead-link";
+    link.href = "/leads/" + id;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "Ver lead " + id.slice(0, 8);
+    return link;
+  }
+
+  function renderAssistantText(bubble, text) {
+    var regex = buildLeadLinkRegex(leadIds);
+    if (!regex) {
+      bubble.textContent = text;
+      return;
+    }
+    text.split(regex).forEach(function (segment) {
+      if (segment === "") {
+        return;
+      }
+      var id = leadIdForMatch(segment);
+      if (id) {
+        bubble.appendChild(createLeadLink(id));
+      } else {
+        bubble.appendChild(document.createTextNode(segment));
+      }
+    });
+  }
+
+  function accumulateLeadIds(ids) {
+    if (!Array.isArray(ids)) {
+      return;
+    }
+    ids.forEach(function (id) {
+      if (typeof id === "string" && id && leadIds.indexOf(id) === -1) {
+        leadIds.push(id);
+      }
+    });
   }
 
   function addMessage(role, text, toolLabels) {
@@ -43,7 +130,11 @@
     row.className = "assistant-message assistant-message--" + role;
     var bubble = document.createElement("div");
     bubble.className = "assistant-bubble";
-    bubble.textContent = text;
+    if (role === "assistant") {
+      renderAssistantText(bubble, text);
+    } else {
+      bubble.textContent = text;
+    }
     row.appendChild(bubble);
     if (toolLabels && toolLabels.length) {
       var tags = document.createElement("div");
@@ -167,6 +258,7 @@
         if (result.ok && result.data && typeof result.data.reply === "string") {
           history.push({ role: "user", content: text });
           history.push({ role: "assistant", content: result.data.reply });
+          accumulateLeadIds(result.data.lead_ids);
           addMessage("assistant", result.data.reply, result.data.tools_used || []);
         } else {
           var message = (result.data && result.data.error) || "No pude obtener una respuesta.";

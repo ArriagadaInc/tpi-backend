@@ -18,11 +18,11 @@ CADDY_IMAGE = (
 )
 MCP_IMAGE = (
     "821656895812.dkr.ecr.us-east-2.amazonaws.com/tpi-dev-mcp@"
-    "sha256:66cbc2a19e0191aa96a4abc0b19cedbd9ba685197e5ced8bb28bf872ada27a51"
+    "sha256:488e4cd70029b471cebbc5a3a94158ed65308f4a08f7ed613bb6371b36fef8be"
 )
 RUNTIME_SHA = "43101be7835088f93267bee85b0f11c8bc879867"
 EXPECTED_BUNDLE_SHA256 = (
-    "eec1ea6e9f47e3514072ef26f09d9ca586d2a32907b30d1c61a019916c227e02"  # pragma: allowlist secret
+    "16609addd440f5141ea7621a9d5678f7bf1ebb594f99dbff53d720559f3d5778"  # pragma: allowlist secret
 )
 
 DOMAIN_LOCK = {

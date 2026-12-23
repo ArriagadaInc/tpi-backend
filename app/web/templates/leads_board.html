@@ -19,7 +19,7 @@
       <tbody>
         {% for lead in board.solicitudes %}
           <tr>
-            <td>{{ lead.created_at.strftime('%d/%m/%Y') if lead.created_at else 'N/A' }}</td>
+            <td>{{ lead.fecha_ingreso_display }}</td>
             <td>
               <a class="lead-link" href="/leads/{{ lead.id_lead }}">{{ lead.nombre_completo }}</a>
             </td>

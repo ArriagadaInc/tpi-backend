@@ -22,6 +22,30 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-23 - CRM-ASISTENTE-MCP-4-ENLACES: enlaces a la ficha del lead, servidor MCP v3 y fecha de ingreso en la lista
+
+- Qué se hizo: (1) subir el contenedor MCP al servidor v3 cambiando solo el digest de la línea `image` del
+  servicio `mcp` en `deployment/aws/docker-compose.domainlocked.yml` (mismo repositorio `tpi-dev-mcp`, sin etiqueta)
+  y actualizar `tests/unit/test_domain_locked_bundle.py` (MCP_IMAGE y EXPECTED_BUNDLE_SHA256); (2) unificar la fecha de
+  ingreso: la columna «Fecha» de la lista usa `fecha_ingreso` en America/Santiago (reutilizando
+  `SolicitudService._fecha_ingreso_display`), el orden «Más recientes» ordena por `l.fecha_ingreso` y los filtros
+  «Fecha Desde/Hasta» comparan `l.fecha_ingreso` en lista, tablero, contadores y exportación; (3) el orquestador
+  entrega `lead_ids` (UUIDs de `id_lead` recorridos en profundidad en los resultados JSON de las herramientas, sin
+  repetidos, máximo 500, sin otros identificadores ni datos del lead) y el prompt pide citar el id completo; (4) el
+  widget del asistente enlaza esos `lead_ids` («Ver lead » + 8 caracteres, `href=/leads/<id>`, `target=_blank`,
+  `rel=noopener`) y también la abreviación de 8 caracteres si es unívoca, con DOM seguro (sin `innerHTML` ni estilos
+  inline) y olvidando los ids al limpiar la conversación.
+- Por qué: la QA pidió poder abrir la ficha del lead citado sin que los datos personales pasen por el chat, que el
+  asistente responda bien sobre próximas reuniones y motivos de pérdida (imagen MCP v3), y que la lista use la misma
+  fecha de ingreso que el asistente y el dashboard (antes `created_at`, distinta de `fecha_ingreso`).
+- Clase C acotada: en `deployment/**` solo la línea `image` del servicio `mcp`; sin tocar Dockerfile, compose
+  raíz/ECR, IAM, `.github/**`, `.ebextensions/**`, Caddy, `requirements/**`, `pyproject.toml`, `scripts/sql/**` ni
+  `app/auth/**`. Sin secretos ni propiedades de entorno nuevas.
+- Verificación humana (AC-6): queda para el humano en AWS DEV tras el despliegue: como Socio o Coordinador, comprobar
+  «próximas reuniones» coherentes con `/agenda`, «motivos de pérdida» coherentes con el dashboard, «3 leads más
+  recientes» con enlaces «Ver lead …» que abren la ficha en otra pestaña (sin nombres en el chat, fechas coincidentes
+  con `/leads`) y sin errores 5xx.
+
 ### 2026-12-23 - Harness: tarea CRM-ASISTENTE-MCP-3-BD-REAL cerrada (DONE)
 
 - Titulo: Asistente TPI: conectarlo al servidor MCP de la base real (contenedor junto al backoffice) y usar un modelo DeepSeek vigente

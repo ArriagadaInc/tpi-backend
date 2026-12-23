@@ -125,7 +125,7 @@ def test_crm_board_combines_afp_estado_and_date_filters(service):
         assert by_name["total"] == 1
 
         lead = by_name["solicitudes"][0]
-        lead_date = lead["created_at"].astimezone(CRM_TZ).date()
+        lead_date = lead["fecha_ingreso"].astimezone(CRM_TZ).date()
 
         combined = service.get_crm_bandeja(
             page=1,
@@ -197,9 +197,9 @@ def test_crm_board_date_filters_use_santiago_day_boundary(service):
         lead = service.get_solicitud_detalle(response.id_lead)
         assert lead is not None
 
-        created_at_utc = datetime(2026, 8, 22, 0, 30, tzinfo=UTC)
-        created_at_santiago = created_at_utc.astimezone(CRM_TZ)
-        assert created_at_santiago.date().isoformat() == "2026-08-21"
+        fecha_ingreso_utc = datetime(2026, 8, 22, 0, 30, tzinfo=UTC)
+        fecha_ingreso_santiago = fecha_ingreso_utc.astimezone(CRM_TZ)
+        assert fecha_ingreso_santiago.date().isoformat() == "2026-08-21"
 
         from app.database.connection import get_db_connection
 
@@ -208,14 +208,14 @@ def test_crm_board_date_filters_use_santiago_day_boundary(service):
                 cur.execute(
                     """
                     UPDATE tpi.leads
-                       SET created_at = %s
+                       SET fecha_ingreso = %s
                      WHERE id_lead = %s
                     """,
-                    (created_at_utc, str(response.id_lead)),
+                    (fecha_ingreso_utc, str(response.id_lead)),
                 )
             conn.commit()
 
-        boundary_day = created_at_santiago.date()
+        boundary_day = fecha_ingreso_santiago.date()
         included = service.get_crm_bandeja(
             page=1,
             page_size=10,
@@ -251,6 +251,133 @@ def test_crm_board_date_filters_use_santiago_day_boundary(service):
                     (str(response.id_lead),),
                 )
                 cur.execute("DELETE FROM tpi.leads WHERE id_lead = %s", (str(response.id_lead),))
+            conn.commit()
+
+
+def test_fecha_ingreso_dirige_lista_filtros_y_exportacion(service):
+    """CRM-ASISTENTE-MCP-4-ENLACES, AC-2: la lista, el orden, los filtros y la
+    exportación usan ``fecha_ingreso`` (no ``created_at``), en America/Santiago.
+
+    Un lead con ``fecha_ingreso`` 20/12 23:30 en Chile (21/12 02:30 en UTC) debe
+    mostrarse como 20/12, ordenarse y filtrarse por esa fecha, y la exportación
+    debe coincidir.
+    """
+    afp_id = UUID(str(service.get_catalogo_afp()[0]["id"]))
+    genero_id = UUID(str(service.get_catalogo_genero()[0]["id"]))
+    estado_civil_id = UUID(str(service.get_catalogo_estado_civil()[0]["id"]))
+
+    def _registrar(rut: str, nombre: str) -> UUID:
+        return service.registrar_solicitud(
+            RegistrarSolicitudRequest(
+                persona=PersonaData(
+                    rut=rut,
+                    nombre_completo=nombre,
+                    email=f"{rut}@example.com",
+                    telefono="+56900000000",
+                    fecha_nacimiento=date(1990, 1, 1),
+                ),
+                solicitud=SolicitudData(
+                    genero_id=genero_id,
+                    estado_civil_id=estado_civil_id,
+                    afp_id=afp_id,
+                    saldo_afp=Decimal("2000000"),
+                    comentarios="fecha_ingreso vs created_at",
+                ),
+                consentimientos=ConsentimientosData(
+                    acepta_terminos=True,
+                    acepta_politica_privacidad=True,
+                    finalidad_contacto=True,
+                ),
+            )
+        ).id_lead
+
+    lead_tarde = _registrar("21000000-3", "Fecha Ingreso Tarde")
+    lead_manana = _registrar("21000001-1", "Fecha Ingreso Manana")
+
+    fecha_ingreso_tarde = datetime(2026, 12, 20, 23, 30, tzinfo=CRM_TZ)
+    fecha_ingreso_manana = datetime(2026, 12, 21, 10, 0, tzinfo=CRM_TZ)
+    created_at_tarde = datetime(2026, 12, 19, 9, 0, tzinfo=CRM_TZ)
+    created_at_manana = datetime(2026, 12, 20, 9, 0, tzinfo=CRM_TZ)
+
+    try:
+        from app.database.connection import get_db_connection
+
+        with get_db_connection(operation="test_fecha_ingreso_seed") as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE tpi.leads SET fecha_ingreso = %s, created_at = %s "
+                    "WHERE id_lead = %s",
+                    (fecha_ingreso_tarde, created_at_tarde, str(lead_tarde)),
+                )
+                cur.execute(
+                    "UPDATE tpi.leads SET fecha_ingreso = %s, created_at = %s "
+                    "WHERE id_lead = %s",
+                    (fecha_ingreso_manana, created_at_manana, str(lead_manana)),
+                )
+            conn.commit()
+
+        # La lista muestra la fecha en America/Santiago como dd/mm/aaaa (20/12,
+        # no el 21/12 en que caería en UTC).
+        row_tarde = service.get_crm_bandeja(
+            page=1, page_size=50, masked=False, search="Fecha Ingreso Tarde"
+        )
+        assert row_tarde["total"] == 1
+        assert row_tarde["solicitudes"][0]["fecha_ingreso_display"] == "20/12/2026"
+
+        # Orden «Más recientes» (clave created_at) ordena por fecha_ingreso.
+        orden = service.get_crm_bandeja(
+            page=1,
+            page_size=50,
+            masked=False,
+            search="Fecha Ingreso",
+            sort_by="created_at",
+            sort_direction="desc",
+        )
+        ids = [str(row["id_lead"]) for row in orden["solicitudes"]]
+        assert ids.index(str(lead_manana)) < ids.index(str(lead_tarde))
+
+        # Los filtros «Fecha Desde/Hasta» comparan fecha_ingreso.
+        filtrado = service.get_crm_bandeja(
+            page=1,
+            page_size=50,
+            masked=False,
+            search="Fecha Ingreso Tarde",
+            date_from=date(2026, 12, 20),
+            date_to=date(2026, 12, 20),
+        )
+        assert filtrado["total"] == 1
+        assert filtrado["solicitudes"][0]["id_lead"] == lead_tarde
+
+        excluido = service.get_crm_bandeja(
+            page=1,
+            page_size=50,
+            masked=False,
+            search="Fecha Ingreso Tarde",
+            date_from=date(2026, 12, 21),
+            date_to=date(2026, 12, 21),
+        )
+        assert excluido["total"] == 0
+
+        # La exportación coincide con la lista (columna «Fecha Ingreso»).
+        export_rows = service.repository.get_crm_solicitudes_export(
+            search="Fecha Ingreso Tarde",
+            date_from=date(2026, 12, 20),
+            date_to=date(2026, 12, 20),
+        )
+        assert len(export_rows) == 1
+        assert export_rows[0]["fecha_ingreso"].astimezone(CRM_TZ).strftime("%d/%m/%Y") == (
+            "20/12/2026"
+        )
+    finally:
+        from app.database.connection import get_db_connection
+
+        with get_db_connection(operation="test_fecha_ingreso_cleanup") as conn:
+            with conn.cursor() as cur:
+                for lead_id in (lead_tarde, lead_manana):
+                    cur.execute(
+                        "DELETE FROM tpi.consentimientos WHERE id_lead = %s", (str(lead_id),)
+                    )
+                    cur.execute("DELETE FROM tpi.leads WHERE id_lead = %s", (str(lead_id),))
             conn.commit()
 
 
