@@ -22,6 +22,19 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - Si una tarea toca base de datos o infraestructura, documentar impacto y rollback.
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
+### 2026-12-23 - Harness: tarea CRM-ASISTENTE-MCP-4-ENLACES cerrada (DONE)
+
+- Titulo: Asistente TPI: enlaces a la ficha del lead, servidor MCP v3 y fecha de ingreso en la lista de leads
+- Evidencia: `evidence/CRM-ASISTENTE-MCP-4-ENLACES/` y `tasks/completed/CRM-ASISTENTE-MCP-4-ENLACES.yaml`.
+- release_sha: `50ef89ef38ef026cfe30cb1e371649a3236443ff`
+- pr_number: `234`
+- application_version: `h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1`
+- bundle_sha256: `48dfc9f834f4cd2c773d67284c361a24ab75649db0105e713cb1818aabaa8a44`
+- lkg: `h3-crm-asistente-mcp-3-967db5f-domainlocked-r1`
+- deployment: `success`
+- deployed_commit: `50ef89ef38ef026cfe30cb1e371649a3236443ff`
+- verification: `PASS`
+
 ### 2026-12-23 - CRM-ASISTENTE-MCP-4-ENLACES: enlaces a la ficha del lead, servidor MCP v3 y fecha de ingreso en la lista
 
 - Qué se hizo: (1) subir el contenedor MCP al servidor v3 cambiando solo el digest de la línea `image` del

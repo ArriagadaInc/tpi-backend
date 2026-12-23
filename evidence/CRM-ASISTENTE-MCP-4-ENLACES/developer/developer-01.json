@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-ASISTENTE-MCP-4-ENLACES",
+  "created_at": "2026-12-23T15:40:10Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612231439-developer-sup9b73d5",
+  "head_sha": "2240cb7fc35a7d5ef90e832745179c592ea681dd",
+  "branch": "harness/CRM-ASISTENTE-MCP-4-ENLACES-enlaces",
+  "pr_number": 234,
+  "change_class": "C",
+  "tests": {
+    "command": "pytest tests/ --cov=app --cov-fail-under=85",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "En deployment/aws/docker-compose.domainlocked.yml la linea image del servicio mcp cambia el digest sha256:66cbc2a19e0191aa96a4abc0b19cedbd9ba685197e5ced8bb28bf872ada27a51 por sha256:488e4cd70029b471cebbc5a3a94158ed65308f4a08f7ed613bb6371b36fef8be (mismo repositorio tpi-dev-mcp, sin etiqueta) y no cambia nada mas del compose. tests/unit/test_domain_locked_bundle.py actualiza MCP_IMAGE y EXPECTED_BUNDLE_SHA256 (recalculado determinista a 16609addd440f5141ea7621a9d5678f7bf1ebb594f99dbff53d720559f3d5778). deployment/build_eb_ecr_bundle.py no cambia y el paquete sigue reproducible (test_domain_locked_bundle_manifest_and_reproducibility verde)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "(a) app/web/templates/leads_board.html muestra en la columna Fecha lead.fecha_ingreso_display, que get_crm_bandeja adjunta con SolicitudService._fecha_ingreso_display (America/Santiago, dd/mm/aaaa, el mismo formato del tablero). (b) en app/repositories/solicitud_repository.py el orden Mas recientes (clave created_at, por defecto o desconocida) ordena por l.fecha_ingreso (cambian _CRM_SORT_COLUMNS['created_at'] y el fallback de _normalize_crm_sort), conservando los desempates l.created_at DESC, l.id_lead DESC; los valores sort_by en las URL no cambian. (c) _crm_date_from_filter/_crm_date_to_filter comparan l.fecha_ingreso con los mismos limites (lista, tablero, contadores y exportacion comparten _build_crm_query_filters). (d) app/services/xlsx_export.py exporta fecha_ingreso en la columna Fecha Ingreso (antes created_at), con docs/H3_3_6_EXPORT_COLUMNS.md y test_h3_3_6_requirements_matrix_gate.py actualizados. Pruebas: test_crm_calidad5_caracterizacion.py y test_h3_3_6_xlsx_export_builder.py actualizadas; nueva test_fecha_ingreso_dirige_lista_filtros_y_exportacion (integracion) con un lead fecha_ingreso 20/12 23:30 en Chile que la lista muestra como 20/12, lo ordena y filtra por fecha_ingreso y la exportacion coincide."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "app/services/assistant/orchestrator.py suma el campo lead_ids a toda respuesta: _collect_lead_ids recorre en profundidad el resultado JSON de cada herramienta ejecutada (claves id_lead con forma de UUID via regex canonico, sin repetidos, maximo 500, solo la clave id_lead; id_asesor/id_usuario no entran; un valor no JSON se ignora y una cadena no-JSON no se recorre). _degraded y las respuestas de error llevan lead_ids []. El prompt de sistema (_SYSTEM_PROMPT_OCULTO) pide citar el id_lead completo y sin abreviar. Pruebas: tests/unit/test_assistant_orchestrator.py (recoge ids anidados, excluye id_asesor/id_usuario, deduplica, limite 500, no-JSON y degradada vacios, prompt sin abreviar) y tests/unit/test_assistant_web.py (la ruta propaga lead_ids y el cuerpo incluye la clave)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "app/web/static/js/asistente.js acumula lead_ids durante la conversacion (accumulateLeadIds) y en las respuestas del asistente enlaza cada id presente (createLeadLink): texto 'Ver lead ' + 8 primeros caracteres, href '/leads/'+id, target _blank, rel noopener; tambien enlaza la abreviacion de exactamente 8 caracteres (con o sin '...') solo si es univoca (buildLeadLinkRegex + leadIdForMatch). Los mensajes del usuario usan textContent sin enlaces y clearConversation resetea leadIds = []. DOM con createElement/textContent, sin innerHTML ni estilos inline; el estilo del enlace (.assistant-lead-link con var(--accent)) esta en app/web/static/css/app.css. Pruebas: tests/unit/test_assistant_web.py (test_widget_enlaza_lead_ids_en_respuestas_del_asistente y test_widget_construye_dom_sin_innerhtml)."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "CI del PR #234 verde en los 6 checks (Lint & Format con ruff/black/mypy, Tests con pytest y cobertura 91.84% >= 85 + PostgreSQL, Security Audit pip-audit, Secret Scan, Docker Build y Release Tooling Validation). bandit local PASS. El BASELINE de tests/unit/test_quality_gates.py no crece (get_crm_bandeja se mantiene en 108 lineas). CHANGELOG.md y docs/BITACORA.md actualizados."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_verification",
+      "evidence": "Verificacion humana en AWS DEV tras el despliegue (como Socio o Coordinador, sin cambiar propiedades): (a) proximas reuniones trae las de hoy en adelante coherentes con /agenda; (b) principales motivos de perdida (sin fechas) cuenta todo el historial y coincide con el dashboard; (c) 3 leads mas recientes muestra enlaces 'Ver lead ...' que abren la ficha en otra pestana con la conversacion intacta, sin nombres en el chat, y sus fechas coinciden con /leads; (d) sin errores 5xx."
+    }
+  ],
+  "files_changed": [
+    "CHANGELOG.md",
+    "app/repositories/solicitud_repository.py",
+    "app/services/assistant/orchestrator.py",
+    "app/services/solicitud_service.py",
+    "app/services/xlsx_export.py",
+    "app/web/static/css/app.css",
+    "app/web/static/js/asistente.js",
+    "app/web/templates/leads_board.html",
+    "deployment/aws/docker-compose.domainlocked.yml",
+    "docs/BITACORA.md",
+    "docs/H3_3_6_EXPORT_COLUMNS.md",
+    "tests/integration/test_crm_lite_board.py",
+    "tests/unit/test_assistant_orchestrator.py",
+    "tests/unit/test_assistant_web.py",
+    "tests/unit/test_crm_calidad5_caracterizacion.py",
+    "tests/unit/test_domain_locked_bundle.py",
+    "tests/unit/test_h3_3_6_requirements_matrix_gate.py",
+    "tests/unit/test_h3_3_6_xlsx_export_builder.py"
+  ],
+  "assumptions": [
+    "La imagen tpi-dev-mcp v3 se construyo fuera de este repositorio y ya esta en ECR; no se consulta AWS ni se reconstruye (aws_guard solo admite tpi-dev-app y tpi-dev-caddy).",
+    "En deployment/** solo se toca la linea image del servicio mcp de aws/docker-compose.domainlocked.yml; sin tocar Dockerfile, docker-compose.yml, docker-compose.ecr.yml, IAM, .github/**, .ebextensions/**, Caddy, requirements/**, pyproject.toml, scripts/sql/** ni app/auth/**.",
+    "El EXPECTED_BUNDLE_SHA256 se recalculo de forma determinista con el builder local (ZIP_STORED, timestamp fijo) y coincide con el manifest que producira el deployer al reconstruir el paquete.",
+    "Sin secretos ni propiedades de entorno nuevas; el contenedor mcp sigue con TPI_MCP_MOSTRAR_NOMBRES '0' y el asistente solo entrega identificadores, no datos personales.",
+    "En local la suite completa no corre (los tests del dashboard ejecutivo requieren PostgreSQL y un test de tipografia falla por el MIME de woff2 en Windows); las pruebas unitarias de los archivos tocados pasan (114/114) y la suite completa + cobertura (>=85%) las valida el CI, que quedo verde.",
+    "El criterio de fecha de la lista/tablero/exportacion usa la convencion America/Santiago ya vigente en el dashboard y en el servicio (_normalize_crm_date), no UTC."
+  ],
+  "migrations_included": false
+}

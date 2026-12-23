@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-ASISTENTE-MCP-4-ENLACES",
+  "created_at": "2026-12-23T15:47:40Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612231546-deployer-sup6c9bdb",
+  "pr_number": 234,
+  "reviewed_sha": "2240cb7fc35a7d5ef90e832745179c592ea681dd",
+  "reviewed_tree": "90a5271197f86ee47ba404a43dfc2037fc9528d8",
+  "release_sha": "50ef89ef38ef026cfe30cb1e371649a3236443ff",
+  "release_tree": "90a5271197f86ee47ba404a43dfc2037fc9528d8",
+  "main_parent_sha": "bd6dc26f69ac507cfad2ce1580d9457fe15a44a4",
+  "method": "squash",
+  "match_head_commit_used": true
+}

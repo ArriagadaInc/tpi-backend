@@ -1,0 +1,106 @@
+schema_version: 1
+task:
+  id: CRM-ASISTENTE-MCP-4-ENLACES
+  title: 'Asistente TPI: enlaces a la ficha del lead, servidor MCP v3 y fecha de ingreso en la lista de
+    leads'
+  objective: Que desde el asistente del CRM se pueda abrir la ficha de cada lead citado sin que datos
+    personales pasen por el chat, que el asistente responda bien sobre proximas reuniones y motivos de
+    perdida, y que la lista de leads use la misma fecha de ingreso que el asistente y el dashboard.
+  source:
+    type: story
+    ref: Pedido del humano el 2026-12-23 (hallazgos de QA del asistente y enlaces a la ficha del lead)
+  change_class: C
+  deploy_required: true
+  requires_human_acceptance: true
+  acceptance_criteria:
+  - id: AC-1
+    description: En deployment/aws/docker-compose.domainlocked.yml, en la linea image del servicio mcp,
+      el digest sha256:66cbc2a19e0191aa96a4abc0b19cedbd9ba685197e5ced8bb28bf872ada27a51 cambia por sha256:488e4cd70029b471cebbc5a3a94158ed65308f4a08f7ed613bb6371b36fef8be
+      (mismo repositorio tpi-dev-mcp, sin etiqueta). No cambia nada mas en el compose. En tests/unit/test_domain_locked_bundle.py
+      se actualizan esa imagen y EXPECTED_BUNDLE_SHA256. deployment/build_eb_ecr_bundle.py no cambia y
+      el paquete sigue siendo reproducible.
+    verification: automated
+  - id: AC-2
+    description: 'La lista de leads usa fecha_ingreso, la misma fecha del dashboard y del tablero: (a)
+      app/web/templates/leads_board.html muestra en la columna «Fecha» fecha_ingreso en hora de America/Santiago
+      como dd/mm/aaaa (hoy muestra created_at sin convertir), reutilizando el formato que ya usa el tablero,
+      sin duplicar la logica de zona horaria; (b) en app/repositories/solicitud_repository.py el orden
+      «Mas recientes» (clave created_at, por defecto o desconocida) ordena por l.fecha_ingreso, conservando
+      los desempates actuales y sin cambiar los valores de sort_by en las URL; (c) los filtros «Fecha
+      Desde» y «Fecha Hasta» comparan l.fecha_ingreso, con los mismos limites de hoy, en lista, tablero,
+      contadores y exportacion; (d) en app/services/xlsx_export.py la columna «Fecha Ingreso» exporta
+      fecha_ingreso (hoy exporta created_at). Las pruebas de caracterizacion que fijan l.created_at para
+      este orden y estos filtros se actualizan a proposito, y una prueba nueva con un lead cuya fecha_ingreso
+      difiere de created_at y cae en otro dia en UTC (20-12 23:30 en Chile) comprueba que la lista lo
+      muestra como 20/12, lo ordena y lo filtra por fecha_ingreso, y que la exportacion coincide.'
+    verification: automated
+  - id: AC-3
+    description: 'En app/services/assistant/orchestrator.py la respuesta suma el campo lead_ids: los valores
+      id_lead con forma de UUID presentes en los resultados JSON (recorridos en profundidad) de las herramientas
+      ejecutadas en esa consulta, sin repetidos y con un maximo de 500. Un resultado que no sea JSON se
+      ignora; otros identificadores (id_asesor, id_usuario) no entran; las respuestas degradadas o de
+      error llevan lista vacia. El mensaje de sistema pide que, al citar un lead, escriba su id_lead completo
+      y sin abreviar. Sin nombres ni otros datos del lead en lead_ids. Con pruebas de orquestador y de
+      la ruta.'
+    verification: automated
+  - id: AC-4
+    description: 'En app/web/static/js/asistente.js las respuestas del asistente muestran como enlace
+      cada identificador que este en los lead_ids recibidos durante la conversacion (tambien cuando cita
+      uno de una vuelta anterior): texto «Ver lead » mas sus primeros 8 caracteres, href /leads/<id_lead>,
+      target _blank y rel noopener. Tambien se enlaza la abreviacion de exactamente sus primeros 8 caracteres
+      (con o sin puntos suspensivos) si corresponde a un solo id recibido. Cualquier otro texto queda
+      como texto. Los mensajes del usuario nunca llevan enlaces y «limpiar conversacion» olvida los ids.
+      El DOM se arma con createElement y textContent, sin innerHTML, sin estilos ni scripts en linea;
+      el estilo del enlace va en la hoja de estilos del asistente y se lee bien dentro de la burbuja.
+      Con pruebas del widget.'
+    verification: automated
+  - id: AC-5
+    description: Suite completa verde con cobertura >= 85 %, ruff/black/mypy/bandit sin fallas, sin crecer
+      el BASELINE de tests/unit/test_quality_gates.py, y CHANGELOG.md y docs/BITACORA.md actualizados.
+    verification: automated
+  - id: AC-6
+    description: 'En AWS DEV despues del despliegue, como Socio o Coordinador y sin cambiar propiedades:
+      (a) «¿cuales son las proximas reuniones?» trae las de hoy en adelante, coherentes con /agenda; (b)
+      «¿cuales son los principales motivos de perdida?», sin fechas, cuenta todo el historial y coincide
+      con el dashboard; (c) «¿cuales son los 3 leads mas recientes?» muestra enlaces «Ver lead …» que
+      abren la ficha en otra pestaña con la conversacion intacta, sin nombres en el chat, y sus fechas
+      coinciden con la lista /leads; (d) sin errores 5xx.'
+    verification: human
+  constraints:
+  - 'change_class C acotada: en deployment/** tocar solo la linea image del servicio mcp en aws/docker-compose.domainlocked.yml.
+    No tocar Dockerfile, docker-compose.yml, docker-compose.ecr.yml, deployment/iam/**, .github/**, .ebextensions/**,
+    Caddy, requirements/**, pyproject.toml, scripts/sql/** ni app/auth/**.'
+  - La imagen tpi-dev-mcp se construyo fuera de este repositorio y ya esta en ECR, con el mismo permiso
+    de descarga de antes. Los agentes NO consultan con AWS el repositorio tpi-dev-mcp (aws_guard solo
+    admite tpi-dev-app y tpi-dev-caddy y el intento terminaria en STOP) ni la reconstruyen.
+  - 'No cambiar el protocolo del cliente MCP, RBAC, CSRF ni la ruta de la ficha del lead: el enlace abre
+    /leads/<id_lead> y esa pantalla aplica los permisos y el enmascarado que ya tiene.'
+  - 'Ningun dato personal nuevo en el chat: el contenedor mcp sigue con TPI_MCP_MOSTRAR_NOMBRES "0" y
+    el asistente solo entrega identificadores.'
+  - Sin propiedades de entorno nuevas. Ningun secreto en repositorio, evidencia o registros. Los agentes
+    no tocan IAM ni usan --option-settings.
+  - 'El main local del control root esta atrasado respecto de origin/main: armar el paquete con la plantilla
+    del commit del release, no con la del checkout, y comprobar que el docker-compose.yml del candidato
+    tiene api, backoffice, caddy y mcp.'
+  dependencies:
+  - CRM-ASISTENTE-MCP-3-BD-REAL
+  risk:
+    level: medium
+    notes: 'Cambia la imagen del contenedor mcp y el criterio de fecha de la lista, el tablero y la exportacion:
+      un lead con created_at distinto de fecha_ingreso cambia de lugar o de filtro. Rollback de version
+      al LKG.'
+  status: closed
+closure:
+  closed_at: '2026-12-23T16:33:03Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-ASISTENTE-MCP-4-ENLACES
+  release:
+    release_sha: 50ef89ef38ef026cfe30cb1e371649a3236443ff
+    pr_number: 234
+    application_version: h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1
+    bundle_sha256: 48dfc9f834f4cd2c773d67284c361a24ab75649db0105e713cb1818aabaa8a44
+    lkg: h3-crm-asistente-mcp-3-967db5f-domainlocked-r1
+    deployment: success
+    deployed_commit: 50ef89ef38ef026cfe30cb1e371649a3236443ff
+    verification: PASS
+  rework_rounds: 0

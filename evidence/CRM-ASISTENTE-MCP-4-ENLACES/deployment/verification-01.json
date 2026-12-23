@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "kind": "verification",
+  "task_id": "CRM-ASISTENTE-MCP-4-ENLACES",
+  "created_at": "2026-12-23T16:20:40Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612231612-deployer-sup57391f",
+  "approved_commit": "50ef89ef38ef026cfe30cb1e371649a3236443ff",
+  "deployed_commit": "50ef89ef38ef026cfe30cb1e371649a3236443ff",
+  "result": "PASS",
+  "smoke": [
+    {
+      "name": "public_https",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/ -> 200, TLS por defecto con cliente Python independiente (urllib, sin seguir redirects)"
+    },
+    {
+      "name": "backoffice_login",
+      "result": "PASS",
+      "detail": "GET https://backoffice.dev.tupensioninteligente.cl/login -> 200"
+    },
+    {
+      "name": "api_catalogs",
+      "result": "PASS",
+      "detail": "GET https://dev.tupensioninteligente.cl/api/v1/catalogs -> 200"
+    },
+    {
+      "name": "leads_requires_auth",
+      "result": "PASS",
+      "detail": "GET /leads sin sesion -> 307 hacia /login"
+    },
+    {
+      "name": "static_css",
+      "result": "PASS",
+      "detail": "GET /static/css/app.css -> 200"
+    },
+    {
+      "name": "static_assistant_js",
+      "result": "PASS",
+      "detail": "GET /static/js/asistente.js -> 200; el contenido servido incluye lead_ids y el texto 'Ver lead' (version con enlaces desplegada); la unica mencion de innerHTML es el comentario de cabecera 'sin innerHTML' (verificado en el arbol revisado)"
+    },
+    {
+      "name": "no_legacy_domain_redirect",
+      "result": "PASS",
+      "detail": "Ninguna respuesta del smoke redirigio a genialabs.cl (el unico redirect observado fue /leads -> /login)"
+    },
+    {
+      "name": "internal_mcp_demo_blocked",
+      "result": "PASS",
+      "detail": "POST https://backoffice.dev.tupensioninteligente.cl/internal/mcp-demo -> 404 (bloqueo de Caddy /internal/*)"
+    },
+    {
+      "name": "mcp_not_exposed",
+      "result": "PASS",
+      "detail": "GET https://backoffice.dev.tupensioninteligente.cl/mcp -> 404 y GET https://dev.tupensioninteligente.cl/mcp -> 404; sin 200 ni 5xx. El compose del bundle no publica ports para mcp."
+    },
+    {
+      "name": "assistant_requires_auth",
+      "result": "PASS",
+      "detail": "GET /asistente/estado sin sesion -> 401 (fail-closed, sin 200 ni 5xx)"
+    },
+    {
+      "name": "runtime_identity_chain",
+      "result": "PASS",
+      "detail": "VersionLabel observada h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1 -> AV SourceBundle S3Key == key aprobada -> head-object ChecksumSHA256 SN/J+DT0zSx3PWcoTDYaJKt1ZJ2wEF5xPLGBiquqikQ= == bundle aprobado -> digests del bundle (app 3f5d5fcf, caddy 68842a57, mcp 488e4cd7) fijados en el compose inmutable verificado en candidate y candidate_review"
+    },
+    {
+      "name": "container_health",
+      "result": "PASS",
+      "detail": "Eventos EB (20 mas recientes): Instance deployment completed successfully, Environment update completed successfully, health Info -> Ok, sin fallo de pull de imagen ni de arranque de contenedor; Ready/Green/Ok. El contenedor mcp no es consultable individualmente por los agentes (imagen fuera del alcance de aws_guard); su arranque queda respaldado por la salud Ok del environment y se confirma funcionalmente en AC-6 por el humano."
+    },
+    {
+      "name": "environment_state",
+      "result": "PASS",
+      "detail": "Ready/Green/Ok con la VersionLabel aprobada en lecturas repetidas, la ultima posterior al escaneo de logs; sin AccessDenied, abort ni rollback"
+    },
+    {
+      "name": "log_counts",
+      "result": "PASS",
+      "detail": "Ventana desde 2026-12-23T16:14:19Z (inicio del update): 8 indicadores = 0 y Traceback = 0 en stdouterr.log del environment (solo conteos); log_scan classify: strong_matches 0, classification_required false"
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Linea image del servicio mcp con el digest nuevo, revisada en review-01 y candidate_review-01; el bundle desplegado (sha256 48dfc9f8...) contiene api, backoffice, caddy y mcp (mcp 488e4cd7..., sin ports, network_mode service:backoffice), reproducible, reconstruido de forma independiente por el Reviewer."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Fecha de ingreso en lista, orden, filtros y exportacion cubierta por pruebas (incluida la nueva de fecha_ingreso 20/12 23:30 en Chile) en el CI verde del PR y revisada en review-01."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Campo lead_ids del orquestador y de la ruta cubierto por pruebas del CI verde y revisado en review-01."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "method": "automated",
+      "evidence": "Enlaces 'Ver lead' del widget cubiertos por pruebas del CI verde y revisados en review-01; ademas el asistente.js servido en DEV contiene lead_ids y 'Ver lead'."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "method": "automated",
+      "evidence": "CI verde 6/6 en el PR, cobertura 91.84% >= 85, gates de calidad, CHANGELOG y BITACORA; verificado por el Reviewer en review-01; el release 50ef89e tiene el mismo arbol revisado (90a5271)."
+    },
+    {
+      "id": "AC-6",
+      "status": "pending_human",
+      "method": "human",
+      "evidence": "Parte automatizada verificada: smoke PASS, sin 5xx ni Traceback, asistente fail-closed 401 sin sesion, /mcp no expuesto (404), asistente.js nuevo servido. Pendiente de aceptacion humana, como Socio o Coordinador y sin cambiar propiedades: (a) 'cuales son las proximas reuniones' trae las de hoy en adelante, coherentes con /agenda; (b) 'principales motivos de perdida' sin fechas, cuenta todo el historial y coincide con el dashboard; (c) 'los 3 leads mas recientes' muestra enlaces 'Ver lead ...' que abren la ficha en otra pestana con la conversacion intacta, sin nombres en el chat, y sus fechas coinciden con /leads; (d) sin errores 5xx. El humano ejecuta approve.py accept --decision accept --criteria AC-6."
+    }
+  ],
+  "pii_log_scan": {
+    "matches": 0,
+    "raw_pattern_hits": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "patterns": {
+      "Authorization -REDACTED": 0,
+      "Bearer": 0,
+      "password -bytes_read -HTTP": 0,
+      "cookie -bytes_read -HTTP": 0,
+      "raw_payload": 0,
+      "secret -bytes_read -HTTP": 0,
+      "token -bytes_read -HTTP": 0,
+      "hash -ACME": 0
+    },
+    "strong_matches": 0,
+    "weak_matches": {},
+    "classification_required": false,
+    "traceback_count": 0,
+    "window_start": "2026-12-23T16:14:19Z",
+    "log_group_stream": "stdouterr.log del environment tpi-backoffice-dev-green"
+  },
+  "failure_class": null
+}

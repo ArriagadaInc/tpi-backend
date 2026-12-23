@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "deployment",
+  "task_id": "CRM-ASISTENTE-MCP-4-ENLACES",
+  "created_at": "2026-12-23T16:17:30Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612231612-deployer-sup57391f",
+  "approved_commit": "50ef89ef38ef026cfe30cb1e371649a3236443ff",
+  "deployed_commit": "50ef89ef38ef026cfe30cb1e371649a3236443ff",
+  "application_version": "h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1",
+  "environment": "tpi-backoffice-dev-green",
+  "account_id": "821656895812",
+  "region": "us-east-2",
+  "update_accepted": true,
+  "result": "success",
+  "final_state": {
+    "version_label": "h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1",
+    "status": "Ready",
+    "health": "Green",
+    "health_status": "Ok",
+    "date_updated": "2026-12-23T16:14:57Z"
+  },
+  "runtime_identity": {
+    "version_label_matches": true,
+    "source_bundle_matches": true,
+    "s3_checksum_matches": true,
+    "bundle_digests_match": true
+  },
+  "runtime_identity_detail": {
+    "version_label": "describe-environments: VersionLabel == h3-crm-asistente-mcp-4-50ef89e-domainlocked-r1 (aprobada).",
+    "source_bundle": "describe-application-versions: SourceBundle S3Key == key aprobada (bundle sha256 48dfc9f8...), AV UNPROCESSED.",
+    "s3_checksum": "head-object --checksum-mode ENABLED: ChecksumSHA256 SN/J+DT0zSx3PWcoTDYaJKt1ZJ2wEF5xPLGBiquqikQ= == candidate.bundle.checksum_sha256_b64; ContentLength 7035; FULL_OBJECT.",
+    "bundle_digests": "El objeto S3 es inmutable y su checksum coincide con el bundle construido, verificado y reconstruido de forma independiente en candidate y candidate_review; los digests app 3f5d5fcf... y caddy 68842a57... (y mcp 488e4cd7...) estan fijados en ese compose. La imagen mcp no es verificable por agentes por restriccion de la tarea (riesgo declarado en el candidate)."
+  },
+  "started_at": "2026-12-23T16:14:19Z",
+  "finished_at": "2026-12-23T16:16:30Z",
+  "preflight": {
+    "caller_account": "821656895812",
+    "environment_before": "Ready/Green/Ok en el LKG h3-crm-asistente-mcp-3-967db5f-domainlocked-r1, sin update en curso",
+    "candidate_av": "UNPROCESSED, SourceBundle == key aprobada",
+    "lkg_av": "UNPROCESSED, SourceBundle intacto",
+    "lkg_images_present": "app 756a6605... y caddy bce72872... ACTIVE en ECR"
+  },
+  "events_summary": [
+    "16:14:19 Environment update is starting.",
+    "16:14:52 Instance deployment completed successfully (All at Once, 1 instancia).",
+    "16:14:57 New application version was deployed to running EC2 instances / Environment update completed successfully.",
+    "16:15:58 Environment health Info -> Ok (update completo en 34 segundos).",
+    "Sin eventos de fallo, abort ni AccessDenied en la ventana."
+  ],
+  "warnings": [
+    "La imagen tpi-dev-mcp@sha256:488e4cd7... no fue verificada por el Deployer en ECR (restriccion de la tarea); el compose desplegado la incluye. EB no reporto fallo de pull ni de arranque; la salud de los contenedores se confirma en VERIFYING."
+  ],
+  "failure_class": null
+}
