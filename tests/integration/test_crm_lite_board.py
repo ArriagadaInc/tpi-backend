@@ -358,11 +358,13 @@ def test_fecha_ingreso_dirige_lista_filtros_y_exportacion(service):
         )
         assert excluido["total"] == 0
 
-        # La exportación coincide con la lista (columna «Fecha Ingreso»).
+        # La exportación coincide con la lista (columna «Fecha Ingreso»). Se pasa por
+        # la misma normalización de fechas del servicio (America/Santiago) que usa
+        # ``export_leads_xlsx`` para no depender del fallback UTC del repositorio.
         export_rows = service.repository.get_crm_solicitudes_export(
             search="Fecha Ingreso Tarde",
-            date_from=date(2026, 12, 20),
-            date_to=date(2026, 12, 20),
+            date_from=service._normalize_crm_date(date(2026, 12, 20), end_of_day=False),
+            date_to=service._normalize_crm_date(date(2026, 12, 20), end_of_day=True),
         )
         assert len(export_rows) == 1
         assert export_rows[0]["fecha_ingreso"].astimezone(CRM_TZ).strftime("%d/%m/%Y") == (
