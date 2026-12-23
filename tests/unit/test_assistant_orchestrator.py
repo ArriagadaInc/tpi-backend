@@ -298,6 +298,26 @@ def test_system_prompt_pide_id_lead_completo_sin_abreviar() -> None:
     assert "id_lead completo y sin abreviar" in content
 
 
+def test_system_prompt_incluye_reglas_de_resumen_de_cartera() -> None:
+    llm = _FakeLlmTransport([_text_response("ok")])
+    AssistantOrchestrator(_settings(), transport=_FakeMcpTransport(), llm_transport=llm).ask("hola")
+
+    content = llm.calls[0]["messages"][0]["content"]
+    # (a) usa la herramienta de cartera cuando existe.
+    assert "estado_actual_de_la_cartera" in content
+    assert "resumen ejecutivo de la cartera" in content
+    # (b) excepcion de longitud solo para el resumen ejecutivo.
+    assert "15 líneas" in content
+    assert "máximo de 2 a 4 líneas" in content
+    assert "sin asignar" in content
+    assert "atraso promedio en días sin movimiento" in content
+    assert "sin primer seguimiento" in content
+    assert "sin notas en 7 días" in content
+    assert "reuniones pendientes y sin cerrar" in content
+    # (c) nunca inventa ni rellena con ceros.
+    assert "Nunca completes con ceros" in content
+
+
 # --------------------------------------------------------------------------- #
 # AC-3: lead_ids desde los resultados JSON de las herramientas
 # --------------------------------------------------------------------------- #

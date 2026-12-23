@@ -197,6 +197,23 @@ def test_widget_chip_pendientes_de_hoy_reemplaza_estimar_pension() -> None:
     assert "Estimar pensión" not in html
 
 
+def test_widget_primer_chip_estado_actual_de_la_cartera() -> None:
+    client = _client("ceo")
+    _login(client)
+    resp = client.get("/usuarios")
+    html = resp.text
+
+    # El primer boton sugerido pasa a ser el resumen ejecutivo de la cartera
+    # (CRM-ASISTENTE-MCP-5-RESUMEN, AC-2); los tres anteriores se conservan.
+    assert 'data-question="Estado actual de la cartera"' in html
+    assert 'data-question="¿Cómo va el embudo?"' in html
+    assert 'data-question="Citas de hoy"' in html
+    assert 'data-question="Pendientes de hoy"' in html
+    cartera_pos = html.index('data-question="Estado actual de la cartera"')
+    embudo_pos = html.index('data-question="¿Cómo va el embudo?"')
+    assert cartera_pos < embudo_pos
+
+
 def test_preguntar_runner_403() -> None:
     client = _client("advisor")
     _login(client)

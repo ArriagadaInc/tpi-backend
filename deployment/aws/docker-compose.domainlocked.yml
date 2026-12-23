@@ -109,7 +109,7 @@ services:
   # Servidor MCP de solo lectura del asistente. Comparte la red del backoffice y escucha solo
   # en su loopback: no se alcanza desde Caddy, la API ni Internet.
   mcp:
-    image: 821656895812.dkr.ecr.us-east-2.amazonaws.com/tpi-dev-mcp@sha256:488e4cd70029b471cebbc5a3a94158ed65308f4a08f7ed613bb6371b36fef8be
+    image: 821656895812.dkr.ecr.us-east-2.amazonaws.com/tpi-dev-mcp@sha256:420855b4860e833996c5da06c7d48ca0152dea82ef5d118de6dd969bf4fc993b
     network_mode: "service:backoffice"
     restart: unless-stopped
     mem_limit: 300m
