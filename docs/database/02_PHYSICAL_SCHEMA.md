@@ -92,7 +92,7 @@ Observado en AWS DEV:
 
 - table exists
 - `id_asesor` is the PK
-- `lower(nombre)` has a UNIQUE index
+- `lower(nombre)` has a UNIQUE index (`ux_asesores_nombre`)
 - advisors validated in AWS DEV were operationally active and had role
   `asesor`
 
@@ -103,7 +103,7 @@ Contrato versionado:
 | Columna | Tipo | Nullable | Default | PK / FK / UNIQUE / Index | Proposito |
 | ------- | ---- | -------- | ------- | ------------------------ | --------- |
 | `id_asesor` | UUID | No | `gen_random_uuid()` | PK | Advisor identifier |
-| `nombre` | VARCHAR(150) | No | none | UNIQUE index on `lower(nombre)` | Advisor display/identity text |
+| `nombre` | VARCHAR(150) | No | none | UNIQUE index `ux_asesores_nombre` on `lower(nombre)` | Advisor display/identity text |
 | `email` | VARCHAR(150) | Yes | none | - | Contact or login-related value if present |
 | `rol` | VARCHAR(50) | No | `'asesor'` | - | Operational role |
 | `estado_disponibilidad` | VARCHAR(50) | No | `'activo'` | - | Availability flag |
@@ -555,7 +555,7 @@ aplicacion. Contrato versionado (aplicada en AWS DEV el 2026-12-15):
 Indices:
 
 - `usuarios_usuario_lower_uq (lower(usuario))` UNIQUE: un usuario unico sin distinguir
-  mayusculas (mismo patron que `asesores_nombre_lower_uq`).
+  mayusculas (mismo patron que `ux_asesores_nombre`).
 
 Notas:
 

@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS tpi.asesores (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS asesores_nombre_lower_uq
+CREATE UNIQUE INDEX IF NOT EXISTS ux_asesores_nombre
     ON tpi.asesores (lower(nombre));
 
 CREATE TABLE IF NOT EXISTS tpi.asignaciones (

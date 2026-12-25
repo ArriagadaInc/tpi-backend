@@ -23,6 +23,32 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
 
+### 2026-12-25 - CRM-BD-AMBIENTE-NUEVO-1: script 001 ejecutable y repetible, e indice unico de asesores versionado (en desarrollo)
+
+- Qué se hizo: (1) corregir `scripts/sql/001_create_tpi_app_role.sql` para que corra con `psql` y
+  `ON_ERROR_STOP` por un administrador con `CREATEROLE` y sin superusuario (como `tpi_admin` en RDS),
+  tanto en la primera como en la segunda ejecucion: el nombre del rol se pasa con `psql -v
+  app_role=<nombre>` (por defecto `tpi_app`) y se resuelve en el servidor con `set_config`/`current_setting`
+  (psql no sustituye `:'app_role'` dentro de un bloque `DO $$`, que era el primer fallo con `syntax error at
+  or near ":"`), y `ALTER ROLE` deja de mencionar `NOSUPERUSER` (que solo un superusuario puede fijar, y hacia
+  fallar la segunda ejecucion con «permission denied to alter role»); aborta si el rol ya existe y es
+  superusuario, y los permisos de base (`CONNECT` y `search_path`) se aplican a la base conectada. (2)
+  versionar la migracion 015 (`015_create_asesores_nombre_unico.sql` y `015_drop_asesores_nombre_unico.sql`)
+  que crea el indice unico `ux_asesores_nombre` sobre `lower(nombre)` de `tpi.asesores`, repetible e
+  idempotente (no duplica si ya hay un equivalente con otro nombre y aborta si hay nombres repetidos o si
+  `ux_asesores_nombre` tiene otra definicion). (3) `scripts/init_test_database.py` crea el indice como
+  `ux_asesores_nombre` (antes `asesores_nombre_lower_uq`).
+- Por qué: para que una base nueva (por ejemplo produccion) se arme con los scripts versionados: el 001 debe
+  poder correrse y repetirse con un administrador sin superusuario, y el indice que impide asesores con nombre
+  repetido debe quedar en una migracion con el mismo nombre que ya tiene en DEV.
+- Clase D: solo `scripts/sql/001_*`, `scripts/sql/015_*`, `scripts/init_test_database.py`, `tests/**`, `docs/**`
+  y `CHANGELOG.md`; no se aplica SQL en DEV ni en ningun ambiente y no se toca AWS.
+- Pruebas: `tests/unit/test_bootstrap_role_migration_scripts.py`,
+  `tests/unit/test_asesores_nombre_unico_migration_scripts.py`,
+  `tests/integration/test_bootstrap_role_migration.py` (psql real como no superusuario, dos corridas, sin tocar
+  el superusuario `tpi_app` de CI) y `tests/integration/test_asesores_nombre_unico_migration.py`.
+
+
 ### 2026-12-23 - Harness: tarea CRM-ASISTENTE-MCP-5-RESUMEN cerrada (DONE)
 
 - Titulo: Asistente TPI: estado actual de la cartera, servidor MCP v4 y respuestas sin datos inventados
