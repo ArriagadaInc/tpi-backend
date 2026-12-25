@@ -39,9 +39,22 @@ _APP_ROLE = "tpi_app_test_001"
 _SUPER_ROLE = "tpi_super_test_001"
 _DB_NAME = "tpi_role_test_001"
 
-_TABLAS_SELECT = ("catalogo_afp", "catalogo_genero", "catalogo_estado_civil", "asesores")
-_TABLAS_SELECT_INSERT_UPDATE = ("personas", "leads", "consentimientos")
-_TABLAS_TODAS = _TABLAS_SELECT + _TABLAS_SELECT_INSERT_UPDATE + ("asignaciones", "auditoria")
+_PRIVILEGIOS_TABLA = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
+
+# Lista EXACTA de privilegios de tabla que entrega el 001 (AC-2), sin ninguno mas.
+_PRIVILEGIOS_ESPERADOS: dict[str, set[str]] = {
+    "catalogo_afp": {"SELECT"},
+    "catalogo_genero": {"SELECT"},
+    "catalogo_estado_civil": {"SELECT"},
+    "asesores": {"SELECT"},
+    "personas": {"SELECT", "INSERT", "UPDATE"},
+    "leads": {"SELECT", "INSERT", "UPDATE"},
+    "consentimientos": {"SELECT", "INSERT", "UPDATE"},
+    "asignaciones": {"SELECT", "INSERT"},
+    "auditoria": {"INSERT"},
+}
+
+_TABLAS_TODAS = tuple(_PRIVILEGIOS_ESPERADOS)
 
 _SCHEMA_MINIMO = """
 CREATE SCHEMA IF NOT EXISTS tpi;
@@ -152,6 +165,19 @@ def _atributos_rol(cur, rolname: str) -> tuple[bool, bool, bool, bool, bool]:
     )
 
 
+def _privilegios_efectivos(cur, rolname: str, tabla: str) -> set[str]:
+    """Devuelve el conjunto de privilegios de tabla efectivos del rol sobre la tabla."""
+    privilegios: set[str] = set()
+    for privilegio in _PRIVILEGIOS_TABLA:
+        cur.execute(
+            "SELECT has_table_privilege(%s, %s, %s) AS ok",
+            (rolname, tabla, privilegio),
+        )
+        if cur.fetchone()["ok"] is True:
+            privilegios.add(privilegio)
+    return privilegios
+
+
 def test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos(role_env) -> None:
     admin_role, admin_password, app_role, _db_name = role_env
     ci_user = get_settings().database_config.user
@@ -180,55 +206,29 @@ def test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos(role_env) 
             cur.execute("SELECT has_schema_privilege(%s, 'tpi', 'USAGE') AS ok", (app_role,))
             assert cur.fetchone()["ok"] is True, "USAGE"
 
-            # SELECT en catalogos y asesores.
-            for tabla in _TABLAS_SELECT:
-                cur.execute(
-                    "SELECT has_table_privilege(%s, %s, 'SELECT') AS ok",
-                    (app_role, f"tpi.{tabla}"),
-                )
-                assert cur.fetchone()["ok"] is True, tabla
-
-            # SELECT, INSERT, UPDATE en personas, leads y consentimientos.
-            for tabla in _TABLAS_SELECT_INSERT_UPDATE:
-                for privilegio in ("SELECT", "INSERT", "UPDATE"):
-                    cur.execute(
-                        "SELECT has_table_privilege(%s, %s, %s) AS ok",
-                        (app_role, f"tpi.{tabla}", privilegio),
-                    )
-                    assert cur.fetchone()["ok"] is True, (tabla, privilegio)
-
-            # SELECT, INSERT en asignaciones e INSERT en auditoria.
-            for privilegio in ("SELECT", "INSERT"):
-                cur.execute(
-                    "SELECT has_table_privilege(%s, 'tpi.asignaciones', %s) AS ok",
-                    (app_role, privilegio),
-                )
-                assert cur.fetchone()["ok"] is True, privilegio
-            cur.execute(
-                "SELECT has_table_privilege(%s, 'tpi.auditoria', 'INSERT') AS ok",
-                (app_role,),
-            )
-            assert cur.fetchone()["ok"] is True, "INSERT auditoria"
-
-            # Sin DELETE en ninguna tabla.
+            # Lista EXACTA de privilegios de tabla del rol (AC-2): cualquier
+            # privilegio de mas o de menos (DELETE, UPDATE en catalogos, TRUNCATE,
+            # REFERENCES, TRIGGER, etc.) hace fallar la prueba.
             for tabla in _TABLAS_TODAS:
-                cur.execute(
-                    "SELECT has_table_privilege(%s, %s, 'DELETE') AS ok",
-                    (app_role, f"tpi.{tabla}"),
-                )
-                assert cur.fetchone()["ok"] is False, tabla
+                esperado = _PRIVILEGIOS_ESPERADOS[tabla]
+                actual = _privilegios_efectivos(cur, app_role, f"tpi.{tabla}")
+                assert (
+                    actual == esperado
+                ), f"privilegios de tpi.{tabla}: {sorted(actual)} != {sorted(esperado)}"
 
-            # search_path = tpi, public para la base conectada.
+            # search_path = tpi, public para la base conectada: dos esquemas
+            # separados, no un unico identificador.
             cur.execute(
-                "SELECT array_to_string(setconfig, ';') AS cfg "
-                "FROM pg_db_role_setting "
+                "SELECT setconfig FROM pg_db_role_setting "
                 "WHERE setrole = %s::regrole "
                 "  AND setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())",
                 (app_role,),
             )
             cfg_row = cur.fetchone()
             assert cfg_row is not None, "sin pg_db_role_setting para el rol"
-            assert "search_path" in cfg_row["cfg"] and "tpi" in cfg_row["cfg"], cfg_row["cfg"]
+            assert any(
+                entrada == "search_path=tpi, public" for entrada in cfg_row["setconfig"]
+            ), cfg_row["setconfig"]
 
             # El superusuario del servicio de CI no fue modificado.
             assert _atributos_rol(cur, ci_user) == ci_before

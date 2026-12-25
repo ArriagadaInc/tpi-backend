@@ -110,11 +110,15 @@ DO $$
 DECLARE
     target_role text := current_setting('tpi.migration.app_role');
 BEGIN
+    -- search_path is a list of schemas: build it as two separate identifiers,
+    -- never as a single quoted literal ('tpi, public' would become ONE identifier
+    -- named "tpi, public", a schema that does not exist).
     EXECUTE format(
-        'ALTER ROLE %I IN DATABASE %I SET search_path = %L',
+        'ALTER ROLE %I IN DATABASE %I SET search_path = %I, %I',
         target_role,
         current_database(),
-        'tpi, public'
+        'tpi',
+        'public'
     );
 END
 $$;

@@ -81,11 +81,14 @@ def _count_indices_unicos_lower_nombre(cur) -> int:
     cur.execute("""
         SELECT count(*) AS n
         FROM pg_index i
+        JOIN pg_class c ON c.oid = i.indexrelid
         WHERE i.indrelid = 'tpi.asesores'::regclass
           AND i.indisunique
           AND i.indnatts = 1
           AND i.indkey[0] = 0
-          AND pg_get_expr(i.indexprs, i.indrelid) ~ '^lower\\(.*nombre.*\\)$'
+          AND pg_get_expr(i.indexprs, i.indrelid) = 'lower((nombre)::text)'
+          AND i.indpred IS NULL
+          AND c.relam = (SELECT oid FROM pg_am WHERE amname = 'btree')
         """)
     return int(cur.fetchone()["n"])
 
@@ -179,6 +182,26 @@ def test_forward_aborta_si_ux_asesores_nombre_tiene_otra_definicion() -> None:
     with get_db_connection(operation="integration.asesores015.otra_def.cleanup") as conn:
         with conn.cursor() as cur:
             _dropear_indice(cur, "ux_asesores_nombre")
+        conn.commit()
+    _apply_script(_FORWARD_SQL)  # restaurar el estado final
+
+
+def test_forward_aborta_si_ux_asesores_nombre_no_es_indice() -> None:
+    # Si el nombre ux_asesores_nombre existe pero no es un indice (p. ej. una tabla),
+    # el preflight debe abortar en lugar de terminar sin avisar.
+    _vaciar_asesores_prueba()
+    with get_db_connection(operation="integration.asesores015.no_indice.setup") as conn:
+        with conn.cursor() as cur:
+            _dropear_indice(cur, "ux_asesores_nombre")
+            cur.execute("CREATE TABLE tpi.ux_asesores_nombre (x integer)")
+        conn.commit()
+
+    with pytest.raises(psycopg.errors.RaiseException, match="otra definicion"):
+        _apply_script(_FORWARD_SQL)
+
+    with get_db_connection(operation="integration.asesores015.no_indice.cleanup") as conn:
+        with conn.cursor() as cur:
+            cur.execute("DROP TABLE tpi.ux_asesores_nombre")
         conn.commit()
     _apply_script(_FORWARD_SQL)  # restaurar el estado final
 

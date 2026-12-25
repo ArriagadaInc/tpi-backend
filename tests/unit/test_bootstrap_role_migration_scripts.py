@@ -53,8 +53,11 @@ def test_conecta_y_asigna_search_path_a_la_base_conectada() -> None:
     # La base se resuelve con current_database(), nunca con un nombre fijo.
     assert "GRANT CONNECT ON DATABASE %I TO %I" in _FORWARD
     assert "current_database()" in _FORWARD
-    assert "search_path = %L" in _FORWARD
-    assert "'tpi, public'" in _FORWARD
+    # search_path es una lista de dos esquemas (identificadores separados), nunca
+    # un unico literal entre comillas ('tpi, public' seria un esquema inexistente).
+    assert "SET search_path = %I, %I" in _FORWARD
+    assert "'tpi'" in _FORWARD
+    assert "'public'" in _FORWARD
 
 
 def test_entrega_los_privilegios_minimos_sin_delete() -> None:

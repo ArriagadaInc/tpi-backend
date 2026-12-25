@@ -44,19 +44,26 @@ BEGIN
     END IF;
 
     -- 1) ux_asesores_nombre ya existe: no hacer nada si la definicion es la
-    --    esperada; abortar si es otra definicion.
+    --    esperada; abortar si es otra definicion. La definicion esperada es un
+    --    unico indice UNIQUE btree, no parcial, sobre lower(nombre) (que al
+    --    desparsearse queda lower((nombre)::text) porque nombre es varchar).
     SELECT to_regclass('tpi.ux_asesores_nombre') IS NOT NULL INTO v_idx;
     IF v_idx THEN
         SELECT (
             i.indisunique
             AND i.indnatts = 1
             AND i.indkey[0] = 0
-            AND pg_get_expr(i.indexprs, i.indrelid) ~ '^lower\(.*nombre.*\)$'
+            AND pg_get_expr(i.indexprs, i.indrelid) = 'lower((nombre)::text)'
+            AND i.indpred IS NULL
+            AND c.relam = (SELECT oid FROM pg_am WHERE amname = 'btree')
         ) INTO v_idx_ok
         FROM pg_index i
+        JOIN pg_class c ON c.oid = i.indexrelid
         WHERE i.indexrelid = 'tpi.ux_asesores_nombre'::regclass;
 
-        IF NOT v_idx_ok THEN
+        -- v_idx_ok puede quedar NULL si el nombre existe pero no es un indice
+        -- (por ejemplo una tabla o vista): tambien es "otra definicion".
+        IF v_idx_ok IS DISTINCT FROM true THEN
             RAISE EXCEPTION
                 '015 preflight failed: tpi.ux_asesores_nombre existe con otra definicion';
         END IF;
@@ -68,11 +75,14 @@ BEGIN
     SELECT EXISTS (
         SELECT 1
         FROM pg_index i
+        JOIN pg_class c ON c.oid = i.indexrelid
         WHERE i.indrelid = 'tpi.asesores'::regclass
           AND i.indisunique
           AND i.indnatts = 1
           AND i.indkey[0] = 0
-          AND pg_get_expr(i.indexprs, i.indrelid) ~ '^lower\(.*nombre.*\)$'
+          AND pg_get_expr(i.indexprs, i.indrelid) = 'lower((nombre)::text)'
+          AND i.indpred IS NULL
+          AND c.relam = (SELECT oid FROM pg_am WHERE amname = 'btree')
     ) INTO v_equiv;
     IF v_equiv THEN
         RAISE NOTICE
