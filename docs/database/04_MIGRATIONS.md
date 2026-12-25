@@ -38,6 +38,8 @@ scripts versionados, debe tratarse como drift.
 | `scripts/sql/014_create_embudo_estados.sql` | Agregar a `tpi.leads` el `motivo_perdida` (`VARCHAR(50)`) y su `detalle_perdida` (`TEXT`) opcional con `CHECK` idempotente (`leads_motivo_perdida_chk`: `NULL` o uno de los seis motivos del embudo) y convertir los estados actuales al embudo de 8 estados (`sin_contacto -> asignado`; `ficha_generada -> reunion_realizada`; `no_interesado`, `datos_erroneos`, `no_contactado` y `perdido -> perdido` con sus motivos), auditando cada conversión con accion propia `migracion_embudo_estados`; sin privilegios nuevos (los grants de tabla de `tpi_app` sobre `tpi.leads` cubren las columnas). Repetible e idempotente | `tpi.leads`, `tpi_app` | Versionado; **NO aplicado en AWS RDS DEV en la etapa de desarrollo** (change_class D, Human Gate) | AWS DEV (post-merge, Human Gate) | `scripts/sql/014_drop_embudo_estados.sql` |
 | `scripts/sql/014_drop_embudo_estados.sql` | Revertir la migracion 014: restaura el `estado_lead` desde la auditoria propia (`migracion_embudo_estados`) y elimina el `CHECK` `leads_motivo_perdida_chk`, `motivo_perdida` y `detalle_perdida`; idempotente | `tpi.leads`, `tpi.auditoria` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
 | `scripts/sql/014_preview_embudo_estados.sql` | Vista previa de solo lectura: cuantos leads pasarian a cada estado y con que motivo, para revisar antes de aplicar. Funciona sobre el esquema previo a 014 (sin `motivo_perdida`) y despues de aplicarla (detecta la columna y ajusta la regla `perdido -> perdido`) | `tpi.leads` | Versionado | Cualquier entorno (solo lectura) | - |
+| `scripts/sql/015_create_asesores_nombre_unico.sql` | Crear el indice unico `ux_asesores_nombre` sobre `lower(nombre)` de `tpi.asesores` (impide asesores con nombre repetido sin distinguir mayusculas). Repetible e idempotente: si ya existe no hace nada; si existe otro indice unico equivalente con distinto nombre no crea un duplicado; aborta sin cambios si hay nombres repetidos o si `ux_asesores_nombre` existe con otra definicion | `tpi.asesores` | Versionado; **NO aplicado en AWS RDS DEV en la etapa de desarrollo** (change_class D, Human Gate) | AWS DEV (post-merge, Human Gate) | `scripts/sql/015_drop_asesores_nombre_unico.sql` |
+| `scripts/sql/015_drop_asesores_nombre_unico.sql` | Revertir la migracion 015: elimina solo `tpi.ux_asesores_nombre` y advierte que en DEV existia antes de la 015; idempotente | `tpi.asesores` | Versionado | AWS DEV (solo tras evaluar el rollback) | Re-aplicar el forward |
 | `scripts/sql/dev/002_enable_test_cleanup.sql` | Conceder DELETE solo para limpieza controlada en DEV | `tpi.leads`, `tpi.consentimientos` | Ayuda DEV-only | AWS DEV solamente | `scripts/sql/dev/002_disable_test_cleanup.sql` |
 | `scripts/sql/dev/002_disable_test_cleanup.sql` | Revocar el DELETE DEV-only | Script de habilitacion previo | Ayuda DEV-only | AWS DEV solamente | Revocar DELETE |
 
@@ -435,6 +437,48 @@ Estado de aplicacion:
   unico sin mayusculas, la FK inexistente, el preflight contra doble aplicacion, la reversa con/sin
   filas, la idempotencia de la carga y el contrato de privilegios de `tpi_app`/`PUBLIC`.
 
+## Notas sobre `015`
+
+La migracion `015` versiona el indice unico sobre `lower(nombre)` de `tpi.asesores`
+(`CRM-BD-AMBIENTE-NUEVO-1`). En DEV el indice ya existe con el nombre canonico
+`ux_asesores_nombre`; la migracion lo reproduce para una base nueva (por ejemplo
+produccion) con ese mismo nombre, de forma repetible e idempotente.
+
+Contrato versionado:
+
+- Indice `ux_asesores_nombre` UNIQUE `btree` sobre `lower(nombre)` de `tpi.asesores`
+  (una sola expresion). Impide dos asesores con el mismo nombre sin distinguir mayusculas.
+- Repetible e idempotente: si `ux_asesores_nombre` ya existe con la definicion esperada no
+  hace nada; si existe otro indice unico equivalente sobre `lower(nombre)` con distinto
+  nombre no crea un duplicado; aborta sin cambios si hay nombres de asesor repetidos sin
+  distinguir mayusculas o si `ux_asesores_nombre` existe con otra definicion.
+- No toca privilegios, filas ni ninguna otra tabla o indice.
+- Preflight (aborta con mensaje claro): falta el esquema `tpi`, falta `tpi.asesores`,
+  `ux_asesores_nombre` existe con otra definicion, o hay nombres de asesor repetidos.
+
+Procedimiento de aplicacion y reversa en AWS DEV (para el humano):
+
+1. Con el migration candidate congelado (SHA exacto de `main`), verificar que `015` esta
+   libre y que no se han reejecutado `005`/`006`.
+2. Preflight (tpi_admin): `psql ... -f scripts/sql/015_create_asesores_nombre_unico.sql`.
+   Aborta si falta el esquema `tpi` o `tpi.asesores`, si `ux_asesores_nombre` existe con
+   otra definicion, o si hay nombres de asesor repetidos.
+3. Postflight: confirmar que `tpi.asesores` tiene el indice unico `ux_asesores_nombre`
+   sobre `lower(nombre)` (y no un duplicado equivalente).
+4. Reversa (solo tras evaluar el rollback conforme al Harness):
+   `psql ... -f scripts/sql/015_drop_asesores_nombre_unico.sql` (idempotente: elimina solo
+   `tpi.ux_asesores_nombre` y advierte que en DEV existia antes de la 015).
+
+Estado de aplicacion:
+
+- **No aplicada en AWS RDS DEV** al cierre de la etapa de desarrollo (en DEV el indice ya
+  existe con ese nombre). La aplicacion en AWS DEV es `change_class D` (db_path) y requiere
+  Human Gate explicito.
+- El forward/rollback se probaron en PostgreSQL local/integracion
+  (`tests/integration/test_asesores_nombre_unico_migration.py`), incluidas la creacion, la
+  repeticion, los nombres repetidos, el equivalente con otro nombre, la definicion distinta
+  y la reversa.
+
 ## Bootstrap vs migracion incremental
 
 `scripts/init_test_database.py` no es una migracion de runtime.
@@ -446,7 +490,10 @@ parcial que los tests necesitan validar.
 `001_create_tpi_app_role.sql` sigue siendo el bootstrap base para ambientes
 nuevos. Versiona el contrato minimo reproducible para H3.3 en ambientes
 futuros, incluyendo `tpi.asesores` read-only, `tpi.asignaciones` read/create
-y `tpi.auditoria` append-only.
+y `tpi.auditoria` append-only. Es repetible y se ejecuta con un administrador
+con `CREATEROLE` y sin superusuario (como `tpi_admin` en RDS): el nombre del
+rol se puede indicar con `psql -v app_role=<nombre>` (por defecto `tpi_app`) y
+los permisos de base se aplican a la base conectada, no a un nombre fijo.
 
 `006_grant_h3_3_assignment_privileges.sql` representa la evolucion
 incremental necesaria para ambientes ya existentes como AWS DEV. Su preflight
