@@ -1,0 +1,76 @@
+schema_version: 1
+task:
+  id: CRM-BD-AMBIENTE-NUEVO-1
+  title: Script 001 ejecutable y repetible, e indice unico de asesores versionado
+  objective: 'Que una base nueva (por ejemplo produccion) se pueda armar con los scripts: que el 001,
+    que crea el usuario de la aplicacion con permisos minimos, corra y se pueda repetir con un administrador
+    sin superusuario, y que el indice que impide asesores con nombre repetido quede en una migracion,
+    con el mismo nombre que ya tiene en DEV.'
+  source:
+    type: story
+    ref: Pedido del humano el 2026-12-24 tras documentar el modelo de datos
+  change_class: D
+  deploy_required: false
+  requires_human_acceptance: false
+  acceptance_criteria:
+  - id: AC-1
+    description: 'El script scripts/sql/001_create_tpi_app_role.sql corre con psql y ON_ERROR_STOP sin
+      errores sobre una base con el esquema tpi y sus tablas base, ejecutado por un administrador con
+      CREATEROLE pero SIN superusuario (como tpi_admin en RDS), tanto si el rol no existe como al ejecutarlo
+      por segunda vez. Hoy falla dos veces (reproducido en PostgreSQL 17): (1) ''syntax error at or near
+      ":"'', porque psql no sustituye :''app_role'' dentro de un bloque DO $$; (2) corregido eso, la segunda
+      ejecucion falla con ''permission denied to alter role'', porque ALTER ROLE nombra NOSUPERUSER y
+      solo un superusuario puede mencionar ese atributo. Si el rol ya existe y es superusuario, el script
+      aborta con un mensaje claro.'
+    verification: automated
+  - id: AC-2
+    description: 'El 001 entrega los mismos permisos que hoy, ni uno mas: USAGE en el esquema tpi; SELECT
+      en los tres catalogos y en asesores; SELECT, INSERT y UPDATE en personas, leads y consentimientos;
+      SELECT e INSERT en asignaciones; INSERT en auditoria; sin DELETE; CONNECT en la base y search_path
+      tpi, public; rol con LOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE y NOINHERIT. Para probarlo sin
+      tocar el rol real, el nombre del rol se puede indicar con psql -v app_role=... (por defecto tpi_app)
+      y los permisos de base se aplican a la base conectada, no a un nombre fijo. Una prueba de integracion
+      lo ejecuta con psql como no superusuario, dos veces, con un rol de prueba, y comprueba la lista
+      exacta; en CI se ejecuta de verdad (no se salta) y nunca modifica el superusuario del servicio de
+      CI, que hoy se llama tpi_app.'
+    verification: automated
+  - id: AC-3
+    description: 'Migracion 015 (scripts/sql/015_create_asesores_nombre_unico.sql y su reversa 015_drop_asesores_nombre_unico.sql):
+      deja un indice unico llamado ux_asesores_nombre sobre lower(nombre) de tpi.asesores. Es repetible:
+      si ya existe (como en DEV) no hace nada, y tampoco crea un duplicado si hay otro indice unico equivalente
+      con distinto nombre. Aborta sin cambios y con un mensaje claro si hay nombres repetidos sin distinguir
+      mayusculas, o si ux_asesores_nombre existe con otra definicion. La reversa elimina solo ese indice
+      y advierte que en DEV existia antes de la 015. Se prueba contra PostgreSQL como las demas migraciones,
+      incluidas la repeticion y los nombres repetidos.'
+    verification: automated
+  - id: AC-4
+    description: scripts/init_test_database.py crea el indice como ux_asesores_nombre (hoy asesores_nombre_lower_uq).
+      docs/database/04_MIGRATIONS.md y 02_PHYSICAL_SCHEMA.md reflejan la 015 y el nombre del indice, y
+      se corrige la forma de uso del 001 donde aparezca. Los comentarios de scripts ya aplicados no se
+      tocan. CHANGELOG.md y docs/BITACORA.md quedan actualizados.
+    verification: automated
+  - id: AC-5
+    description: Suite completa verde con cobertura >= 85 %, ruff, black, mypy y bandit verdes, y sin
+      crecer el BASELINE de tests/unit/test_quality_gates.py.
+    verification: automated
+  constraints:
+  - 'No aplicar SQL en DEV ni en ningun ambiente y no tocar AWS: la tarea solo cambia archivos del repositorio.
+    DEV ya tiene el rol de la aplicacion y el indice.'
+  - 'Repositorio publico: sin claves ni datos personales en scripts, pruebas ni documentacion; las claves
+    que necesiten las pruebas se generan dentro de la prueba.'
+  - Tocar solo scripts/sql/001_*, scripts/sql/015_*, scripts/init_test_database.py, tests/**, docs/**
+    y CHANGELOG.md. No tocar app/**, .github/**, los demas scripts SQL, requirements/** ni pyproject.toml.
+  - Fuera de alcance cualquier otro cambio de permisos, vistas o indices, y el script 006.
+  dependencies: []
+  risk:
+    level: low
+    notes: Solo scripts SQL, pruebas y documentacion. Nada se aplica en DEV; los permisos no cambian.
+  status: closed
+closure:
+  closed_at: '2026-12-25T14:48:17Z'
+  final_state: DONE
+  evidence_dir: evidence/CRM-BD-AMBIENTE-NUEVO-1
+  release:
+    release_sha: d1b879cd99bec996d873699acc3b73e2d0d06b7b
+    pr_number: 238
+  rework_rounds: 1

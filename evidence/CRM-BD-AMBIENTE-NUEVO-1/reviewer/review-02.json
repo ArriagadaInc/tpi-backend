@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-BD-AMBIENTE-NUEVO-1",
+  "created_at": "2026-12-25T14:46:35Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612251444-reviewer-sup651ef3",
+  "reviewed_sha": "95fb5f0e050041fb18c663668c778d42d086ab18",
+  "reviewed_tree": "0d762c0ee810d295944ecd004c636da2af649a5a",
+  "pr_number": 238,
+  "ci": {
+    "status": "PASS",
+    "conclusion": "success",
+    "run_id": 51800448713,
+    "head_sha": "95fb5f0e050041fb18c663668c778d42d086ab18",
+    "jobs": "Tests, Lint & Format, Security Audit, Secret Scan, Docker Build, Release Tooling Validation: pass",
+    "note": "Job Tests: 3239 passed, 17 skipped (solo tests/harness/test_maintenance_scope.py especificos de Windows/msys), cobertura 91.84%. Las 9 pruebas de integracion nuevas (7 de la 015 y 2 del 001 con psql real) aparecen PASSED, no saltadas."
+  },
+  "decision": "APPROVED",
+  "findings": [
+    {
+      "id": "F-1-ronda1",
+      "severity": "info",
+      "file": "scripts/sql/001_create_tpi_app_role.sql:109-121",
+      "summary": "Corregido. El search_path se arma con format('... SET search_path = %I, %I', ..., 'tpi', 'public'), dos identificadores separados. La prueba de integracion exige la entrada exacta search_path=tpi, public en pg_db_role_setting y pasa en CI 51800448713.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-2-ronda1",
+      "severity": "info",
+      "file": "tests/integration/test_bootstrap_role_migration.py:44-56,165-176,207-215",
+      "summary": "Corregido. La prueba compara el conjunto completo de privilegios de tabla (SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER, via has_table_privilege) de cada una de las 9 tablas con la lista exacta de AC-2. Cualquier permiso de mas o de menos la hace fallar.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-3-ronda1",
+      "severity": "info",
+      "file": "scripts/sql/015_create_asesores_nombre_unico.sql:52-71,77-89",
+      "summary": "Corregido. Se compara la expresion exacta lower((nombre)::text) y se exigen indpred IS NULL y relam btree. v_idx_ok NULL (el nombre existe pero no es un indice) aborta como 'otra definicion'. Lo cubre test_forward_aborta_si_ux_asesores_nombre_no_es_indice.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-5",
+      "severity": "info",
+      "file": "tests/integration/test_bootstrap_role_migration.py",
+      "summary": "La integracion ejercita el 001 siempre con -v app_role=<rol de prueba>. El valor por defecto tpi_app (\\if :{?app_role} / \\set app_role tpi_app) solo tiene una comprobacion estatica, lo cual es correcto: ejecutarlo en CI modificaria el superusuario del servicio, que AC-2 prohibe.",
+      "required_action": "Ninguna."
+    },
+    {
+      "id": "F-6",
+      "severity": "info",
+      "file": "docs/AWS_RDS_CONNECTION.md:286-287",
+      "summary": "Menciona el 001 solo como paso generico ('Create or update the tpi_app role ... with scripts/sql/001_create_tpi_app_role.sql'), sin una forma de uso concreta que haya quedado incorrecta. La forma de uso canonica esta en la cabecera del script y en docs/database/04_MIGRATIONS.md, ambas actualizadas.",
+      "required_action": "Ninguna."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: scripts/sql/001_create_tpi_app_role.sql:28-37 (\\if :{?app_role} y set_config/current_setting: no hay :'app_role' dentro de DO $$), :56-61 (ALTER ROLE sin NOSUPERUSER), :49-54 (aborta con mensaje 'ya existe y es superusuario'); tests/integration/test_bootstrap_role_migration.py::test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos (dos corridas psql con ON_ERROR_STOP=1 como rol CREATEROLE NOSUPERUSER, dueno de la base, returncode 0) y ::test_script_001_aborta_si_el_rol_ya_existe_y_es_superusuario, PASSED en CI 51800448713",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: scripts/sql/001_create_tpi_app_role.sql:44-47 (CREATE ROLE LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT), :69-80 (CONNECT en current_database()), :82 USAGE tpi, :84-106 GRANTs exactos sin DELETE, :109-121 search_path = tpi, public como dos identificadores; tests/integration/test_bootstrap_role_migration.py:189-235 (atributos, CONNECT, USAGE, conjunto exacto de privilegios por tabla, entrada exacta 'search_path=tpi, public', atributos del superusuario de CI sin cambios), PASSED en CI (no saltada)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-3: scripts/sql/015_create_asesores_nombre_unico.sql (BEGIN/COMMIT; preflight de esquema y tabla; idempotente si ux_asesores_nombre tiene la definicion exacta; no duplica si hay un equivalente; aborta si hay repetidos o si existe con otra definicion o sin ser indice) y 015_drop_asesores_nombre_unico.sql (DROP solo de tpi.ux_asesores_nombre, idempotente, con WARNING de DEV); tests/integration/test_asesores_nombre_unico_migration.py, 7 pruebas PASSED en CI (crea, repite, repetidos, equivalente, otra definicion, no es indice, reversa)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: scripts/init_test_database.py:105 (CREATE UNIQUE INDEX IF NOT EXISTS ux_asesores_nombre); docs/database/04_MIGRATIONS.md (inventario 015 y 015_drop, seccion 'Notas sobre 015', uso del 001 con -v app_role y base conectada en :490-496); docs/database/02_PHYSICAL_SCHEMA.md:95,106,558 (ux_asesores_nombre); CHANGELOG.md y docs/BITACORA.md con entrada nueva; los scripts SQL ya aplicados (p. ej. 013) no se tocan (git diff --stat)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: CI 51800448713 sobre 95fb5f0: Tests (3239 passed, cobertura 91.84% >= 85%), Lint & Format (ruff, black, mypy), Security Audit (bandit, pip-audit), Secret Scan, Docker Build y Release Tooling Validation en verde; tests/unit/test_quality_gates.py sin cambios, asi que el BASELINE no crece",
+      "result": "PASS"
+    },
+    {
+      "name": "Alcance: git diff --stat origin/main...95fb5f0 cambia 12 archivos, todos dentro de scripts/sql/001_*, scripts/sql/015_*, scripts/init_test_database.py, tests/**, docs/** y CHANGELOG.md; no toca app/**, .github/**, requirements/**, pyproject.toml ni otros scripts SQL",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad: el repositorio no tiene claves; las de prueba se generan con secrets.token_hex y viajan por PGPASSWORD sin imprimirse; los identificadores van por %I (sin inyeccion); no se aplica SQL en DEV ni se toca AWS",
+      "result": "PASS"
+    },
+    {
+      "name": "Casos borde: repetir el 001 (segunda corrida idempotente), rol existente superusuario (aborta), 015 repetida (no-op), indice equivalente con otro nombre (no duplica), nombre ocupado por otra definicion o por una tabla (aborta), nombres repetidos (aborta sin cambios, transaccional), reversa sin indice (no-op)",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Clase D: tras el merge la aplicacion de la 015 o del 001 en un ambiente real es manual y requiere Human Gate; la tarea no aplica nada en DEV.",
+    "El 001 requiere PostgreSQL 16 o superior para que un administrador con CREATEROLE sin superusuario pueda alterar el rol que creo (ADMIN implicito). Asi esta probado en CI y asi se reprodujo en PostgreSQL 17."
+  ]
+}

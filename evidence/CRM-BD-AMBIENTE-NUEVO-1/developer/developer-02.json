@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-BD-AMBIENTE-NUEVO-1",
+  "created_at": "2026-12-25T14:42:58Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612251424-developer-sup1ff5e9",
+  "head_sha": "95fb5f0e050041fb18c663668c778d42d086ab18",
+  "branch": "harness/CRM-BD-AMBIENTE-NUEVO-1-sql-001-015",
+  "pr_number": 238,
+  "change_class": "D",
+  "tests": {
+    "command": "Rework ronda 1 (corrige hallazgos F-1..F-3). Local (worktree, Windows, sin PostgreSQL): python -m pytest tests/unit/test_bootstrap_role_migration_scripts.py --no-cov -q -> 6 passed; ruff check y black --check sobre los 3 archivos Python modificados PASS. Los tests de integracion (test_bootstrap_role_migration.py con psql real y test_asesores_nombre_unico_migration.py) requieren PostgreSQL y corren en CI. CI PR #238 sobre 95fb5f0: Tests PASS, Lint & Format PASS, Security Audit PASS, Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS (CI: success).",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "Sin cambios en esta ronda: el 001 ya corria dos veces sin errores con psql y ON_ERROR_STOP como administrador con CREATEROLE y sin superusuario, y abortaba si el rol ya existe y es superusuario. Se mantiene verificado por tests/integration/test_bootstrap_role_migration.py::test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos y test_script_001_aborta_si_el_rol_ya_existe_y_es_superusuario (verdes en CI sobre 95fb5f0)."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "Corregido el search_path (F-1): el 001 usaba format(... SET search_path = %L, 'tpi, public'), que generaba SET search_path = 'tpi, public' (un unico identificador inexistente). Ahora usa SET search_path = %I, %I con 'tpi' y 'public' por separado, resultando en search_path = tpi, public. La prueba de integracion restaura la comprobacion exacta (entrada == 'search_path=tpi, public' en pg_db_role_setting) y compara el conjunto COMPLETO de privilegios de tabla del rol contra la lista esperada de AC-2 (has_table_privilege sobre SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER por cada tabla: SELECT en los 3 catalogos y asesores; SELECT, INSERT, UPDATE en personas/leads/consentimientos; SELECT, INSERT en asignaciones; INSERT en auditoria; nada mas). Cualquier privilegio de mas o de menos hace fallar la prueba (F-2). Se mantiene la verificacion de CONNECT en la base conectada, USAGE en tpi, atributos LOGIN/NOSUPERUSER/NOCREATEDB/NOCREATEROLE/NOINHERIT y que no se modifica el superusuario de CI."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Endurecida la deteccion del 015 (F-3): la definicion esperada de ux_asesores_nombre ahora se compara con la expresion exacta pg_get_expr = 'lower((nombre)::text)', exige indice no parcial (indpred IS NULL) y btree (relam), y un nombre existente que no sea indice (v_idx_ok NULL) se trata como 'otra definicion' (antes terminaba sin avisar). La deteccion del indice unico equivalente con otro nombre usa el mismo criterio exacto. Se agrega tests/integration/test_asesores_nombre_unico_migration.py::test_forward_aborta_si_ux_asesores_nombre_no_es_indice. Siguen cubiertos: creacion, repeticion idempotente, nombres repetidos, equivalente con otro nombre, definicion distinta y reversa (6 pruebas, verdes en CI)."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "Sin cambios en esta ronda: scripts/init_test_database.py crea el indice como ux_asesores_nombre, docs/database/04_MIGRATIONS.md y 02_PHYSICAL_SCHEMA.md reflejan la 015 y el nombre del indice, la forma de uso del 001 esta corregida, y CHANGELOG.md y docs/BITACORA.md estan actualizados. El cambio de esta ronda no altera el comportamiento documentado (search_path sigue siendo tpi, public; el indice sigue siendo ux_asesores_nombre sobre lower(nombre))."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "CI del PR #238 sobre 95fb5f0 verde: Tests PASS (cobertura >= 85%, gate de CI), Lint & Format PASS (ruff + black + mypy), Security Audit PASS (pip-audit + bandit), Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS. No se toca app/**, asi que el BASELINE de tests/unit/test_quality_gates.py no crece."
+    }
+  ],
+  "files_changed": [
+    "scripts/sql/001_create_tpi_app_role.sql (modificado: ejecutable, repetible y search_path con dos identificadores)",
+    "scripts/sql/015_create_asesores_nombre_unico.sql (nuevo, forward; deteccion exacta de la definicion)",
+    "scripts/sql/015_drop_asesores_nombre_unico.sql (nuevo, reversa)",
+    "scripts/init_test_database.py (indice ux_asesores_nombre)",
+    "tests/unit/test_bootstrap_role_migration_scripts.py (contrato estatico de 001, actualizado para el search_path corregido)",
+    "tests/unit/test_asesores_nombre_unico_migration_scripts.py (contrato estatico de 015)",
+    "tests/integration/test_bootstrap_role_migration.py (psql real como no superusuario; lista exacta de privilegios)",
+    "tests/integration/test_asesores_nombre_unico_migration.py (forward/reversa de 015; caso 'no es indice')",
+    "docs/database/02_PHYSICAL_SCHEMA.md",
+    "docs/database/04_MIGRATIONS.md",
+    "docs/BITACORA.md",
+    "CHANGELOG.md"
+  ],
+  "assumptions": [
+    "Clase D: no se aplica SQL en DEV ni en ningun ambiente y no se toca AWS (deploy_required: false); tras el merge la transicion obligatoria es merged_non_fast_path hacia BLOCKED_HUMAN.",
+    "No se modifica app/**, .github/**, requirements/**, pyproject.toml ni otros scripts SQL (solo 001_*, 015_* e init_test_database.py).",
+    "En DEV el indice unico sobre lower(nombre) ya existe con el nombre ux_asesores_nombre; la 015 lo reproduce para ambientes nuevos y es idempotente.",
+    "Los comentarios de scripts ya aplicados (p. ej. 013) no se tocan aunque mencionen el nombre historico asesores_nombre_lower_uq.",
+    "Las claves de prueba se generan dentro de la prueba con secrets.token_hex y se pasan a psql por PGPASSWORD; nunca se imprimen ni se guardan.",
+    "El test del 001 crea una base de datos dedicada (tpi_role_test_001) de la que el rol administrador de prueba es dueno, replicando a tpi_admin en RDS; la base se elimina al terminar.",
+    "La expresion desparseada de lower(nombre) es lower((nombre)::text) porque tpi.asesores.nombre es VARCHAR(150); confirmado contra la definicion de init_test_database.py y el patron ya validado en el resto del repositorio."
+  ],
+  "migrations_included": true
+}
