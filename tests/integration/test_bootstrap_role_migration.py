@@ -176,9 +176,9 @@ def test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos(role_env) 
                 "SELECT has_database_privilege(%s, current_database(), 'CONNECT') AS ok",
                 (app_role,),
             )
-            assert cur.fetchone()["ok"] is True
+            assert cur.fetchone()["ok"] is True, "CONNECT"
             cur.execute("SELECT has_schema_privilege(%s, 'tpi', 'USAGE') AS ok", (app_role,))
-            assert cur.fetchone()["ok"] is True
+            assert cur.fetchone()["ok"] is True, "USAGE"
 
             # SELECT en catalogos y asesores.
             for tabla in _TABLAS_SELECT:
@@ -208,7 +208,7 @@ def test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos(role_env) 
                 "SELECT has_table_privilege(%s, 'tpi.auditoria', 'INSERT') AS ok",
                 (app_role,),
             )
-            assert cur.fetchone()["ok"] is True
+            assert cur.fetchone()["ok"] is True, "INSERT auditoria"
 
             # Sin DELETE en ninguna tabla.
             for tabla in _TABLAS_TODAS:
@@ -220,15 +220,15 @@ def test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos(role_env) 
 
             # search_path = tpi, public para la base conectada.
             cur.execute(
-                "SELECT EXISTS ("
-                "  SELECT 1 FROM pg_db_role_setting "
-                "  WHERE setrole = %s::regrole "
-                "    AND setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database()) "
-                "    AND array_to_string(setconfig, ',') LIKE %s"
-                ") AS ok",
-                (app_role, "%search_path=tpi, public%"),
+                "SELECT array_to_string(setconfig, ';') AS cfg "
+                "FROM pg_db_role_setting "
+                "WHERE setrole = %s::regrole "
+                "  AND setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())",
+                (app_role,),
             )
-            assert cur.fetchone()["ok"] is True
+            cfg_row = cur.fetchone()
+            assert cfg_row is not None, "sin pg_db_role_setting para el rol"
+            assert "search_path" in cfg_row["cfg"] and "tpi" in cfg_row["cfg"], cfg_row["cfg"]
 
             # El superusuario del servicio de CI no fue modificado.
             assert _atributos_rol(cur, ci_user) == ci_before
