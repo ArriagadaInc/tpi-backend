@@ -5,8 +5,11 @@ con CREATEROLE y sin superusuario, dos veces, con un rol de prueba, y comprueba 
 exacta de privilegios y atributos. Tambien verifica que aborta si el rol ya existe y es
 superusuario, y que nunca modifica el superusuario del servicio de CI (tpi_app).
 
-Las claves de prueba se generan dentro de la prueba (``secrets.token_hex``) y se pasan a
-psql por ``PGPASSWORD``; nunca se imprimen ni se guardan.
+Para replicar a ``tpi_admin`` en RDS (dueno de la base y con CREATEROLE, sin superusuario),
+la prueba crea una base de datos dedicada de la que el rol administrador de prueba es dueno,
+y ahi crea el esquema minimo que el script 001 referencia. Las claves de prueba se generan
+dentro de la prueba (``secrets.token_hex``) y se pasan a psql por ``PGPASSWORD``; nunca se
+imprimen ni se guardan.
 """
 
 from __future__ import annotations
@@ -17,12 +20,13 @@ import shutil
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from psycopg import connect
+from psycopg.rows import dict_row
 
 from app.config import get_settings
-from app.database.connection import get_db_connection
 from app.database.healthcheck import full_health_check
 
 pytestmark = pytest.mark.integration
@@ -33,10 +37,24 @@ _FORWARD_SQL = _REPO_ROOT / "scripts" / "sql" / "001_create_tpi_app_role.sql"
 _ADMIN_ROLE = "tpi_admin_test_001"
 _APP_ROLE = "tpi_app_test_001"
 _SUPER_ROLE = "tpi_super_test_001"
+_DB_NAME = "tpi_role_test_001"
 
 _TABLAS_SELECT = ("catalogo_afp", "catalogo_genero", "catalogo_estado_civil", "asesores")
 _TABLAS_SELECT_INSERT_UPDATE = ("personas", "leads", "consentimientos")
 _TABLAS_TODAS = _TABLAS_SELECT + _TABLAS_SELECT_INSERT_UPDATE + ("asignaciones", "auditoria")
+
+_SCHEMA_MINIMO = """
+CREATE SCHEMA IF NOT EXISTS tpi;
+CREATE TABLE IF NOT EXISTS tpi.catalogo_afp (id integer);
+CREATE TABLE IF NOT EXISTS tpi.catalogo_genero (id integer);
+CREATE TABLE IF NOT EXISTS tpi.catalogo_estado_civil (id integer);
+CREATE TABLE IF NOT EXISTS tpi.asesores (id integer);
+CREATE TABLE IF NOT EXISTS tpi.personas (id integer);
+CREATE TABLE IF NOT EXISTS tpi.leads (id integer);
+CREATE TABLE IF NOT EXISTS tpi.consentimientos (id integer);
+CREATE TABLE IF NOT EXISTS tpi.asignaciones (id integer);
+CREATE TABLE IF NOT EXISTS tpi.auditoria (id integer);
+"""
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -52,37 +70,41 @@ def _psql_bin() -> str:
     return psql
 
 
+def _admin_connect(admin_role: str, admin_password: str) -> Any:
+    cfg = get_settings().database_config
+    return connect(
+        host=cfg.host,
+        port=cfg.port,
+        dbname=_DB_NAME,
+        user=admin_role,
+        password=admin_password,
+        autocommit=True,
+        row_factory=dict_row,
+    )
+
+
 @pytest.fixture(scope="module")
-def roles() -> Iterator[tuple[str, str, str]]:
-    """Crea el rol administrador de prueba y devuelve (admin_role, admin_password, app_role)."""
+def role_env() -> Iterator[tuple[str, str, str, str]]:
+    """Crea la base dedicada y el rol administrador; devuelve (admin_role, admin_password, app_role, db_name)."""
     admin_password = secrets.token_hex(16)
 
     with connect(get_settings().get_database_url(), autocommit=True) as conn:
+        conn.execute(f"DROP DATABASE IF EXISTS {_DB_NAME} WITH (FORCE)")
         conn.execute(f"DROP ROLE IF EXISTS {_SUPER_ROLE}")
         conn.execute(f"DROP ROLE IF EXISTS {_APP_ROLE}")
         conn.execute(f"DROP ROLE IF EXISTS {_ADMIN_ROLE}")
-
         conn.execute(
             f"CREATE ROLE {_ADMIN_ROLE} LOGIN CREATEROLE NOSUPERUSER PASSWORD '{admin_password}'"
         )
-        # El administrador de prueba replica a tpi_admin en RDS: dueño efectivo de la base
-        # (para GRANT CONNECT) y con GRANT OPTION sobre el esquema y las tablas.
-        conn.execute(f"GRANT pg_database_owner TO {_ADMIN_ROLE}")
-        conn.execute(f"GRANT USAGE ON SCHEMA tpi TO {_ADMIN_ROLE} WITH GRANT OPTION")
-        conn.execute(
-            f"GRANT SELECT ON tpi.catalogo_afp, tpi.catalogo_genero, "
-            f"tpi.catalogo_estado_civil, tpi.asesores TO {_ADMIN_ROLE} WITH GRANT OPTION"
-        )
-        conn.execute(
-            f"GRANT SELECT, INSERT, UPDATE ON tpi.personas, tpi.leads, tpi.consentimientos "
-            f"TO {_ADMIN_ROLE} WITH GRANT OPTION"
-        )
-        conn.execute(f"GRANT SELECT, INSERT ON tpi.asignaciones TO {_ADMIN_ROLE} WITH GRANT OPTION")
-        conn.execute(f"GRANT INSERT ON tpi.auditoria TO {_ADMIN_ROLE} WITH GRANT OPTION")
+        conn.execute(f"CREATE DATABASE {_DB_NAME} OWNER {_ADMIN_ROLE}")
 
-    yield (_ADMIN_ROLE, admin_password, _APP_ROLE)
+    with _admin_connect(_ADMIN_ROLE, admin_password) as conn:
+        conn.execute(_SCHEMA_MINIMO)
+
+    yield (_ADMIN_ROLE, admin_password, _APP_ROLE, _DB_NAME)
 
     with connect(get_settings().get_database_url(), autocommit=True) as conn:
+        conn.execute(f"DROP DATABASE IF EXISTS {_DB_NAME} WITH (FORCE)")
         conn.execute(f"DROP ROLE IF EXISTS {_SUPER_ROLE}")
         conn.execute(f"DROP ROLE IF EXISTS {_APP_ROLE}")
         conn.execute(f"DROP ROLE IF EXISTS {_ADMIN_ROLE}")
@@ -101,7 +123,7 @@ def _run_script(
         "-U",
         admin_role,
         "-d",
-        cfg.database,
+        _DB_NAME,
         "-v",
         "ON_ERROR_STOP=1",
         "-v",
@@ -130,11 +152,11 @@ def _atributos_rol(cur, rolname: str) -> tuple[bool, bool, bool, bool, bool]:
     )
 
 
-def test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos(roles) -> None:
-    admin_role, admin_password, app_role = roles
+def test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos(role_env) -> None:
+    admin_role, admin_password, app_role, _db_name = role_env
     ci_user = get_settings().database_config.user
 
-    with get_db_connection(operation="integration.001.before") as conn:
+    with _admin_connect(admin_role, admin_password) as conn:
         with conn.cursor() as cur:
             ci_before = _atributos_rol(cur, ci_user)
 
@@ -144,7 +166,7 @@ def test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos(roles) -> 
     segunda = _run_script(admin_role, admin_password, app_role)
     assert segunda.returncode == 0, segunda.stderr
 
-    with get_db_connection(operation="integration.001.verify") as conn:
+    with _admin_connect(admin_role, admin_password) as conn:
         with conn.cursor() as cur:
             # Atributos del rol de aplicacion.
             assert _atributos_rol(cur, app_role) == (False, False, False, False, True)
@@ -210,11 +232,10 @@ def test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos(roles) -> 
 
             # El superusuario del servicio de CI no fue modificado.
             assert _atributos_rol(cur, ci_user) == ci_before
-        conn.commit()
 
 
-def test_script_001_aborta_si_el_rol_ya_existe_y_es_superusuario(roles) -> None:
-    admin_role, admin_password, _app_role = roles
+def test_script_001_aborta_si_el_rol_ya_existe_y_es_superusuario(role_env) -> None:
+    admin_role, admin_password, _app_role, _db_name = role_env
     super_password = secrets.token_hex(16)
 
     with connect(get_settings().get_database_url(), autocommit=True) as conn:
