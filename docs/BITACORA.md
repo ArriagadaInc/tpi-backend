@@ -23,6 +23,13 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
 
+### 2026-12-25 - Harness: tarea CRM-BD-AMBIENTE-NUEVO-1 cerrada (DONE)
+
+- Titulo: Script 001 ejecutable y repetible, e indice unico de asesores versionado
+- Evidencia: `evidence/CRM-BD-AMBIENTE-NUEVO-1/` y `tasks/completed/CRM-BD-AMBIENTE-NUEVO-1.yaml`.
+- release_sha: `d1b879cd99bec996d873699acc3b73e2d0d06b7b`
+- pr_number: `238`
+
 ### 2026-12-25 - CRM-BD-AMBIENTE-NUEVO-1: script 001 ejecutable y repetible, e indice unico de asesores versionado (en desarrollo)
 
 - Qué se hizo: (1) corregir `scripts/sql/001_create_tpi_app_role.sql` para que corra con `psql` y

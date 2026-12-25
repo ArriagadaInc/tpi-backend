@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kind": "developer",
+  "task_id": "CRM-BD-AMBIENTE-NUEVO-1",
+  "created_at": "2026-12-25T14:20:27Z",
+  "role": "developer",
+  "runtime": "other",
+  "session_id": "other-202612251313-developer-sup3fd8a1",
+  "head_sha": "d9be6aab67f08c80e2c6778b7886aa89b75860ea",
+  "branch": "harness/CRM-BD-AMBIENTE-NUEVO-1-sql-001-015",
+  "pr_number": 238,
+  "change_class": "D",
+  "tests": {
+    "command": "Local (worktree, Windows, sin PostgreSQL): python -m pytest tests/unit/test_bootstrap_role_migration_scripts.py tests/unit/test_asesores_nombre_unico_migration_scripts.py --no-cov -q -> 11 passed. ruff check (archivos nuevos) PASS; black --check (archivos nuevos) PASS. Los tests de integracion (test_bootstrap_role_migration.py, que ejecuta psql real; test_asesores_nombre_unico_migration.py) requieren PostgreSQL y corren en CI. CI PR #238 (ubuntu, Python 3.12, servicio postgres:15) sobre d9be6aa: Tests PASS (3237 passed / 17 skipped, pytest tests/ --cov=app --cov-fail-under=85, cobertura 91.84%), Lint & Format PASS (ruff + black + mypy), Security Audit PASS (pip-audit + bandit), Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS.",
+    "result": "PASS"
+  },
+  "quality_gates": {
+    "ruff": "PASS",
+    "black": "PASS",
+    "mypy": "PASS",
+    "pytest_coverage": "PASS",
+    "bandit": "PASS",
+    "pip_audit": "PASS",
+    "docker_build": "PASS",
+    "ci": "PASS"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "status": "met",
+      "evidence": "scripts/sql/001_create_tpi_app_role.sql corregido y probado con psql real como administrador con CREATEROLE y sin superusuario (replicado en la prueba con una base dedicada de la que el rol administrador de prueba es dueno, mas un rol con CREATEROLE/NOSUPERUSER), dos veces, con ON_ERROR_STOP=1, sin errores. El primer fallo (syntax error por :'app_role' dentro de un bloque DO $$) se resuelve pasando el nombre por set_config/current_setting; el segundo (permission denied to alter role por NOSUPERUSER en la segunda ejecucion) se resuelve quitando NOSUPERUSER del ALTER ROLE (solo el CREATE ROLE lo conserva). Si el rol ya existe y es superusuario, el script aborta con '001 preflight failed: el rol ... superusuario'. Verificado por tests/integration/test_bootstrap_role_migration.py::test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos y test_script_001_aborta_si_el_rol_ya_existe_y_es_superusuario."
+    },
+    {
+      "id": "AC-2",
+      "status": "met",
+      "evidence": "El 001 entrega los mismos permisos que hoy, ni uno mas: USAGE en tpi; SELECT en catalogo_afp, catalogo_genero, catalogo_estado_civil y asesores; SELECT, INSERT, UPDATE en personas, leads y consentimientos; SELECT, INSERT en asignaciones; INSERT en auditoria; sin DELETE; CONNECT en la base conectada (current_database(), no un nombre fijo) y search_path = tpi, public. El nombre del rol se puede indicar con psql -v app_role=... (por defecto tpi_app). La prueba de integracion comprueba la lista exacta (has_table_privilege por tabla y privilegio, has_schema_privilege, has_database_privilege, atributos del rol LOGIN/NOSUPERUSER/NOCREATEDB/NOCREATEROLE/NOINHERIT y search_path en pg_db_role_setting) y verifica que no se modifica el superusuario del servicio de CI (tpi_app). Verificado por tests/integration/test_bootstrap_role_migration.py y el contrato estatico tests/unit/test_bootstrap_role_migration_scripts.py."
+    },
+    {
+      "id": "AC-3",
+      "status": "met",
+      "evidence": "Migracion 015 (scripts/sql/015_create_asesores_nombre_unico.sql y 015_drop_asesores_nombre_unico.sql): crea el indice unico ux_asesores_nombre sobre lower(nombre) de tpi.asesores. Repetible e idempotente: si ya existe no hace nada; si existe otro indice unico equivalente con distinto nombre no crea un duplicado; aborta sin cambios si hay nombres repetidos sin distinguir mayusculas o si ux_asesores_nombre existe con otra definicion. La reversa elimina solo ese indice y advierte que en DEV existia antes de la 015. Probado contra PostgreSQL como las demas migraciones (creacion, repeticion, nombres repetidos, equivalente con otro nombre, definicion distinta y reversa) en tests/integration/test_asesores_nombre_unico_migration.py."
+    },
+    {
+      "id": "AC-4",
+      "status": "met",
+      "evidence": "scripts/init_test_database.py crea el indice como ux_asesores_nombre (antes asesores_nombre_lower_uq). docs/database/04_MIGRATIONS.md (inventario + notas sobre 015 + forma de uso actualizada del 001) y docs/database/02_PHYSICAL_SCHEMA.md (nombre del indice en tpi.asesores y referencia en tpi.usuarios) reflejan la 015 y el nombre del indice. Se corrige la forma de uso del 001 en su comentario de cabecera y en 04_MIGRATIONS.md. Los comentarios de scripts ya aplicados no se tocan. CHANGELOG.md y docs/BITACORA.md actualizados."
+    },
+    {
+      "id": "AC-5",
+      "status": "met",
+      "evidence": "CI del PR #238 verde: Tests PASS con cobertura 91.84% (>= 85%), Lint & Format PASS (ruff + black + mypy), Security Audit PASS (pip-audit + bandit), Secret Scan PASS, Docker Build PASS, Release Tooling Validation PASS. No se toca app/**, asi que el BASELINE de tests/unit/test_quality_gates.py no crece."
+    }
+  ],
+  "files_changed": [
+    "scripts/sql/001_create_tpi_app_role.sql (modificado: ejecutable y repetible)",
+    "scripts/sql/015_create_asesores_nombre_unico.sql (nuevo, forward)",
+    "scripts/sql/015_drop_asesores_nombre_unico.sql (nuevo, reversa)",
+    "scripts/init_test_database.py (indice ux_asesores_nombre)",
+    "tests/unit/test_bootstrap_role_migration_scripts.py (nuevo, contrato estatico de 001)",
+    "tests/unit/test_asesores_nombre_unico_migration_scripts.py (nuevo, contrato estatico de 015)",
+    "tests/integration/test_bootstrap_role_migration.py (nuevo, psql real como no superusuario)",
+    "tests/integration/test_asesores_nombre_unico_migration.py (nuevo, forward/reversa de 015)",
+    "docs/database/02_PHYSICAL_SCHEMA.md",
+    "docs/database/04_MIGRATIONS.md",
+    "docs/BITACORA.md",
+    "CHANGELOG.md"
+  ],
+  "assumptions": [
+    "Clase D: no se aplica SQL en DEV ni en ningun ambiente y no se toca AWS (deploy_required: false); tras el merge la transicion obligatoria es merged_non_fast_path hacia BLOCKED_HUMAN.",
+    "No se modifica app/**, .github/**, requirements/**, pyproject.toml ni otros scripts SQL (solo 001_*, 015_* e init_test_database.py).",
+    "En DEV el indice unico sobre lower(nombre) ya existe con el nombre ux_asesores_nombre; la 015 lo reproduce para ambientes nuevos y es idempotente.",
+    "Los comentarios de scripts ya aplicados (p. ej. 013) no se tocan aunque mencionen el nombre historico asesores_nombre_lower_uq.",
+    "Las claves de prueba se generan dentro de la prueba con secrets.token_hex y se pasan a psql por PGPASSWORD; nunca se imprimen ni se guardan.",
+    "El test del 001 crea una base de datos dedicada (tpi_role_test_001) de la que el rol administrador de prueba es dueno, replicando a tpi_admin en RDS; la base se elimina al terminar."
+  ],
+  "migrations_included": true
+}

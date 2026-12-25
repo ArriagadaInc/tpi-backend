@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "merge",
+  "task_id": "CRM-BD-AMBIENTE-NUEVO-1",
+  "created_at": "2026-12-25T14:48:01Z",
+  "role": "deployer",
+  "runtime": "other",
+  "session_id": "other-202612251447-deployer-sup6aa3be",
+  "pr_number": 238,
+  "reviewed_sha": "95fb5f0e050041fb18c663668c778d42d086ab18",
+  "reviewed_tree": "0d762c0ee810d295944ecd004c636da2af649a5a",
+  "release_sha": "d1b879cd99bec996d873699acc3b73e2d0d06b7b",
+  "release_tree": "0d762c0ee810d295944ecd004c636da2af649a5a",
+  "main_parent_sha": "1642345e4aaa8a39c6c67d65f324038a3eda6f16",
+  "method": "squash",
+  "match_head_commit_used": true
+}

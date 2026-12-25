@@ -13,151 +13,19 @@
     "deployer": null
   },
   "worktrees": [],
-  "updated_at": "2026-12-23T21:56:07Z",
+  "updated_at": "2026-12-25T14:48:22Z",
   "last_transition": {
-    "at": "2026-12-23T21:56:07Z",
+    "at": "2026-12-25T14:48:22Z",
     "transition": "close",
     "event": "close",
     "from": "DONE",
     "to": "IDLE",
     "actor": "system",
     "runtime": "other",
-    "session_id": "other-202612232153-deployer-supf2e4d9",
+    "session_id": "other-202612251447-deployer-sup6aa3be",
     "evidence": null
   },
   "history": [
-    {
-      "at": "2026-12-23T16:05:05Z",
-      "transition": "candidate_ready",
-      "event": "candidate_ready",
-      "from": "PREPARING_DEPLOYMENT",
-      "to": "CANDIDATE_REVIEW",
-      "actor": "deployer",
-      "runtime": "other",
-      "session_id": "other-202612231549-deployer-sup02ee1d",
-      "evidence": "evidence/CRM-ASISTENTE-MCP-4-ENLACES/deployment/candidate-01.json"
-    },
-    {
-      "at": "2026-12-23T16:10:08Z",
-      "transition": "candidate_approve",
-      "event": "candidate_approve",
-      "from": "CANDIDATE_REVIEW",
-      "to": "WAITING_HUMAN_APPROVAL",
-      "actor": "reviewer",
-      "runtime": "other",
-      "session_id": "other-202612231605-reviewer-supcf7539",
-      "evidence": "evidence/CRM-ASISTENTE-MCP-4-ENLACES/reviewer/candidate_review-01.json"
-    },
-    {
-      "at": "2026-12-23T16:11:46Z",
-      "transition": "human_approve",
-      "event": "human_approve",
-      "from": "WAITING_HUMAN_APPROVAL",
-      "to": "DEPLOYING",
-      "actor": "human",
-      "runtime": null,
-      "session_id": null,
-      "evidence": "evidence/CRM-ASISTENTE-MCP-4-ENLACES/approvals/approval-01.json"
-    },
-    {
-      "at": "2026-12-23T16:17:48Z",
-      "transition": "deploy_succeeded",
-      "event": "deploy_succeeded",
-      "from": "DEPLOYING",
-      "to": "VERIFYING",
-      "actor": "deployer",
-      "runtime": "other",
-      "session_id": "other-202612231612-deployer-sup57391f",
-      "evidence": "evidence/CRM-ASISTENTE-MCP-4-ENLACES/deployment/deployment-01.json"
-    },
-    {
-      "at": "2026-12-23T16:33:03Z",
-      "transition": "verified",
-      "event": "verified",
-      "from": "VERIFYING",
-      "to": "DONE",
-      "actor": "deployer",
-      "runtime": "other",
-      "session_id": "other-202612231631-deployer-supf14b9b",
-      "evidence": "evidence/CRM-ASISTENTE-MCP-4-ENLACES/deployment/verification-02.json"
-    },
-    {
-      "at": "2026-12-23T16:33:07Z",
-      "transition": "close",
-      "event": "close",
-      "from": "DONE",
-      "to": "IDLE",
-      "actor": "system",
-      "runtime": "other",
-      "session_id": "other-202612231631-deployer-supf14b9b",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-23T17:57:02Z",
-      "transition": "activate_task",
-      "event": "activate_task",
-      "from": "IDLE",
-      "to": "NEW",
-      "actor": "human",
-      "runtime": null,
-      "session_id": null,
-      "evidence": null
-    },
-    {
-      "at": "2026-12-23T17:59:07Z",
-      "transition": "start_development",
-      "event": "start_development",
-      "from": "NEW",
-      "to": "DEVELOPING",
-      "actor": "developer",
-      "runtime": "other",
-      "session_id": "other-202612231757-developer-supd035d9",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-23T18:29:26Z",
-      "transition": "submit_for_review",
-      "event": "submit_for_review",
-      "from": "DEVELOPING",
-      "to": "READY_FOR_REVIEW",
-      "actor": "developer",
-      "runtime": "other",
-      "session_id": "other-202612231757-developer-supd035d9",
-      "evidence": "evidence/CRM-ASISTENTE-MCP-5-RESUMEN/developer/developer-01.json"
-    },
-    {
-      "at": "2026-12-23T18:30:26Z",
-      "transition": "start_review",
-      "event": "start_review",
-      "from": "READY_FOR_REVIEW",
-      "to": "REVIEWING",
-      "actor": "reviewer",
-      "runtime": "other",
-      "session_id": "other-202612231829-reviewer-supb69749",
-      "evidence": null
-    },
-    {
-      "at": "2026-12-23T18:32:46Z",
-      "transition": "review_approve",
-      "event": "review_approve",
-      "from": "REVIEWING",
-      "to": "REVIEW_APPROVED",
-      "actor": "reviewer",
-      "runtime": "other",
-      "session_id": "other-202612231829-reviewer-supb69749",
-      "evidence": "evidence/CRM-ASISTENTE-MCP-5-RESUMEN/reviewer/review-01.json"
-    },
-    {
-      "at": "2026-12-23T18:33:19Z",
-      "transition": "start_merge",
-      "event": "start_merge",
-      "from": "REVIEW_APPROVED",
-      "to": "MERGING",
-      "actor": "deployer",
-      "runtime": "other",
-      "session_id": "other-202612231833-deployer-sup6aa4ae",
-      "evidence": null
-    },
     {
       "at": "2026-12-23T18:34:15Z",
       "transition": "merged_non_fast_path",
@@ -244,6 +112,138 @@
       "actor": "system",
       "runtime": "other",
       "session_id": "other-202612232153-deployer-supf2e4d9",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-24T01:53:19Z",
+      "transition": "activate_task",
+      "event": "activate_task",
+      "from": "IDLE",
+      "to": "NEW",
+      "actor": "human",
+      "runtime": null,
+      "session_id": null,
+      "evidence": null
+    },
+    {
+      "at": "2026-12-24T01:55:35Z",
+      "transition": "start_development",
+      "event": "start_development",
+      "from": "NEW",
+      "to": "DEVELOPING",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612240154-developer-sup3a24d8",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-25T14:21:09Z",
+      "transition": "submit_for_review",
+      "event": "submit_for_review",
+      "from": "DEVELOPING",
+      "to": "READY_FOR_REVIEW",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612251313-developer-sup3fd8a1",
+      "evidence": "evidence/CRM-BD-AMBIENTE-NUEVO-1/developer/developer-01.json"
+    },
+    {
+      "at": "2026-12-25T14:21:46Z",
+      "transition": "start_review",
+      "event": "start_review",
+      "from": "READY_FOR_REVIEW",
+      "to": "REVIEWING",
+      "actor": "reviewer",
+      "runtime": "other",
+      "session_id": "other-202612251421-reviewer-supc43390",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-25T14:24:00Z",
+      "transition": "review_reject",
+      "event": "review_reject",
+      "from": "REVIEWING",
+      "to": "REVIEW_REJECTED",
+      "actor": "reviewer",
+      "runtime": "other",
+      "session_id": "other-202612251421-reviewer-supc43390",
+      "evidence": "evidence/CRM-BD-AMBIENTE-NUEVO-1/reviewer/review-01.json"
+    },
+    {
+      "at": "2026-12-25T14:24:52Z",
+      "transition": "resume_development",
+      "event": "resume_development",
+      "from": "REVIEW_REJECTED",
+      "to": "DEVELOPING",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612251424-developer-sup1ff5e9",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-25T14:44:11Z",
+      "transition": "submit_for_review",
+      "event": "submit_for_review",
+      "from": "DEVELOPING",
+      "to": "READY_FOR_REVIEW",
+      "actor": "developer",
+      "runtime": "other",
+      "session_id": "other-202612251424-developer-sup1ff5e9",
+      "evidence": "evidence/CRM-BD-AMBIENTE-NUEVO-1/developer/developer-02.json"
+    },
+    {
+      "at": "2026-12-25T14:44:42Z",
+      "transition": "start_review",
+      "event": "start_review",
+      "from": "READY_FOR_REVIEW",
+      "to": "REVIEWING",
+      "actor": "reviewer",
+      "runtime": "other",
+      "session_id": "other-202612251444-reviewer-sup651ef3",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-25T14:46:50Z",
+      "transition": "review_approve",
+      "event": "review_approve",
+      "from": "REVIEWING",
+      "to": "REVIEW_APPROVED",
+      "actor": "reviewer",
+      "runtime": "other",
+      "session_id": "other-202612251444-reviewer-sup651ef3",
+      "evidence": "evidence/CRM-BD-AMBIENTE-NUEVO-1/reviewer/review-02.json"
+    },
+    {
+      "at": "2026-12-25T14:47:23Z",
+      "transition": "start_merge",
+      "event": "start_merge",
+      "from": "REVIEW_APPROVED",
+      "to": "MERGING",
+      "actor": "deployer",
+      "runtime": "other",
+      "session_id": "other-202612251447-deployer-sup6aa3be",
+      "evidence": null
+    },
+    {
+      "at": "2026-12-25T14:48:16Z",
+      "transition": "merged_no_deploy",
+      "event": "merged",
+      "from": "MERGING",
+      "to": "DONE",
+      "actor": "deployer",
+      "runtime": "other",
+      "session_id": "other-202612251447-deployer-sup6aa3be",
+      "evidence": "evidence/CRM-BD-AMBIENTE-NUEVO-1/deployment/merge-01.json"
+    },
+    {
+      "at": "2026-12-25T14:48:22Z",
+      "transition": "close",
+      "event": "close",
+      "from": "DONE",
+      "to": "IDLE",
+      "actor": "system",
+      "runtime": "other",
+      "session_id": "other-202612251447-deployer-sup6aa3be",
       "evidence": null
     }
   ]

@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "kind": "review",
+  "task_id": "CRM-BD-AMBIENTE-NUEVO-1",
+  "created_at": "2026-12-25T14:23:47Z",
+  "role": "reviewer",
+  "runtime": "other",
+  "session_id": "other-202612251421-reviewer-supc43390",
+  "reviewed_sha": "d9be6aab67f08c80e2c6778b7886aa89b75860ea",
+  "reviewed_tree": "8ecc90a7a214dbb7dd9ef890dee2cde653980225",
+  "pr_number": 238,
+  "ci": {
+    "status": "PASS",
+    "conclusion": "success",
+    "run_id": 51797022463,
+    "head_sha": "d9be6aab67f08c80e2c6778b7886aa89b75860ea",
+    "jobs": "Tests, Lint & Format, Security Audit, Secret Scan, Docker Build, Release Tooling Validation: pass",
+    "note": "La corrida previa 51795560871 sobre a59d5d5 fallo en tests/integration/test_bootstrap_role_migration.py:231, la comprobacion exacta de search_path=tpi, public. El commit d9be6aa debilito esa asercion en lugar de corregir el script."
+  },
+  "decision": "REJECTED",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "blocker",
+      "file": "scripts/sql/001_create_tpi_app_role.sql:109-119",
+      "summary": "Regresion en search_path. El original hacia ALTER ROLE ... SET search_path = tpi, public (lista de dos esquemas). El nuevo DO usa format('... SET search_path = %L', 'tpi, public'), que genera SET search_path = 'tpi, public'. search_path es una variable de lista con comillas: un literal entre comillas queda como un unico identificador, \"tpi, public\", un esquema que no existe. CI lo comprobo: la corrida 51795560871 (a59d5d5) fallo justo en la asercion LIKE '%search_path=tpi, public%'. Un ambiente nuevo armado con el 001 dejaria al rol de la aplicacion sin tpi ni public en su search_path. Repetir el 001 en DEV pisaria el valor correcto de hoy. Incumple AC-2 ('search_path tpi, public', 'los mismos permisos que hoy').",
+      "required_action": "Generar el search_path como dos elementos, por ejemplo format('ALTER ROLE %I IN DATABASE %I SET search_path = tpi, public', ...) sin %L, o %I por cada esquema. Probar con la asercion exacta original (setconfig contiene search_path=tpi, public)."
+    },
+    {
+      "id": "F-2",
+      "severity": "major",
+      "file": "tests/integration/test_bootstrap_role_migration.py:221-231",
+      "summary": "La prueba no verifica la lista exacta que exige AC-2. (a) La asercion de search_path se debilito a 'search_path' in cfg and 'tpi' in cfg, que tambien acepta el valor erroneo \"tpi, public\" y por eso oculta F-1. (b) De los permisos sobrantes solo comprueba que no haya DELETE. No verifica que falten UPDATE/INSERT en los catalogos y asesores, UPDATE en asignaciones, SELECT/UPDATE en auditoria, ni TRUNCATE, REFERENCES o TRIGGER. Con eso no se prueba 'ni uno mas'.",
+      "required_action": "Restaurar la comprobacion exacta del search_path. Comparar el conjunto completo de privilegios de tabla del rol (por ejemplo con information_schema.role_table_grants o has_table_privilege sobre todos los privilegios) contra la lista esperada, de modo que cualquier permiso extra haga fallar la prueba."
+    },
+    {
+      "id": "F-3",
+      "severity": "minor",
+      "file": "scripts/sql/015_create_asesores_nombre_unico.sql:50-64,68-77",
+      "summary": "La deteccion de 'indice equivalente' y de 'misma definicion' es laxa. La regex '^lower\\(.*nombre.*\\)$' acepta expresiones como lower(nombre_corto) y no se excluyen indices parciales (indpred). Ademas, si tpi.ux_asesores_nombre existe pero no es un indice, v_idx_ok queda NULL, IF NOT NULL no aborta y el script termina sin avisar.",
+      "required_action": "Comparar la expresion exacta (pg_get_expr = 'lower((nombre)::text)'), exigir indpred IS NULL y relam btree, y tratar v_idx_ok NULL como 'otra definicion'."
+    },
+    {
+      "id": "F-4",
+      "severity": "info",
+      "file": "tests/unit/test_bootstrap_role_migration_scripts.py",
+      "summary": "La prueba estatica test_conecta_y_asigna_search_path_a_la_base_conectada pasa con el script defectuoso: un contrato textual no detecta la semantica de %L en variables de lista.",
+      "required_action": "Ninguna obligatoria; la cobertura real la aporta la prueba de integracion corregida (F-2)."
+    }
+  ],
+  "checks": [
+    {
+      "name": "AC-1: scripts/sql/001_create_tpi_app_role.sql:28-37 (set_config/current_setting en lugar de :'app_role' dentro de DO), :47-61 (ALTER ROLE sin NOSUPERUSER, aborta si rolsuper); tests/integration/test_bootstrap_role_migration.py::test_script_001_corre_dos_veces_y_entrega_los_privilegios_exactos (2 corridas psql ON_ERROR_STOP=1 como CREATEROLE sin superusuario) y ::test_script_001_aborta_si_el_rol_ya_existe_y_es_superusuario, PASS en CI 51797022463",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-2: scripts/sql/001_create_tpi_app_role.sql:109-119 search_path queda como identificador unico \"tpi, public\" (F-1); tests/integration/test_bootstrap_role_migration.py:221-231 no comprueba la lista exacta (F-2). Si cumplen: GRANTs :81-107, CONNECT en current_database() :69-80, -v app_role parametrizable :28-31, atributos de rol, sin DELETE, el superusuario de CI no se modifica, la prueba corre en CI (no se salta)",
+      "result": "FAIL"
+    },
+    {
+      "name": "AC-3: scripts/sql/015_create_asesores_nombre_unico.sql (idempotente, sin duplicado equivalente, aborta por repetidos o por otra definicion) y 015_drop_asesores_nombre_unico.sql (elimina solo ese indice con WARNING de DEV); tests/integration/test_asesores_nombre_unico_migration.py, 6 pruebas PASS en CI. Deteccion laxa de equivalencia (F-3, minor)",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-4: scripts/init_test_database.py usa ux_asesores_nombre; docs/database/04_MIGRATIONS.md (inventario 015, notas 015, uso del 001); docs/database/02_PHYSICAL_SCHEMA.md (nombre del indice); CHANGELOG.md y docs/BITACORA.md actualizados; los scripts SQL ya aplicados no se tocan",
+      "result": "PASS"
+    },
+    {
+      "name": "AC-5: CI 51797022463 sobre d9be6aa: Tests PASS (cobertura >= 85%), Lint & Format, Security Audit, Secret Scan, Docker Build verdes; tests/unit/test_quality_gates.py no modificado",
+      "result": "PASS"
+    },
+    {
+      "name": "Alcance: solo scripts/sql/001_*, 015_*, scripts/init_test_database.py, tests/**, docs/** y CHANGELOG.md (git diff --stat origin/main...d9be6aa, 12 archivos)",
+      "result": "PASS"
+    },
+    {
+      "name": "Seguridad: sin claves en el repositorio; las claves de prueba se generan con secrets.token_hex y van por PGPASSWORD; sin AWS ni SQL aplicado en DEV",
+      "result": "PASS"
+    }
+  ],
+  "risks": [
+    "Si se acepta tal cual, un ambiente nuevo (produccion) queda con el rol de la aplicacion con un search_path invalido. Repetir el 001 en DEV degradaria el search_path vigente."
+  ]
+}
