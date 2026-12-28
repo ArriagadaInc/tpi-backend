@@ -212,14 +212,29 @@ def _register_assistant(app: FastAPI, settings: Settings) -> None:
         app.include_router(internal_mcp_router)
 
 
+def _resolve_session_secret(settings: Settings) -> str:
+    """Resuelve el secreto de sesion; en produccion falla cerrado sin uno efimero."""
+    if settings.is_production:
+        # Falla rapido si la autenticacion o el secreto de sesion no son validos;
+        # nunca se genera un secreto efimero en produccion (AC-1).
+        settings.validate_auth_configuration()
+        secret = settings.web_session_secret
+        if secret is None:
+            raise ValueError(
+                "Production requires WEB_SESSION_SECRET with at least 32 non-empty characters"
+            )
+        return secret.get_secret_value()
+
+    if settings.web_session_secret is not None:
+        return settings.web_session_secret.get_secret_value()
+
+    return secrets.token_urlsafe(32)
+
+
 def create_web_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title="TPI Backoffice Web", docs_url=None, redoc_url=None, openapi_url=None)
-    session_secret = (
-        settings.web_session_secret.get_secret_value()
-        if settings.web_session_secret is not None
-        else secrets.token_urlsafe(32)
-    )
+    session_secret = _resolve_session_secret(settings)
     app.add_middleware(_SessionGuardMiddleware)
     app.add_middleware(
         SessionMiddleware,

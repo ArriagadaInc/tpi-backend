@@ -23,6 +23,34 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
 
+### 2026-12-28 - CRM-PROD-CONFIG-1: configuracion de produccion, bundle CA de RDS, compose PROD y vista SQL 016 (en desarrollo)
+
+- Qué se hace: (1) habilitar la autenticacion de base de datos en produccion: `validate_auth_configuration()`
+  acepta `AUTH_MODE=database` (contra `tpi.usuarios` con Argon2id) sin exigir `AUTH_USERS_JSON`, manteniendo
+  compatibilidad total con `simple-dev` en local/testing/aws-dev; en `APP_ENV=production` exige
+  `AUTH_ENABLED=true`, `AUTH_MODE=database` y un `WEB_SESSION_SECRET` de al menos 32 caracteres no vacios
+  (fail-closed, nunca un secreto efimero), y `create_web_app()` falla rapido sin esa configuracion. (2)
+  empaquetar el bundle CA publico de Amazon RDS us-east-2 en `deployment/aws/certs/rds-us-east-2-bundle.crt`
+  (`.crt`, solo certificados X.509 publicos) y copiarlo en el `Dockerfile` a
+  `/etc/ssl/certs/rds-us-east-2-bundle.crt` con permisos 0444, sin paquetes apk nuevos. (3) crear
+  `deployment/aws/docker-compose.prod.yml` (imagen inmutable: api, backoffice y caddy, sin mcp) con los
+  valores seguros de produccion (verify-full, pool 10/15, timeouts, autenticacion de base de datos,
+  `WEB_MASK_PII=true`, asistentes apagados y variables obligatorias sin literales de DEV), sin tocar los
+  demas compose. (4) versionar la migracion 016 (`016_create_vw_solicitudes_google_sheet.sql` y reversa)
+  con la vista `tpi.vw_solicitudes_google_sheet` (mismas columnas y consulta de DEV, `LEFT JOIN LATERAL`
+  sobre `tpi.consentimientos`), revocando `PUBLIC` y sin `SELECT` a `tpi_app`/`tpi_mcp_ro`.
+- Por qué: Paso 0.2 del Plan Ejecutable de Salida a Produccion CRM v1.0 (2026-12-28): dejar el codigo y los
+  artefactos listos para el aprovisionamiento productivo sin mutar DEV ni PROD.
+- Clase C: solo `Dockerfile`, `app/config/settings.py`, `app/web/main.py`, `deployment/aws/certs/**`,
+  `deployment/aws/docker-compose.prod.yml`, `scripts/sql/016_*`, `tests/**`, `docs/**` y `CHANGELOG.md`.
+  No se aplica SQL en DEV ni en PROD, no se toca AWS, no se modifican `docker-compose.yml`,
+  `docker-compose.domainlocked.yml` ni `docker-compose.ecr.yml`, y no se agregan paquetes apk ni archivos
+  `.pem` ni secretos.
+- Pruebas: `tests/unit/test_prod_config_auth.py`, `tests/unit/test_prod_config_cert_bundle.py`,
+  `tests/unit/test_prod_config_compose.py`, `tests/unit/test_vw_solicitudes_google_sheet_migration_scripts.py`
+  y `tests/integration/test_vw_solicitudes_google_sheet_migration.py`.
+
+
 ### 2026-12-25 - Harness: tarea CRM-BD-AMBIENTE-NUEVO-1 cerrada (DONE)
 
 - Titulo: Script 001 ejecutable y repetible, e indice unico de asesores versionado

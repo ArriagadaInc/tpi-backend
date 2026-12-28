@@ -425,21 +425,50 @@ class Settings(BaseSettings):
         )
 
     def validate_auth_configuration(self) -> None:
-        """Validate auth safely before any protected page accesses application data."""
+        """Validate auth safely before any protected page accesses application data.
+
+        ``AUTH_MODE=database`` autentica contra ``tpi.usuarios`` con Argon2id y no
+        exige ``AUTH_USERS_JSON``. ``production`` es fail-closed: exige
+        ``AUTH_ENABLED=true``, ``AUTH_MODE=database`` y un ``WEB_SESSION_SECRET`` de
+        al menos 32 caracteres no vacios (nunca se genera un secreto efimero en
+        produccion).
+        """
         if not self.authentication_required:
             return
 
         if self.normalized_app_env == "production":
-            raise ValueError("Production requires an approved OIDC authentication provider")
+            self._validate_production_auth_configuration()
+            return
 
         if not self.auth_enabled:
             raise ValueError("AUTH_ENABLED must be true in aws-dev")
+
+        if self.auth_mode == "database":
+            return
 
         if self.auth_mode != "simple-dev":
             raise ValueError("AUTH_MODE is not supported")
 
         if self.auth_users_json is None or not self.auth_users_json.get_secret_value().strip():
             raise ValueError("AUTH_USERS_JSON must be configured when authentication is enabled")
+
+    def _validate_production_auth_configuration(self) -> None:
+        """Fail-closed para la autenticacion y el secreto de sesion en produccion."""
+        if not self.auth_enabled:
+            raise ValueError("Production requires AUTH_ENABLED=true")
+
+        if self.auth_mode != "database":
+            raise ValueError("Production requires AUTH_MODE=database")
+
+        secret = (
+            self.web_session_secret.get_secret_value()
+            if self.web_session_secret is not None
+            else ""
+        )
+        if len(secret.strip()) < 32:
+            raise ValueError(
+                "Production requires WEB_SESSION_SECRET with at least 32 non-empty characters"
+            )
 
     def validate_public_api_configuration(self) -> None:
         """Fail closed when the public API lacks its dedicated HMAC secret."""
