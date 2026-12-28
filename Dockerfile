@@ -21,6 +21,12 @@ RUN apk add --no-cache libuuid=2.42.3-r1 zlib=1.4-r0 \
     busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
     sqlite-libs=3.54.1-r1
 
+# Bundle CA publico de Amazon RDS (us-east-2) para DATABASE_SSLMODE=verify-full en
+# produccion. Solo certificados X.509 publicos, sin claves privadas; se copia como
+# root a /etc/ssl/certs con permisos 0444 (solo lectura global). No agrega ni
+# modifica paquetes apk (el contrato de paquetes Alpine de CI queda intacto).
+COPY --chmod=0444 deployment/aws/certs/rds-us-east-2-bundle.crt /etc/ssl/certs/rds-us-east-2-bundle.crt
+
 RUN adduser -S -D -h /home/appuser -s /sbin/nologin appuser
 
 COPY --chown=appuser:appuser pyproject.toml README.md ./
