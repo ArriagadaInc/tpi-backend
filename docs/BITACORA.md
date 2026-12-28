@@ -37,8 +37,10 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   valores seguros de produccion (verify-full, pool 10/15, timeouts, autenticacion de base de datos,
   `WEB_MASK_PII=true`, asistentes apagados y variables obligatorias sin literales de DEV), sin tocar los
   demas compose. (4) versionar la migracion 016 (`016_create_vw_solicitudes_google_sheet.sql` y reversa)
-  con la vista `tpi.vw_solicitudes_google_sheet` (mismas columnas y consulta de DEV, `LEFT JOIN LATERAL`
-  sobre `tpi.consentimientos`), revocando `PUBLIC` y sin `SELECT` a `tpi_app`/`tpi_mcp_ro`.
+  con la vista `tpi.vw_solicitudes_google_sheet` reconstruida segun el contrato del AC-4 (no inspeccionada
+  de AWS DEV; equivalencia con DEV pendiente de comparar con `pg_get_viewdef` antes de aplicarla en PROD),
+  `LEFT JOIN LATERAL` sobre `tpi.consentimientos`, revocando `PUBLIC`, sin `SELECT` a
+  `tpi_app`/`tpi_mcp_ro` y revocando el drift a roles distintos del dueno.
 - Por qué: Paso 0.2 del Plan Ejecutable de Salida a Produccion CRM v1.0 (2026-12-28): dejar el codigo y los
   artefactos listos para el aprovisionamiento productivo sin mutar DEV ni PROD.
 - Clase C: solo `Dockerfile`, `app/config/settings.py`, `app/web/main.py`, `deployment/aws/certs/**`,

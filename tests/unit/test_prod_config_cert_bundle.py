@@ -10,6 +10,7 @@ que ``Settings`` con ``APP_ENV=production``, ``DATABASE_SSLMODE=verify-full`` y
 from __future__ import annotations
 
 import ssl
+import time
 from pathlib import Path
 
 import pytest
@@ -48,6 +49,23 @@ def _pem_certificate_blocks(text: str) -> list[str]:
     return blocks
 
 
+def _ca_certificates() -> list[dict[str, object]]:
+    """Carga el bundle como store de CA y devuelve los certificados interpretados."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.load_verify_locations(cafile=str(_CERT_PATH))
+    return ctx.get_ca_certs()
+
+
+def _subject_issuer_text(cert: dict[str, object]) -> str:
+    """Concatena los valores de subject e issuer para buscarlos por nombre."""
+    values: list[str] = []
+    for field in ("subject", "issuer"):
+        for rdn in cert.get(field, ()):  # type: ignore[union-attr]
+            for _key, value in rdn:  # type: ignore[union-attr]
+                values.append(str(value))
+    return " ".join(values)
+
+
 def test_cert_bundle_exists_with_crt_extension() -> None:
     assert _CERT_PATH.is_file()
     assert _CERT_PATH.suffix == ".crt"
@@ -66,6 +84,18 @@ def test_cert_bundle_contains_only_public_x509_certificates() -> None:
     for block in blocks:
         # Lanza ValueError si el bloque no es un certificado X.509 PEM valido.
         ssl.PEM_cert_to_DER_cert(block)
+
+    # Interpretar cada bloque como X.509 (no solo decodificar base64): el store de CA
+    # del contexto parsea vigencia (notAfter) y emisor/sujeto.
+    certs = _ca_certificates()
+    assert len(certs) == len(blocks)
+    now = time.time()
+    for cert in certs:
+        not_after = ssl.cert_time_to_seconds(str(cert["notAfter"]))
+        assert not_after > now
+        names = _subject_issuer_text(cert)
+        assert "Amazon RDS" in names
+        assert "us-east-2" in names
 
 
 def test_production_verify_full_accepts_bundle_as_sslrootcert() -> None:

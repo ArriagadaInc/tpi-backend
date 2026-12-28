@@ -17,7 +17,14 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _COMPOSE_PATH = _REPO_ROOT / "deployment" / "aws" / "docker-compose.prod.yml"
 
 _REQUIRED_SERVICES = {"api", "backoffice", "caddy"}
-_DEV_MARKERS = ("821656895812", "tpi-dev-", "dev.tupensioninteligente.cl")
+# Marcadores que identifican el entorno DEV: cuenta, prefijo de recursos, dominio
+# publico, y hosted zone de Route53. Ninguno debe aparecer en el compose de PROD.
+_DEV_MARKERS = (
+    "821656895812",
+    "tpi-dev-",
+    "dev.tupensioninteligente.cl",
+    "Z07053592LX0W8GJXNI1C",
+)
 
 
 def _load_compose() -> dict[str, Any]:
@@ -92,3 +99,24 @@ def test_required_environment_variables_are_mandatory_and_without_dev_literals()
             assert value.startswith("${") and ":?" in value
             for marker in _DEV_MARKERS:
                 assert marker not in value
+
+
+def test_compose_full_text_has_no_dev_literals() -> None:
+    text = _COMPOSE_PATH.read_text(encoding="utf-8")
+
+    for marker in _DEV_MARKERS:
+        assert marker not in text
+
+
+def test_compose_has_required_structure() -> None:
+    compose = _load_compose()
+
+    # Topologia de imagen inmutable: cada servicio referencia una imagen por variable
+    # obligatoria (nunca un digest/literal fijo), y la red y los volumenes existen.
+    for name in _REQUIRED_SERVICES:
+        image = compose["services"][name]["image"]
+        assert isinstance(image, str)
+        assert image.startswith("${") and ":?" in image
+
+    assert "tpi_internal" in compose["networks"]
+    assert set(compose["volumes"]) == {"caddy_data", "caddy_config"}

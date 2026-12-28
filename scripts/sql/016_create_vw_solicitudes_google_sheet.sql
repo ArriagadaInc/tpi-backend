@@ -1,10 +1,14 @@
 -- CRM-PROD-CONFIG-1 / migracion 016: vista de solo lectura tpi.vw_solicitudes_google_sheet.
 --
--- Objetivo: versionar la vista que en AWS DEV ya expone, solo para el dueno o un
--- administrador, las solicitudes de simulacion de pension ingeridas desde Google
--- Sheets, con la misma forma de columnas y consulta vigente. Sirve para que una base
--- nueva (por ejemplo produccion) se arme con los scripts y quede igual que DEV, y
--- para el reporte/export operativo del dueno sin exponer PII completa a la aplicacion.
+-- Objetivo: versionar una vista de solo lectura, pensada para el dueno o un
+-- administrador, que expone las solicitudes de simulacion de pension ingeridas desde
+-- Google Sheets. La forma de columnas y la consulta se reconstruyen a partir del
+-- contrato del criterio de aceptacion AC-4 (no se inspecciono la definicion de AWS
+-- DEV); su equivalencia exacta con la vista vigente en DEV esta PENDIENTE y debe
+-- compararse contra DEV (pg_get_viewdef, sin datos) antes de aplicarla en una base
+-- nueva (por ejemplo produccion). Sirve para que una base nueva se arme con los
+-- scripts, para el reporte/export operativo del dueno, sin exponer PII completa a la
+-- aplicacion.
 --
 -- Columnas (en orden):
 --   fecha_registro              -> l.fecha_ingreso (momento de registro/ingesta)
@@ -32,8 +36,9 @@
 --
 -- Aislamiento de permisos: la vista NO es para la aplicacion. Se revoca
 -- explicitamente cualquier privilegio de PUBLIC y no se concede SELECT a tpi_app
--- ni a tpi_mcp_ro (solo accesible por el dueno/administrador). Si esos roles ya
--- tuvieran algun privilegio sobre la vista (drift), se revoca.
+-- ni a tpi_mcp_ro (solo accesible por el dueno/administrador). Ademas se revoca
+-- cualquier privilegio explicito residual sobre la vista a roles distintos del dueno
+-- (drift), de modo que una segunda corrida elimina un grant agregado manualmente.
 --
 -- Preflight (aborta con mensaje claro):
 --   - falta el esquema tpi
@@ -108,9 +113,15 @@ LEFT JOIN LATERAL (
 ) c ON TRUE;
 
 -- Aislamiento: sin privilegios para PUBLIC ni para los roles de aplicacion/lectura.
+-- Se revoca PUBLIC y, cuando existen, tpi_app y tpi_mcp_ro. Para cerrar el drift, se
+-- revoca tambien cualquier privilegio explicito residual sobre la vista a roles
+-- distintos del dueno.
 REVOKE ALL ON tpi.vw_solicitudes_google_sheet FROM PUBLIC;
 
 DO $$
+DECLARE
+    v_owner oid;
+    r RECORD;
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tpi_app') THEN
         EXECUTE 'REVOKE ALL ON tpi.vw_solicitudes_google_sheet FROM tpi_app';
@@ -119,6 +130,26 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tpi_mcp_ro') THEN
         EXECUTE 'REVOKE ALL ON tpi.vw_solicitudes_google_sheet FROM tpi_mcp_ro';
     END IF;
+
+    SELECT relowner INTO v_owner
+    FROM pg_class
+    WHERE oid = 'tpi.vw_solicitudes_google_sheet'::regclass;
+
+    FOR r IN
+        SELECT DISTINCT a.grantee AS grantee_oid,
+                        pg_get_userbyid(a.grantee) AS grantee_name
+        FROM pg_class c
+        CROSS JOIN LATERAL aclexplode(c.relacl) AS a
+        WHERE c.oid = 'tpi.vw_solicitudes_google_sheet'::regclass
+          AND a.grantee <> 0
+    LOOP
+        IF r.grantee_oid <> v_owner THEN
+            EXECUTE format(
+                'REVOKE ALL ON tpi.vw_solicitudes_google_sheet FROM %I',
+                r.grantee_name
+            );
+        END IF;
+    END LOOP;
 END
 $$;
 

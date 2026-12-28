@@ -7,7 +7,9 @@ Aplican el forward y la reversa reales contra PostgreSQL
   - que el forward crea la vista;
   - que repetir el forward es idempotente;
   - que el esquema de columnas coincide con el contrato;
-  - que la vista no queda accesible a PUBLIC ni con grant explicito a tpi_app;
+  - que el forward revoca SELECT a PUBLIC y a los roles de aplicacion/lectura no
+    duenos (tpi_app y tpi_mcp_ro), incluido el caso de drift (un grant previo sobre la
+    vista se elimina al repetir el forward);
   - que la reversa elimina la vista de forma limpia.
 """
 
@@ -33,6 +35,13 @@ _ROLLBACK_SQL = (
 ).read_text(encoding="utf-8")
 
 _VIEW_NAME = "tpi.vw_solicitudes_google_sheet"
+
+# Roles NOLOGIN no-superusuarios que la prueba crea para verificar el aislamiento.
+# tpi_app_probe representa a la aplicacion (tpi_app) pero NO es el usuario de conexion
+# de CI, de modo que has_table_privilege mide el grant real y no el acceso de
+# superusuario/dueno que tpi_app tiene en el contenedor de tests.
+_APP_PROBE_ROLE = "tpi_app_probe"
+_MCP_READONLY_ROLE = "tpi_mcp_ro"
 
 _EXPECTED_COLUMNS = [
     "fecha_registro",
@@ -94,6 +103,37 @@ def _explicit_grantees(cur) -> set[int]:
     return {int(row["grantee_oid"]) for row in cur.fetchall()}
 
 
+def _role_exists(cur, role: str) -> bool:
+    cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,))
+    return cur.fetchone() is not None
+
+
+def _ensure_role(cur, role: str) -> bool:
+    """Crea el rol NOLOGIN no-superusuario si no existe. Devuelve True si lo creo."""
+    if _role_exists(cur, role):
+        return False
+    cur.execute(f"CREATE ROLE {role} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT")
+    return True
+
+
+def _drop_created_roles(roles: list[str]) -> None:
+    if not roles:
+        return
+    with get_db_connection(operation="integration.view016.cleanup_roles") as conn:
+        with conn.cursor() as cur:
+            for role in roles:
+                cur.execute(f"DROP ROLE IF EXISTS {role}")
+        conn.commit()
+
+
+def _has_select(cur, role: str) -> bool:
+    cur.execute(
+        "SELECT has_table_privilege(%s, %s, 'SELECT') AS ok",
+        (role, _VIEW_NAME),
+    )
+    return bool(cur.fetchone()["ok"])
+
+
 def test_forward_creates_the_view() -> None:
     _apply_script(_ROLLBACK_SQL)
     try:
@@ -128,21 +168,39 @@ def test_view_column_schema_matches_contract() -> None:
         _apply_script(_ROLLBACK_SQL)
 
 
-def test_view_has_no_public_or_app_grants() -> None:
+def test_view_revokes_public_app_and_mcp_grants() -> None:
     _apply_script(_ROLLBACK_SQL)
+    created_roles: list[str] = []
     try:
         _apply_script(_FORWARD_SQL)
-        with get_db_connection(operation="integration.view016.privilegios") as conn:
-            with conn.cursor() as cur:
-                grantees = _explicit_grantees(cur)
-                assert 0 not in grantees  # PUBLIC sin privilegios
 
-                cur.execute("SELECT oid FROM pg_roles WHERE rolname = 'tpi_app'")
-                tpi_app_row = cur.fetchone()
-                if tpi_app_row is not None:
-                    assert int(tpi_app_row["oid"]) not in grantees
+        with get_db_connection(operation="integration.view016.privilegios_setup") as conn:
+            with conn.cursor() as cur:
+                # Roles NOLOGIN no-superusuarios: tpi_mcp_ro y un rol equivalente a la
+                # app que no es el usuario de conexion de CI.
+                for role in (_APP_PROBE_ROLE, _MCP_READONLY_ROLE):
+                    if _ensure_role(cur, role):
+                        created_roles.append(role)
+                # Drift: privilegios previos que el forward debe revocar al repetirse.
+                cur.execute(
+                    f"GRANT SELECT ON {_VIEW_NAME} TO PUBLIC, "
+                    f"{_APP_PROBE_ROLE}, {_MCP_READONLY_ROLE}"
+                )
+            conn.commit()
+
+        # Repetir el forward: debe revocar el drift de PUBLIC y de los roles no duenos.
+        _apply_script(_FORWARD_SQL)
+
+        with get_db_connection(operation="integration.view016.privilegios_verify") as conn:
+            with conn.cursor() as cur:
+                assert _has_select(cur, _APP_PROBE_ROLE) is False
+                assert _has_select(cur, _MCP_READONLY_ROLE) is False
+                # relacl sin grants residuales: ni PUBLIC (oid 0) ni ningun rol
+                # distinto del dueno (el dueno no aparece en relacl).
+                assert _explicit_grantees(cur) == set()
     finally:
         _apply_script(_ROLLBACK_SQL)
+        _drop_created_roles(created_roles)
 
 
 def test_rollback_drops_the_view_cleanly() -> None:
