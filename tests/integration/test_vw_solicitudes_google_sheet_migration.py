@@ -77,7 +77,7 @@ def _view_columns(cur) -> list[str]:
         WHERE table_schema = 'tpi' AND table_name = 'vw_solicitudes_google_sheet'
         ORDER BY ordinal_position
         """)
-    return [str(row[0]) for row in cur.fetchall()]
+    return [str(row["column_name"]) for row in cur.fetchall()]
 
 
 def _explicit_grantees(cur) -> set[int]:
@@ -91,7 +91,7 @@ def _explicit_grantees(cur) -> set[int]:
         """,
         (_VIEW_NAME,),
     )
-    return {int(row[0]) for row in cur.fetchall()}
+    return {int(row["grantee_oid"]) for row in cur.fetchall()}
 
 
 def test_forward_creates_the_view() -> None:
@@ -140,7 +140,7 @@ def test_view_has_no_public_or_app_grants() -> None:
                 cur.execute("SELECT oid FROM pg_roles WHERE rolname = 'tpi_app'")
                 tpi_app_row = cur.fetchone()
                 if tpi_app_row is not None:
-                    assert int(tpi_app_row[0]) not in grantees
+                    assert int(tpi_app_row["oid"]) not in grantees
     finally:
         _apply_script(_ROLLBACK_SQL)
 
