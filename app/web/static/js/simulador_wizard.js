@@ -376,6 +376,50 @@
     }
   });
 
+  /* ---- Modal «Crear lead» (CRM-PROD-AJUSTES-A-1, AC-2) ---- */
+
+  const crearLeadModal = document.getElementById("crear-lead-modal");
+  const btnCrearLead = document.getElementById("btn-crear-lead");
+  const btnCrearLeadCerrar = document.getElementById("btn-crear-lead-cerrar");
+  const btnCrearLeadCancelar = document.getElementById("btn-crear-lead-cancelar");
+
+  function cerrarCrearLead() {
+    if (crearLeadModal) {
+      crearLeadModal.hidden = true;
+    }
+    if (btnCrearLead) {
+      btnCrearLead.focus();
+    }
+  }
+
+  if (btnCrearLead && crearLeadModal) {
+    btnCrearLead.addEventListener("click", () => {
+      crearLeadModal.hidden = false;
+      const primerCampo = crearLeadModal.querySelector('input[name="rut"]');
+      setTimeout(() => {
+        if (primerCampo) {
+          primerCampo.focus();
+        }
+      }, 0);
+    });
+    if (btnCrearLeadCerrar) {
+      btnCrearLeadCerrar.addEventListener("click", cerrarCrearLead);
+    }
+    if (btnCrearLeadCancelar) {
+      btnCrearLeadCancelar.addEventListener("click", cerrarCrearLead);
+    }
+    crearLeadModal.addEventListener("click", (event) => {
+      if (event.target === crearLeadModal) {
+        cerrarCrearLead();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !crearLeadModal.hidden) {
+        cerrarCrearLead();
+      }
+    });
+  }
+
   render();
 
   /* ---- Estudio de pensión: eliminar fila y aviso al salir ---- */

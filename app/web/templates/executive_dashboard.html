@@ -161,19 +161,6 @@
       </div>
     {% endif %}
 
-    {# 11. Aviso de cobertura histórica #}
-    <div class="notice notice-soft coverage-banner">
-      <strong>Cobertura de datos:</strong>
-      {% if cutover %}
-        el funnel y el tiempo hasta la primera gestión solo incluyen leads con historia
-        completa desde el corte de la migración 008 ({{ cutover.strftime('%d/%m/%Y') }}).
-      {% else %}
-        el corte de la migración 008 aún no está configurado, por lo que no hay historia
-        completa de transiciones y el funnel no se calcula.
-      {% endif %}
-      Los leads anteriores aportan al conteo del estado actual, nunca a tasas de avance.
-    </div>
-
     {# ---------------------------------------------------------------- #}
     {# Nivel 2 — Análisis                                                #}
     {# ---------------------------------------------------------------- #}
@@ -363,7 +350,7 @@
     {# 9. Funnel observable #}
     <article class="card panel grid-gap-top" aria-labelledby="funnel-title">
       <h3 id="funnel-title">Funnel y tasas observables</h3>
-      <p class="panel-sub">Solo transiciones observables desde el corte de la migración 008 · denominador COUNT(DISTINCT id_lead).</p>
+      <p class="panel-sub">Transiciones registradas en leads con historial completo.</p>
       {% if dashboard.section_failed('funnel') %}
         {{ ui.section_error('No fue posible calcular el funnel observable.') }}
       {% elif dashboard.period_activity.funnel.disponible %}

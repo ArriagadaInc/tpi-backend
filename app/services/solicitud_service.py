@@ -40,6 +40,7 @@ from app.attachments.validation import (
 from app.auth.models import AuthenticatedUser, has_portfolio_scope, is_superuser
 from app.config import Settings, get_settings
 from app.database import DatabaseAppError
+from app.database.connection import get_db_connection
 from app.database.errors import DevLeadCleanupBlockedError
 from app.models.crm_states import (
     CRM_STATE_CONTRACT,
@@ -64,7 +65,13 @@ from app.models.test_lead_cleanup import TestLeadCleanupResult
 from app.notifications import LeadCreatedEvent, LeadEventPublisher, build_lead_event_publisher
 from app.repositories import SolicitudRepository
 from app.repositories.agenda_repository import AgendaRepository
+from app.repositories.estudio_pension_repository import EstudioPensionRepository
 from app.security.masking import mask_row_for_display
+from app.services.simulador_auditoria import (
+    ACCION_ESTUDIO_GUARDADO,
+    ACCION_ESTUDIO_VINCULADO,
+    record_estudio_event,
+)
 from app.services.xlsx_export import (
     EXPORT_MAX_ROWS,
     ExportLimitExceededError,
@@ -157,6 +164,128 @@ class SolicitudService:
             raise ValueError(f"Validacion de negocio fallida: {exc}") from exc
         except Exception as exc:
             raise RuntimeError("No fue posible registrar la solicitud.") from exc
+
+    def registrar_lead_referido_desde_estudio(
+        self,
+        request: RegistrarSolicitudRequest,
+        *,
+        actor: AuthenticatedUser,
+        estudio_id: Any = None,
+        datos_fijos: dict[str, Any] | None = None,
+        simulaciones: list[dict[str, Any]] | None = None,
+    ) -> SolicitudResponse:
+        """Crea un lead referido (origen ``referido``, fuente ``estudio_pension``) en una
+        sola transaccion y, si corresponde, vincula o guarda el estudio de pension al lead.
+
+        El lead nace en estado ``nuevo`` y sin asignacion activa, reutilizando la
+        validacion de catalogos y el agregado persona+lead+consentimientos de
+        :meth:`registrar_solicitud`. A diferencia del alta publica, no altera los defaults
+        de ``origen_lead``/``fuente_actual`` de otros flujos: esos valores se pasan
+        explicitamente solo aqui.
+
+        La vinculacion es atomica con el lead: si se trae un ``estudio_id`` guardado sin
+        lead dentro del alcance del actor (autor o Socio) se vincula a ``id_lead`` con
+        ``nombre_cliente=NULL``; si se traen simulaciones validas en curso se guarda un
+        estudio nuevo vinculado; en cualquier otro caso se crea el lead limpio sin fallar.
+
+        Cuando el formulario trae ``estudio_id``, el estudio guardado es la fuente de verdad y
+        las simulaciones en curso (filas no guardadas del campo oculto ``estudio``) se ignoran:
+        no se actualiza el estudio guardado ni se crea un segundo estudio (CRM-PROD-AJUSTES-A-1,
+        F-5). La ruta web valida las simulaciones en curso con ``_estudio_en_curso_validar``
+        antes de llamar a este método, por lo que solo llegan aquí cuando son válidas.
+        """
+        self._validate_catalogo_ids(
+            genero_id=request.solicitud.genero_id,
+            estado_civil_id=request.solicitud.estado_civil_id,
+            afp_id=request.solicitud.afp_id,
+        )
+        with get_db_connection(operation="registrar_lead_referido") as conn:
+            try:
+                with conn.cursor() as cur:
+                    response = SolicitudRepository._create_solicitud_in_cursor(
+                        cur,
+                        request.persona,
+                        request.solicitud,
+                        request.consentimientos,
+                    )
+                    SolicitudRepository.marcar_lead_referido(cur, response.id_lead)
+                    self._vincular_estudio(
+                        cur,
+                        conn,
+                        id_lead=response.id_lead,
+                        estudio_id=estudio_id,
+                        datos_fijos=datos_fijos,
+                        simulaciones=simulaciones,
+                        actor=actor,
+                    )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        self._publish_lead_created_event(response.id_lead)
+        return response
+
+    @staticmethod
+    def _vincular_estudio(
+        cur: Any,
+        conn: Any,
+        *,
+        id_lead: UUID,
+        estudio_id: Any,
+        datos_fijos: dict[str, Any] | None,
+        simulaciones: list[dict[str, Any]] | None,
+        actor: AuthenticatedUser,
+    ) -> None:
+        """Vincula un estudio guardado o guarda uno nuevo, dentro de la transaccion del lead.
+
+        El ``estudio_id`` solo se vincula si es un estudio sin lead dentro del alcance del
+        actor (autor o Socio); un estudio ajeno se ignora y el lead se crea limpio. Si se trae
+        ``estudio_id``, las simulaciones en curso se ignoran (el estudio guardado manda).
+        """
+        if estudio_id is not None:
+            estudio = EstudioPensionRepository.obtener_para_vincular(cur, estudio_id)
+            if estudio is None:
+                return
+            en_alcance = estudio.get("id_lead") is None and (
+                is_superuser(actor.role) or estudio.get("creado_por_subject") == actor.subject
+            )
+            if not en_alcance:
+                return
+            vinculado = EstudioPensionRepository.vincular(
+                conn, id_estudio=estudio_id, id_lead=id_lead
+            )
+            if not vinculado:
+                # Otro alta ganó la fila entre la lectura (FOR UPDATE) y el UPDATE: no
+                # revincular ni auditar una vinculación que no ocurrió.
+                return
+            record_estudio_event(
+                cur,
+                accion=ACCION_ESTUDIO_VINCULADO,
+                id_lead=id_lead,
+                id_estudio=estudio_id,
+                n_simulaciones=len(estudio.get("simulaciones") or []),
+                sin_lead=False,
+            )
+            return
+
+        if simulaciones and datos_fijos is not None:
+            row = EstudioPensionRepository.insert(
+                conn,
+                id_lead=id_lead,
+                creado_por_subject=actor.subject,
+                creado_por_nombre=actor.display_name,
+                nombre_cliente=None,
+                datos_fijos=datos_fijos,
+                simulaciones=simulaciones,
+            )
+            record_estudio_event(
+                cur,
+                accion=ACCION_ESTUDIO_GUARDADO,
+                id_lead=id_lead,
+                id_estudio=row["id_estudio"],
+                n_simulaciones=len(simulaciones),
+                sin_lead=False,
+            )
 
     def publish_lead_created_event(self, lead_id: UUID) -> None:
         """Publica el aviso de lead creado fuera del camino critico de la respuesta.

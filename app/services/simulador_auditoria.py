@@ -35,6 +35,7 @@ TABLA_AFECTADA = "tpi.leads"
 ACCION_ESTUDIO_GUARDADO = "estudio_pension_guardado"
 ACCION_ESTUDIO_ACTUALIZADO = "estudio_pension_actualizado"
 ACCION_ESTUDIO_ELIMINADO = "estudio_pension_eliminado"
+ACCION_ESTUDIO_VINCULADO = "estudio_pension_vinculado"
 TABLA_ESTUDIOS = "tpi.estudios_pension"
 
 # Versión del esquema del ``detalle``. Al cambiar su forma, incrementar y no reinterpretar

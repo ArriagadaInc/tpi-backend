@@ -77,6 +77,16 @@ def test_backoffice_auth_and_safety_flags() -> None:
     assert env["ATTACHMENTS_ENABLED"] == "true"
 
 
+def test_lead_state_history_cutover_forwarded_only_to_backoffice() -> None:
+    # CRM-PROD-AJUSTES-A-1 (AC-1): la fecha de corte del historial de estados llega
+    # al contenedor backoffice (donde vive el funnel del Dashboard Ejecutivo) con el
+    # patron ${VAR:-} y sin valor fijo; el servicio api no la recibe.
+    assert _service_env("backoffice")["LEAD_STATE_HISTORY_CUTOVER"] == (
+        "${LEAD_STATE_HISTORY_CUTOVER:-}"
+    )
+    assert "LEAD_STATE_HISTORY_CUTOVER" not in _service_env("api")
+
+
 def test_required_environment_variables_are_mandatory_and_without_dev_literals() -> None:
     compose = _load_compose()
     required: dict[str, list[str]] = {

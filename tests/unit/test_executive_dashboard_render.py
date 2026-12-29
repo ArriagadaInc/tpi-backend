@@ -495,7 +495,8 @@ def test_funnel_is_unavailable_without_cutover_and_explains_why() -> None:
     )
     body = _page(service=_StubService(lambda: _full_dashboard(funnel=funnel), cutover=None))
     assert "No disponible con cobertura suficiente" in body
-    assert "corte de la migración 008" in body
+    assert "historial de transiciones" in body
+    assert "008" not in body
     assert "75,7%" not in body
 
 
@@ -514,7 +515,11 @@ def test_funnel_is_unavailable_when_coverage_is_partial() -> None:
 
 
 def test_coverage_notice_is_always_visible() -> None:
-    assert "Cobertura de datos" in _page()
+    # CRM-PROD-AJUSTES-A-1 (AC-1): el banner de cobertura de la migración 008 se eliminó
+    # del Dashboard Ejecutivo; el HTML servido ya no menciona la migración 008.
+    body = _page()
+    assert "Cobertura de datos" not in body
+    assert "008" not in body
 
 
 # --------------------------------------------------------------------------- #

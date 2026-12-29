@@ -20,7 +20,11 @@
           <p class="section-kicker">Simulador de renta vitalicia</p>
           <h2>Estudio de pensión</h2>
           {% if sin_lead %}
-            <a class="secondary sim-head-link" href="/simulador/estudios">Estudios guardados</a>
+            <div class="sim-head-actions">
+              <a class="secondary sim-head-link" href="/simulador/estudios">Estudios guardados</a>
+              <button type="button" class="primary sim-head-link" id="btn-crear-lead"
+                      aria-haspopup="dialog" aria-controls="crear-lead-modal">Crear lead</button>
+            </div>
           {% endif %}
           {% if selected_lead or sin_lead %}
             <p class="sim-client">
@@ -399,6 +403,147 @@
         </div>
       </div>
     </div>
+
+    {% if sin_lead %}
+      {# Modal «Crear lead»: formulario propio, fuera del formulario del simulador. #}
+      <div class="modal" id="crear-lead-modal" {% if not crear_lead_abierto %}hidden{% endif %}
+           role="dialog" aria-modal="true" aria-labelledby="crear-lead-modal-title">
+        <div class="modal-card modal-card-dev wizard-modal crear-lead-modal">
+          <div class="wizard-modal-head">
+            <p class="section-kicker">Estudio de pensión</p>
+            <h3 id="crear-lead-modal-title">Crear lead</h3>
+            <button type="button" class="wizard-modal-close" id="btn-crear-lead-cerrar" aria-label="Cerrar">×</button>
+          </div>
+
+          <form method="post" action="/simulador/crear-lead" class="crear-lead-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="estudio_id" value="{{ estudio_id }}">
+            <input type="hidden" name="estudio" value="{{ estudio_json }}">
+            <input type="hidden" name="estudio_huella" value="{{ estudio_huella }}">
+            {# Contexto del estudio en curso (para vincularlo al lead creado). #}
+            <input type="hidden" name="nombre_cliente" value="{{ form_values.get('nombre_cliente', '') }}">
+            <input type="hidden" name="saldo_uf" value="{{ form_values.get('saldo_uf', '') }}">
+            <input type="hidden" name="valor_uf" value="{{ form_values.get('valor_uf', '') }}">
+            <input type="hidden" name="causante_sexo" value="{{ form_values.get('causante_sexo', '') }}">
+            <input type="hidden" name="causante_nacimiento" value="{{ form_values.get('causante_nacimiento', '') }}">
+            <input type="hidden" name="conyuge_sexo" value="{{ form_values.get('conyuge_sexo', '') }}">
+            <input type="hidden" name="conyuge_nacimiento" value="{{ form_values.get('conyuge_nacimiento', '') }}">
+            <input type="hidden" name="conyuge_invalidez" value="{{ form_values.get('conyuge_invalidez', 'no') }}">
+            {% for i in [1, 2, 3, 4] %}
+              <input type="hidden" name="hijo_sexo_{{ i }}" value="{{ form_values.get('hijo_sexo_' ~ i, '') }}">
+              <input type="hidden" name="hijo_nacimiento_{{ i }}" value="{{ form_values.get('hijo_nacimiento_' ~ i, '') }}">
+              <input type="hidden" name="hijo_comun_{{ i }}" value="{{ form_values.get('hijo_comun_' ~ i, '') }}">
+              <input type="hidden" name="hijo_invalidez_{{ i }}" value="{{ form_values.get('hijo_invalidez_' ~ i, 'no') }}">
+            {% endfor %}
+
+            <div class="wizard-modal-body">
+              <div class="wizard-modal-error notice alert-error" id="crear-lead-error" {% if not crear_lead_errores %}hidden{% endif %} role="alert">
+                {% if crear_lead_errores %}
+                  <strong>No se pudo crear el lead.</strong>
+                  <ul class="error-list">
+                    {% for error in crear_lead_errores %}
+                      <li>{{ error }}</li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </div>
+
+              <label class="wizard-field">
+                <span class="wizard-field-label">RUT <b aria-hidden="true">*</b></span>
+                <input type="text" name="rut" maxlength="20" value="{{ form_values.get('rut', '') }}" required>
+              </label>
+
+              <label class="wizard-field">
+                <span class="wizard-field-label">Nombre completo <b aria-hidden="true">*</b></span>
+                <input type="text" name="nombre_completo" maxlength="200"
+                       value="{{ form_values.get('nombre_completo', '') or form_values.get('nombre_cliente', '') }}" required>
+              </label>
+
+              <div class="sim-grid sim-grid-2">
+                <label class="wizard-field">
+                  <span class="wizard-field-label">Email <b aria-hidden="true">*</b></span>
+                  <input type="email" name="email" maxlength="254" value="{{ form_values.get('email', '') }}" required>
+                </label>
+                <label class="wizard-field">
+                  <span class="wizard-field-label">Teléfono <b aria-hidden="true">*</b></span>
+                  <input type="text" name="telefono" maxlength="20" value="{{ form_values.get('telefono', '') }}" required inputmode="tel">
+                </label>
+              </div>
+
+              <div class="sim-grid sim-grid-2">
+                <label class="wizard-field">
+                  <span class="wizard-field-label">Fecha de nacimiento <b aria-hidden="true">*</b></span>
+                  <input type="date" name="fecha_nacimiento"
+                         value="{{ form_values.get('fecha_nacimiento', '') or form_values.get('causante_nacimiento', '') }}" required>
+                </label>
+                <label class="wizard-field">
+                  <span class="wizard-field-label">Género <b aria-hidden="true">*</b></span>
+                  <select name="genero_id" required>
+                    <option value="" {% if not form_values.get('genero_id') %}selected{% endif %}>Selecciona</option>
+                    {% for item in crear_lead_catalogo_genero %}
+                      <option value="{{ item.id }}" {% if form_values.get('genero_id') == item.id or (not form_values.get('genero_id') and item.nombre == crear_lead_genero_sugerido) %}selected{% endif %}>{{ item.nombre }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+              </div>
+
+              <div class="sim-grid sim-grid-2">
+                <label class="wizard-field">
+                  <span class="wizard-field-label">Estado civil <b aria-hidden="true">*</b></span>
+                  <select name="estado_civil_id" required>
+                    <option value="" {% if not form_values.get('estado_civil_id') %}selected{% endif %}>Selecciona</option>
+                    {% for item in crear_lead_catalogo_estado_civil %}
+                      <option value="{{ item.id }}" {% if form_values.get('estado_civil_id') == item.id %}selected{% endif %}>{{ item.nombre }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <label class="wizard-field">
+                  <span class="wizard-field-label">AFP <b aria-hidden="true">*</b></span>
+                  <select name="afp_id" required>
+                    <option value="" {% if not form_values.get('afp_id') %}selected{% endif %}>Selecciona</option>
+                    {% for item in crear_lead_catalogo_afp %}
+                      <option value="{{ item.id }}" {% if form_values.get('afp_id') == item.id %}selected{% endif %}>{{ item.nombre }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+              </div>
+
+              <label class="wizard-field">
+                <span class="wizard-field-label">Saldo AFP en pesos <b aria-hidden="true">*</b></span>
+                <input type="number" step="1" min="0" name="saldo_afp" inputmode="numeric"
+                       value="{{ form_values.get('saldo_afp', '') or crear_lead_saldo_afp_sugerido }}" required>
+              </label>
+
+              <label class="wizard-field">
+                <span class="wizard-field-label">Comentarios <span class="optional">opcional</span></span>
+                <textarea name="comentarios" maxlength="1000" rows="3">{{ form_values.get('comentarios', '') }}</textarea>
+              </label>
+
+              <fieldset class="crear-lead-consent">
+                <legend class="wizard-field-label">Consentimientos <b aria-hidden="true">*</b></legend>
+                <label class="crear-lead-check">
+                  <input type="checkbox" name="acepta_terminos" value="on" {% if form_values.get('acepta_terminos') %}checked{% endif %}>
+                  <span>Acepto los términos y condiciones.</span>
+                </label>
+                <label class="crear-lead-check">
+                  <input type="checkbox" name="acepta_politica_privacidad" value="on" {% if form_values.get('acepta_politica_privacidad') %}checked{% endif %}>
+                  <span>Acepto la política de privacidad.</span>
+                </label>
+                <label class="crear-lead-check">
+                  <input type="checkbox" name="finalidad_contacto" value="on" {% if form_values.get('finalidad_contacto') %}checked{% endif %}>
+                  <span>Autorizo el contacto para fines comerciales.</span>
+                </label>
+              </fieldset>
+            </div>
+
+            <div class="modal-actions">
+              <button class="secondary" type="button" id="btn-crear-lead-cancelar">Cancelar</button>
+              <button class="primary" type="submit">Crear lead</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    {% endif %}
 
     <script defer src="{{ versioned_static('js/simulador_wizard.js') }}"></script>
   {% endif %}
