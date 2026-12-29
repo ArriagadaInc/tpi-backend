@@ -2002,66 +2002,77 @@ def _parse_crear_lead_request(raw: Mapping[str, Any]) -> RegistrarSolicitudReque
     )
 
 
-def _datos_fijos_desde_crear_lead(raw: Mapping[str, Any]) -> dict[str, Any] | None:
-    """Reconstruye los datos fijos del estudio en curso desde el formulario del modal.
+def _estudio_en_curso_validar(
+    form: Mapping[str, Any],
+    condiciones: list[CondicionesEstudio],
+    fecha_simulacion: date,
+) -> dict[str, Any]:
+    """Valida las simulaciones en curso reutilizando el flujo «Guardar estudio» (F-1).
 
-    Devuelve ``None`` cuando no hay un causante válido (no se guarda un estudio nuevo); los
-    datos de cónyuge e hijos incompletos también invalidan el guardado (se crea el lead limpio).
+    Reconstruye los datos fijos con ``_parse_sin_lead_cliente_form`` y ``_parse_simulador_form``
+    (los mismos validadores del flujo guardar, no un re-parseo a mano de los campos ocultos),
+    revalida la huella contra ``huella_datos_fijos`` y recalcula las filas con
+    ``_recalcular_estudio``. Devuelve los datos listos para persistir y las filas para un 422.
+
+    Lanza ``ValidationError`` (causante o datos fijos inválidos), ``ValueError`` (huella inválida
+    o distinta) o ``SimulacionInvalidaError`` (filas no recalculables).
     """
-    saldo_uf = _float_opcional(raw.get("saldo_uf"))
-    valor_uf = _float_opcional(raw.get("valor_uf"))
-    causante_sexo = str(raw.get("causante_sexo") or "").strip()
-    causante_nacimiento = _fecha_desde_valor(raw.get("causante_nacimiento"))
-    if causante_sexo not in ("H", "M") or causante_nacimiento is None:
-        return None
-    causante = Persona(sexo=cast(Literal["H", "M"], causante_sexo), nacimiento=causante_nacimiento)
-
-    conyuge: Persona | None = None
-    conyuge_sexo = str(raw.get("conyuge_sexo") or "").strip()
-    conyuge_nacimiento = _fecha_desde_valor(raw.get("conyuge_nacimiento"))
-    if conyuge_sexo and conyuge_nacimiento is not None:
-        conyuge = Persona(
-            sexo=cast(Literal["H", "M"], _sexo_desde_genero(conyuge_sexo) or conyuge_sexo),
-            nacimiento=conyuge_nacimiento,
-        )
-
-    hijos: list[Hijo] = []
-    for i in range(1, 5):
-        sexo = str(raw.get(f"hijo_sexo_{i}") or "").strip()
-        nacimiento = _fecha_desde_valor(raw.get(f"hijo_nacimiento_{i}"))
-        if not sexo and nacimiento is None:
-            continue
-        if not sexo or nacimiento is None:
-            return None
-        comun_raw = str(raw.get(f"hijo_comun_{i}") or "").strip().casefold()
-        hijos.append(
-            Hijo(
-                sexo=cast(Literal["H", "M"], _sexo_desde_genero(sexo) or sexo),
-                nacimiento=nacimiento,
-                comun=comun_raw in {"1", "true", "on", "si", "sí", "yes"},
-                invalidez=cast(
-                    Literal["no", "parcial", "total"],
-                    str(raw.get(f"hijo_invalidez_{i}") or "no").strip() or "no",
-                ),
-            )
-        )
-    return datos_fijos_desde(
-        saldo_uf=saldo_uf,
-        valor_uf=valor_uf,
+    cliente = _parse_sin_lead_cliente_form(form)
+    simulador_form = _parse_simulador_form(form, tasa_opcional=True)
+    causante = _causante_desde_cliente(cliente)
+    conyuge, hijos = _conyuge_e_hijos(simulador_form)
+    datos_fijos = datos_fijos_desde(
+        saldo_uf=simulador_form.saldo_uf,
+        valor_uf=simulador_form.valor_uf,
         causante=causante,
         conyuge=conyuge,
-        hijos=tuple(hijos),
+        hijos=hijos,
     )
+    huella_enviada = str(form.get("estudio_huella") or "").strip()
+    if not _huella_valida(huella_enviada):
+        raise ValueError(_ESTUDIO_INVALIDO)
+    if huella_enviada != huella_datos_fijos(datos_fijos):
+        raise ValueError(_ESTUDIO_DATOS_FIJOS)
+    filas = _recalcular_estudio(
+        condiciones, fecha_simulacion, simulador_form, causante, conyuge, hijos
+    )
+    return {
+        "datos_fijos": datos_fijos,
+        "simulaciones": _condiciones_a_dicts(condiciones),
+        "estudio_filas": _estudio_display(filas),
+    }
+
+
+def _estudio_filas_en_curso(
+    form: Mapping[str, Any],
+    condiciones: list[CondicionesEstudio],
+    fecha_simulacion: date,
+) -> list[dict[str, Any]]:
+    """Filas del estudio para mostrar en el 422: recalculadas, o solo condiciones si no."""
+    if not condiciones:
+        return []
+    try:
+        return cast(
+            list[dict[str, Any]],
+            _estudio_en_curso_validar(form, condiciones, fecha_simulacion)["estudio_filas"],
+        )
+    except (ValidationError, ValueError):
+        return _estudio_display_condiciones(condiciones)
 
 
 def _crear_lead_error_render(request: Request, form: Mapping[str, Any], errores: list[str]):
-    """Reabre el modal «Crear lead» con 422 y los datos ingresados conservados."""
+    """Reabre el modal «Crear lead» con 422, los datos conservados y las simulaciones visibles."""
     raw = str(form.get("estudio") or "").strip()
+    try:
+        condiciones = parse_estudio(form.get("estudio"))
+    except EstudioInvalidoError:
+        condiciones = []
+    fecha_simulacion = datetime.now(CRM_TZ).date()
     estudio: dict[str, Any] = {
         "estudio_json": raw or "[]",
         "estudio_huella": str(form.get("estudio_huella") or "").strip(),
         "estudio_id": str(form.get("estudio_id") or "").strip(),
-        "estudio_filas": [],
+        "estudio_filas": _estudio_filas_en_curso(form, condiciones, fecha_simulacion),
         "estudio_aviso": None,
         "estudio_no_vacio": raw not in ("", "[]"),
         "estudio_no_guardado": raw not in ("", "[]")
@@ -2073,7 +2084,7 @@ def _crear_lead_error_render(request: Request, form: Mapping[str, Any], errores:
         "",
         None,
         form,
-        fecha_simulacion=datetime.now(CRM_TZ).date(),
+        fecha_simulacion=fecha_simulacion,
         status_code=422,
         sin_lead=True,
         estudio=estudio,
@@ -2108,8 +2119,20 @@ async def simulador_crear_lead(request: Request):
         return _crear_lead_error_render(request, form, [str(exc)])
 
     estudio_id = _estudio_id_desde(form)
-    datos_fijos = _datos_fijos_desde_crear_lead(form)
-    simulaciones = _condiciones_a_dicts(condiciones) if condiciones else None
+    fecha_simulacion = datetime.now(CRM_TZ).date()
+    datos_fijos: dict[str, Any] | None = None
+    simulaciones: list[dict[str, Any]] | None = None
+    if estudio_id is None and condiciones:
+        # Simulaciones en curso: revalidarlas como el flujo «Guardar estudio» (F-1). Si los
+        # datos fijos o la huella no son válidos, se reabre el modal con 422 y el estudio visible.
+        try:
+            validado = _estudio_en_curso_validar(form, condiciones, fecha_simulacion)
+        except ValidationError as exc:
+            return _crear_lead_error_render(request, form, _validation_error_messages(exc))
+        except ValueError as exc:
+            return _crear_lead_error_render(request, form, [str(exc)])
+        datos_fijos = validado["datos_fijos"]
+        simulaciones = validado["simulaciones"]
 
     service = _resolve_service(request)
     try:

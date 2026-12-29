@@ -176,22 +176,39 @@ class EstudioPensionRepository:
             return bool(cur.rowcount == 1)
 
     @staticmethod
-    def vincular(conn: Any, *, id_estudio: Any, id_lead: Any) -> dict[str, Any]:
-        """Vincula un estudio sin lead a un lead recien creado (CRM-PROD-AJUSTES-A-1).
+    def obtener_para_vincular(cur: Any, id_estudio: Any) -> dict[str, Any] | None:
+        """Lee un estudio para vincularlo dentro de la transacción del llamador, con ``FOR UPDATE``.
 
-        Fija ``id_lead`` y deja ``nombre_cliente`` en NULL (el nombre de un lead sale de
+        El bloqueo evita que dos altas concurrentes sobre el mismo estudio sin lead lo revinculen:
+        la primera transacción bloquea la fila; la segunda ve ``id_lead`` ya ocupado tras el commit
+        y no lo vincula (CRM-PROD-AJUSTES-A-1, F-4).
+        """
+        query = """
+            SELECT id_lead, creado_por_subject, simulaciones
+            FROM tpi.estudios_pension
+            WHERE id_estudio = %s
+            FOR UPDATE
+        """
+        cur.execute(query, (str(id_estudio),))
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+    @staticmethod
+    def vincular(conn: Any, *, id_estudio: Any, id_lead: Any) -> bool:
+        """Vincula un estudio sin lead a un lead recién creado, condicional (CRM-PROD-AJUSTES-A-1).
+
+        Solo actualiza si ``id_lead IS NULL`` (comprobando ``rowcount``): si otro alta ganó la
+        fila, no la revincula. Deja ``nombre_cliente`` en NULL (el nombre de un lead sale de
         ``tpi.personas`` y no se copia), cumpliendo el CHECK
         ``estudios_pension_nombre_solo_sin_lead_chk``. No hace commit: el llamador transacciona.
         """
         query = """
             UPDATE tpi.estudios_pension
             SET id_lead = %s, nombre_cliente = NULL, updated_at = now()
-            WHERE id_estudio = %s
-            RETURNING id_estudio, id_lead, creado_por_subject, creado_por_nombre,
-                      actualizado_por_subject, nombre_cliente, datos_fijos,
-                      simulaciones, version_esquema, created_at, updated_at
+            WHERE id_estudio = %s AND id_lead IS NULL
+            RETURNING id_estudio
         """
         with conn.cursor() as cur:
             cur.execute(query, (str(id_lead), str(id_estudio)))
             row = cur.fetchone()
-            return dict(row) if row else {}
+            return row is not None

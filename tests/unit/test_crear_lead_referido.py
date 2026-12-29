@@ -26,7 +26,9 @@ from app.models.solicitud import (
     SolicitudData,
     SolicitudResponse,
 )
+from app.services.simulador_service import datos_fijos_desde, huella_datos_fijos
 from app.services.solicitud_service import SolicitudService
+from app.simulador_pension import Persona
 from app.web.main import create_web_app
 
 LEAD_ID = UUID("11111111-1111-1111-1111-111111111111")
@@ -183,6 +185,25 @@ def _valid_crear_lead_form(csrf: str) -> dict[str, str]:
     }
 
 
+_ESTUDIO_JSON = (
+    '[{"tasa": 4.7, "meses_garantizados": 0, '
+    '"meses_aumento_temporal": 0, "porcentaje_aumento_temporal": 0.0}]'
+)
+
+
+def _huella_estudio_valida() -> str:
+    """Huella de los datos fijos que ``_valid_crear_lead_form`` declara en sus campos ocultos."""
+    return huella_datos_fijos(
+        datos_fijos_desde(
+            saldo_uf=3000.0,
+            valor_uf=38000.0,
+            causante=Persona(sexo="H", nacimiento=date(1960, 1, 15)),
+            conyuge=None,
+            hijos=(),
+        )
+    )
+
+
 # --- AC-2: botón y modal ---------------------------------------------------------
 
 
@@ -281,10 +302,9 @@ def test_crear_lead_valido_303_y_servicio_llamado() -> None:
 def test_crear_lead_conserva_estudio_y_datos_fijos() -> None:
     client, service = _client("coordinator")
     csrf = _csrf(client)
-    estudio = '[{"tasa": 4.7, "meses_garantizados": 0, "meses_aumento_temporal": 0, "porcentaje_aumento_temporal": 0.0}]'
     form = _valid_crear_lead_form(csrf)
-    form["estudio"] = estudio
-    form["estudio_huella"] = "a" * 64
+    form["estudio"] = _ESTUDIO_JSON
+    form["estudio_huella"] = _huella_estudio_valida()
     response = client.post("/simulador/crear-lead", data=form, follow_redirects=False)
     assert response.status_code == 303
 
@@ -301,6 +321,67 @@ def test_crear_lead_conserva_estudio_y_datos_fijos() -> None:
             "porcentaje_aumento_temporal": 0.0,
         }
     ]
+
+
+def test_crear_lead_huella_invalida_422() -> None:
+    client, service = _client("coordinator")
+    csrf = _csrf(client)
+    form = _valid_crear_lead_form(csrf)
+    form["estudio"] = _ESTUDIO_JSON
+    form["estudio_huella"] = "a" * 64  # huella que no corresponde a los datos fijos
+    response = client.post("/simulador/crear-lead", data=form, follow_redirects=False)
+    assert response.status_code == 422
+    assert service.calls == []
+    assert "Los datos del cliente" in response.text
+
+
+def test_crear_lead_huella_distinta_422() -> None:
+    client, service = _client("coordinator")
+    csrf = _csrf(client)
+    form = _valid_crear_lead_form(csrf)
+    form["estudio"] = _ESTUDIO_JSON
+    # Huella válida en forma (64 hex) pero de otros datos fijos (saldo distinto).
+    form["estudio_huella"] = huella_datos_fijos(
+        datos_fijos_desde(
+            saldo_uf=9999.0,
+            valor_uf=38000.0,
+            causante=Persona(sexo="H", nacimiento=date(1960, 1, 15)),
+            conyuge=None,
+            hijos=(),
+        )
+    )
+    response = client.post("/simulador/crear-lead", data=form, follow_redirects=False)
+    assert response.status_code == 422
+    assert service.calls == []
+    assert "Los datos del cliente" in response.text
+
+
+def test_crear_lead_datos_fijos_invalidos_422() -> None:
+    client, service = _client("coordinator")
+    csrf = _csrf(client)
+    form = _valid_crear_lead_form(csrf)
+    form["estudio"] = _ESTUDIO_JSON
+    form["estudio_huella"] = _huella_estudio_valida()
+    form["saldo_uf"] = "1"  # fuera del rango validado por SimuladorForm
+    response = client.post("/simulador/crear-lead", data=form, follow_redirects=False)
+    assert response.status_code == 422
+    assert service.calls == []
+    assert "saldo en UF" in response.text
+
+
+def test_crear_lead_422_muestra_simulaciones_del_estudio() -> None:
+    client, service = _client("coordinator")
+    csrf = _csrf(client)
+    form = _valid_crear_lead_form(csrf)
+    form["rut"] = "1"  # RUT inválido para forzar 422
+    form["estudio"] = _ESTUDIO_JSON
+    form["estudio_huella"] = _huella_estudio_valida()
+    response = client.post("/simulador/crear-lead", data=form)
+    assert response.status_code == 422
+    assert service.calls == []
+    # La tabla del estudio sigue mostrando las filas (F-3), no queda vacía.
+    assert "Simulaciones del estudio" in response.text
+    assert "4,70" in response.text
 
 
 def test_crear_lead_con_estudio_id_pasa_id() -> None:

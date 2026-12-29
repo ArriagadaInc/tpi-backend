@@ -33,7 +33,12 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   `RegistrarSolicitudRequest`, precarga desde el estudio y consentimientos. (3) crear `POST /simulador/crear-lead`
   que en una sola transaccion crea el lead referido en estado `nuevo` sin asignar
   (`origen_lead="referido"`, `fuente_actual="estudio_pension"`) y vincula o guarda el estudio en curso con
-  `nombre_cliente=NULL` y su evento de auditoria, respondiendo 303 a `/leads/{id_lead}`.
+  `nombre_cliente=NULL` y su evento de auditoria, respondiendo 303 a `/leads/{id_lead}`. Las simulaciones en
+  curso se revalidan reutilizando el flujo «Guardar estudio» (`_parse_sin_lead_cliente_form`,
+  `_parse_simulador_form`, huella de datos fijos y recálculo de filas) antes de guardarlas; si no son validas
+  se reabre el modal con 422 y el estudio visible. La vinculacion de un `estudio_id` es condicional
+  (`WHERE id_lead IS NULL` + `FOR UPDATE`); si llega `estudio_id`, las simulaciones en curso se ignoran
+  (el estudio guardado es la fuente de verdad).
 - Por qué: Bloque A (puntos 3 y 5) de la hoja de ruta post-produccion aprobada por el operador el 2026-12-29:
   quitar la jerga de migracion del dashboard y permitir crear un lead referido desde la calculadora sin lead.
 - Clase C: solo `app/web/**`, `app/services/solicitud_service.py`, `app/repositories/solicitud_repository.py`,
@@ -41,10 +46,12 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   `deployment/aws/docker-compose.prod.yml`, `tests/**`, `docs/**` y `CHANGELOG.md`. No se crean ni alteran
   migraciones SQL, no se muta AWS, y no se tocan `docker-compose.yml`, `docker-compose.domainlocked.yml`,
   `docker-compose.ecr.yml`, `Dockerfile`, `.github/**`, `requirements/**` ni `pyproject.toml`.
-- Pruebas: `tests/unit/test_crear_lead_referido.py` (RBAC, CSRF, 422 con preservacion, 303, origen/fuente y
-  vinculacion), `tests/unit/test_prod_config_compose.py` (cutover solo al backoffice) y actualizaciones en
-  `tests/unit/test_executive_dashboard_presentation.py` y `test_executive_dashboard_render.py` (ausencia de «008»
-  en el HTML del dashboard).
+- Pruebas: `tests/unit/test_crear_lead_referido.py` (RBAC, CSRF, 422 con preservacion y estudio visible, 303,
+  origen/fuente, vinculacion y validacion de huella/datos fijos), `tests/integration/test_crear_lead_referido.py`
+  (persistencia del lead referido sin asignacion, vinculacion de estudio guardado, guardado de simulaciones en
+  curso con `nombre_cliente=NULL` y rollback completo), `tests/unit/test_prod_config_compose.py` (cutover solo al
+  backoffice) y actualizaciones en `tests/unit/test_executive_dashboard_presentation.py` y
+  `test_executive_dashboard_render.py` (ausencia de «008» en el HTML del dashboard).
 
 
 ### 2026-12-28 - CRM-PROD-CONFIG-1: configuracion de produccion, bundle CA de RDS, compose PROD y vista SQL 016 (en desarrollo)

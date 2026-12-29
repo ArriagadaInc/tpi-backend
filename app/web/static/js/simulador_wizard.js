@@ -387,11 +387,20 @@
     if (crearLeadModal) {
       crearLeadModal.hidden = true;
     }
+    if (btnCrearLead) {
+      btnCrearLead.focus();
+    }
   }
 
   if (btnCrearLead && crearLeadModal) {
     btnCrearLead.addEventListener("click", () => {
       crearLeadModal.hidden = false;
+      const primerCampo = crearLeadModal.querySelector('input[name="rut"]');
+      setTimeout(() => {
+        if (primerCampo) {
+          primerCampo.focus();
+        }
+      }, 0);
     });
     if (btnCrearLeadCerrar) {
       btnCrearLeadCerrar.addEventListener("click", cerrarCrearLead);

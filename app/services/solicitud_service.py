@@ -187,6 +187,12 @@ class SolicitudService:
         lead dentro del alcance del actor (autor o Socio) se vincula a ``id_lead`` con
         ``nombre_cliente=NULL``; si se traen simulaciones validas en curso se guarda un
         estudio nuevo vinculado; en cualquier otro caso se crea el lead limpio sin fallar.
+
+        Cuando el formulario trae ``estudio_id``, el estudio guardado es la fuente de verdad y
+        las simulaciones en curso (filas no guardadas del campo oculto ``estudio``) se ignoran:
+        no se actualiza el estudio guardado ni se crea un segundo estudio (CRM-PROD-AJUSTES-A-1,
+        F-5). La ruta web valida las simulaciones en curso con ``_estudio_en_curso_validar``
+        antes de llamar a este método, por lo que solo llegan aquí cuando son válidas.
         """
         self._validate_catalogo_ids(
             genero_id=request.solicitud.genero_id,
@@ -233,27 +239,25 @@ class SolicitudService:
         """Vincula un estudio guardado o guarda uno nuevo, dentro de la transaccion del lead.
 
         El ``estudio_id`` solo se vincula si es un estudio sin lead dentro del alcance del
-        actor (autor o Socio); un estudio ajeno se ignora y el lead se crea limpio.
+        actor (autor o Socio); un estudio ajeno se ignora y el lead se crea limpio. Si se trae
+        ``estudio_id``, las simulaciones en curso se ignoran (el estudio guardado manda).
         """
         if estudio_id is not None:
-            cur.execute(
-                """
-                SELECT id_lead, creado_por_subject, simulaciones
-                FROM tpi.estudios_pension
-                WHERE id_estudio = %s
-                """,
-                (str(estudio_id),),
-            )
-            row = cur.fetchone()
-            if row is None:
+            estudio = EstudioPensionRepository.obtener_para_vincular(cur, estudio_id)
+            if estudio is None:
                 return
-            estudio = dict(row)
             en_alcance = estudio.get("id_lead") is None and (
                 is_superuser(actor.role) or estudio.get("creado_por_subject") == actor.subject
             )
             if not en_alcance:
                 return
-            EstudioPensionRepository.vincular(conn, id_estudio=estudio_id, id_lead=id_lead)
+            vinculado = EstudioPensionRepository.vincular(
+                conn, id_estudio=estudio_id, id_lead=id_lead
+            )
+            if not vinculado:
+                # Otro alta ganó la fila entre la lectura (FOR UPDATE) y el UPDATE: no
+                # revincular ni auditar una vinculación que no ocurrió.
+                return
             record_estudio_event(
                 cur,
                 accion=ACCION_ESTUDIO_VINCULADO,
