@@ -1679,10 +1679,6 @@ select:focus {
   color: #7c2d12;
 }
 
-.coverage-banner {
-  color: #0f4c47;
-}
-
 .funnel-unavailable {
   margin: 0;
 }
@@ -2282,6 +2278,48 @@ a:focus-visible {
   margin: 0 0 var(--space-1);
 }
 
+/* Modal «Crear lead» (CRM-PROD-AJUSTES-A-1, AC-2): cabecera fija, cuerpo con scroll
+   interno y acciones visibles sin cortarse, en escritorio y en 360 px. */
+.crear-lead-modal {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - (2 * var(--space-6)));
+}
+.crear-lead-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.crear-lead-form .wizard-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+.crear-lead-consent {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.crear-lead-consent .wizard-field-label {
+  display: block;
+  margin-bottom: var(--space-1);
+}
+.crear-lead-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+.crear-lead-check input[type="checkbox"] {
+  width: auto;
+  height: auto;
+  margin-top: 2px;
+}
+
 /* ---------------------------------------------------------------------------
    Tema claro / oscuro (H3.3.7)
    theme.js sets <html data-theme="light|dark"> before first paint. The light
@@ -2486,7 +2524,6 @@ a:focus-visible {
 
 [data-theme="dark"] .quick-range.is-active,
 [data-theme="dark"] .alert-chip .chip-link,
-[data-theme="dark"] .coverage-banner,
 [data-theme="dark"] .chart-table > summary {
   color: var(--accent-text);
 }
@@ -4131,6 +4168,16 @@ a.ev:focus-visible {
 }
 .sim-head-link {
   margin-bottom: var(--space-3);
+}
+.sim-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.sim-head-actions .sim-head-link {
+  margin-bottom: 0;
 }
 .sim-client {
   display: flex;

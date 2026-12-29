@@ -241,14 +241,16 @@ def test_funnel_is_withheld_without_cutover() -> None:
     assert funnel.disponible is False
     assert funnel.motivo_no_disponible == FUNNEL_SIN_CUTOVER
     assert build_funnel_rows(funnel) == []
-    assert "corte de la migración 008" in (funnel_unavailable_reason(funnel) or "")
+    assert "historial de transiciones" in (funnel_unavailable_reason(funnel) or "")
+    assert "migración 008" not in (funnel_unavailable_reason(funnel) or "")
 
 
 def test_funnel_is_withheld_when_coverage_is_partial() -> None:
     funnel = _funnel(excluidos_pre_cutover=412)
     assert funnel.motivo_no_disponible == FUNNEL_COBERTURA_PARCIAL
     assert build_funnel_rows(funnel) == []
-    assert "historia completa" in (funnel_unavailable_reason(funnel) or "")
+    assert "historial completo" in (funnel_unavailable_reason(funnel) or "")
+    assert "migración 008" not in (funnel_unavailable_reason(funnel) or "")
 
 
 def test_funnel_is_withheld_without_observable_transitions() -> None:

@@ -174,3 +174,24 @@ class EstudioPensionRepository:
         with conn.cursor() as cur:
             cur.execute(query, (str(id_estudio),))
             return bool(cur.rowcount == 1)
+
+    @staticmethod
+    def vincular(conn: Any, *, id_estudio: Any, id_lead: Any) -> dict[str, Any]:
+        """Vincula un estudio sin lead a un lead recien creado (CRM-PROD-AJUSTES-A-1).
+
+        Fija ``id_lead`` y deja ``nombre_cliente`` en NULL (el nombre de un lead sale de
+        ``tpi.personas`` y no se copia), cumpliendo el CHECK
+        ``estudios_pension_nombre_solo_sin_lead_chk``. No hace commit: el llamador transacciona.
+        """
+        query = """
+            UPDATE tpi.estudios_pension
+            SET id_lead = %s, nombre_cliente = NULL, updated_at = now()
+            WHERE id_estudio = %s
+            RETURNING id_estudio, id_lead, creado_por_subject, creado_por_nombre,
+                      actualizado_por_subject, nombre_cliente, datos_fijos,
+                      simulaciones, version_esquema, created_at, updated_at
+        """
+        with conn.cursor() as cur:
+            cur.execute(query, (str(id_lead), str(id_estudio)))
+            row = cur.fetchone()
+            return dict(row) if row else {}

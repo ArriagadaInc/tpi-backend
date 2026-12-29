@@ -407,13 +407,12 @@ class FunnelRow:
 
 _FUNNEL_REASONS: dict[str, str] = {
     FUNNEL_SIN_CUTOVER: (
-        "No hay fecha de corte de la migración 008 configurada, por lo que ninguna "
-        "transición tiene cobertura histórica verificable. No se calculan tasas."
+        "Aún no se ha definido la fecha desde la cual el historial de transiciones se "
+        "considera completo, por lo que no hay una base verificable para calcular tasas."
     ),
     FUNNEL_COBERTURA_PARCIAL: (
-        "Parte de los leads del período ingresó antes del corte de la migración 008 "
-        "y no tiene historia completa de transiciones. Se omiten las tasas en lugar "
-        "de calcularlas sobre una base incompleta."
+        "Parte de los leads del período no cuenta con historial completo de transiciones. "
+        "Se omiten las tasas en lugar de calcularlas sobre una base incompleta."
     ),
     FUNNEL_SIN_TRANSICIONES: (
         "No se registraron transiciones de estado observables en el período "

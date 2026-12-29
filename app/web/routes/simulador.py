@@ -24,6 +24,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal
 from math import isfinite
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -34,6 +35,12 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 from starlette.concurrency import run_in_threadpool
 
 from app.auth.models import AuthenticatedUser, is_superuser
+from app.models.solicitud import (
+    ConsentimientosData,
+    PersonaData,
+    RegistrarSolicitudRequest,
+    SolicitudData,
+)
 from app.services.estudio_pension_service import EstudioPensionError, EstudioPensionService
 from app.services.simulador_service import (
     CRM_TZ,
@@ -523,9 +530,12 @@ def _form_context(
     escenario: Escenario | None = None,
     sin_lead: bool = False,
     estudio: dict[str, Any] | None = None,
+    crear_lead_errores: list[str] | None = None,
+    crear_lead_abierto: bool = False,
 ) -> dict[str, Any]:
     user = _require_web_user(request)
     fecha = fecha_simulacion or datetime.now(CRM_TZ).date()
+    fv = dict(form_values) if form_values else {}
     context: dict[str, Any] = {
         "request": request,
         "selected_user": user,
@@ -540,7 +550,7 @@ def _form_context(
         "public_site_url": getattr(request.app.state, "web_public_site_url", None),
         "csrf_token": _get_csrf_token(request),
         "return_to_url": None if sin_lead else f"/leads/{lead_id}",
-        "form_values": dict(form_values) if form_values else {},
+        "form_values": fv,
         "simulador_errores": simulador_errores or [],
         "fecha_simulacion": fecha,
         "fecha_simulacion_label": fecha.strftime("%d/%m/%Y"),
@@ -549,11 +559,15 @@ def _form_context(
         "resumen": resumen,
         "resultado": resultado,
         "escenario_descripcion": escenario.descripcion if escenario else "",
+        "crear_lead_errores": crear_lead_errores or [],
+        "crear_lead_abierto": crear_lead_abierto,
     }
     context.update(estudio or _estudio_vacio())
     if lead is not None:
         context["sexo_precargado"] = _sexo_desde_genero(lead.get("genero"))
         context["fecha_nacimiento_precargada"] = _fecha_desde_valor(lead.get("fecha_nacimiento"))
+    if sin_lead:
+        context.update(_crear_lead_context(request, fv))
     return context
 
 
@@ -591,6 +605,8 @@ def _render_simulador(
     status_code: int = 200,
     sin_lead: bool = False,
     estudio: dict[str, Any] | None = None,
+    crear_lead_errores: list[str] | None = None,
+    crear_lead_abierto: bool = False,
 ):
     context = _form_context(
         request,
@@ -604,6 +620,8 @@ def _render_simulador(
         escenario=escenario,
         sin_lead=sin_lead,
         estudio=estudio,
+        crear_lead_errores=crear_lead_errores,
+        crear_lead_abierto=crear_lead_abierto,
     )
     return request.app.state.templates.TemplateResponse(
         request, "simulador.html", context, status_code=status_code
@@ -1887,3 +1905,228 @@ async def simulador_sin_lead_accion(request: Request):
         sin_lead=True,
         form=form,
     )
+
+
+# --------------------------------------------------------------------------- #
+# Crear lead desde el estudio de pensión sin lead (CRM-PROD-AJUSTES-A-1, AC-2/AC-3)
+# --------------------------------------------------------------------------- #
+
+
+def _catalogo_crear_lead(service: Any, metodo: str) -> list[dict[str, str]]:
+    """Catálogo activo para el modal «Crear lead», tolerante a services de prueba."""
+    fn = getattr(service, metodo, None)
+    if fn is None:
+        return []
+    try:
+        return [{"id": str(item["id"]), "nombre": str(item["nombre"])} for item in fn()]
+    except Exception:
+        return []
+
+
+def _float_opcional(value: Any) -> float | None:
+    if value is None:
+        return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        return None
+
+
+def _crear_lead_context(request: Request, fv: Mapping[str, Any]) -> dict[str, Any]:
+    """Catálogos y precarga del modal «Crear lead» (AC-2)."""
+    service = _resolve_service(request)
+    saldo_uf = _float_opcional(fv.get("saldo_uf"))
+    valor_uf = _float_opcional(fv.get("valor_uf"))
+    saldo_afp_sugerido = ""
+    if saldo_uf is not None and valor_uf is not None:
+        saldo_afp_sugerido = str(round(saldo_uf * valor_uf))
+    genero_sugerido = {"H": "Masculino", "M": "Femenino"}.get(
+        str(fv.get("causante_sexo") or "").strip(), ""
+    )
+    return {
+        "crear_lead_catalogo_genero": _catalogo_crear_lead(service, "get_catalogo_genero"),
+        "crear_lead_catalogo_estado_civil": _catalogo_crear_lead(
+            service, "get_catalogo_estado_civil"
+        ),
+        "crear_lead_catalogo_afp": _catalogo_crear_lead(service, "get_catalogo_afp"),
+        "crear_lead_saldo_afp_sugerido": saldo_afp_sugerido,
+        "crear_lead_genero_sugerido": genero_sugerido,
+    }
+
+
+def _uuid_crear_lead(value: Any, label: str) -> UUID:
+    raw = str(value or "").strip()
+    if not raw:
+        raise ValueError(f"Debes seleccionar {label}.")
+    try:
+        return UUID(raw)
+    except ValueError:
+        raise ValueError(f"Debes seleccionar un {label} válido.") from None
+
+
+def _parse_crear_lead_request(raw: Mapping[str, Any]) -> RegistrarSolicitudRequest:
+    """Construye y valida el agregado del lead referido reutilizando los modelos canónicos."""
+    nacimiento = _fecha_desde_valor(raw.get("fecha_nacimiento"))
+    if nacimiento is None:
+        raise ValueError("Debes indicar una fecha de nacimiento válida.")
+    saldo_raw = str(raw.get("saldo_afp") or "").strip()
+    if not saldo_raw:
+        raise ValueError("Debes indicar el saldo AFP.")
+    try:
+        saldo_afp = Decimal(saldo_raw.replace("$", "").replace(",", "").strip())
+    except Exception:
+        raise ValueError("Saldo debe ser numérico.") from None
+    return RegistrarSolicitudRequest(
+        persona=PersonaData(
+            rut=str(raw.get("rut") or ""),
+            nombre_completo=str(raw.get("nombre_completo") or ""),
+            email=str(raw.get("email") or ""),
+            telefono=str(raw.get("telefono") or ""),
+            fecha_nacimiento=nacimiento,
+        ),
+        solicitud=SolicitudData(
+            genero_id=_uuid_crear_lead(raw.get("genero_id"), "el género"),
+            estado_civil_id=_uuid_crear_lead(raw.get("estado_civil_id"), "el estado civil"),
+            afp_id=_uuid_crear_lead(raw.get("afp_id"), "la AFP"),
+            saldo_afp=saldo_afp,
+            comentarios=raw.get("comentarios") or None,
+        ),
+        consentimientos=ConsentimientosData(
+            acepta_terminos=bool(raw.get("acepta_terminos")),
+            acepta_politica_privacidad=bool(raw.get("acepta_politica_privacidad")),
+            finalidad_contacto=bool(raw.get("finalidad_contacto")),
+        ),
+    )
+
+
+def _datos_fijos_desde_crear_lead(raw: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Reconstruye los datos fijos del estudio en curso desde el formulario del modal.
+
+    Devuelve ``None`` cuando no hay un causante válido (no se guarda un estudio nuevo); los
+    datos de cónyuge e hijos incompletos también invalidan el guardado (se crea el lead limpio).
+    """
+    saldo_uf = _float_opcional(raw.get("saldo_uf"))
+    valor_uf = _float_opcional(raw.get("valor_uf"))
+    causante_sexo = str(raw.get("causante_sexo") or "").strip()
+    causante_nacimiento = _fecha_desde_valor(raw.get("causante_nacimiento"))
+    if causante_sexo not in ("H", "M") or causante_nacimiento is None:
+        return None
+    causante = Persona(sexo=cast(Literal["H", "M"], causante_sexo), nacimiento=causante_nacimiento)
+
+    conyuge: Persona | None = None
+    conyuge_sexo = str(raw.get("conyuge_sexo") or "").strip()
+    conyuge_nacimiento = _fecha_desde_valor(raw.get("conyuge_nacimiento"))
+    if conyuge_sexo and conyuge_nacimiento is not None:
+        conyuge = Persona(
+            sexo=cast(Literal["H", "M"], _sexo_desde_genero(conyuge_sexo) or conyuge_sexo),
+            nacimiento=conyuge_nacimiento,
+        )
+
+    hijos: list[Hijo] = []
+    for i in range(1, 5):
+        sexo = str(raw.get(f"hijo_sexo_{i}") or "").strip()
+        nacimiento = _fecha_desde_valor(raw.get(f"hijo_nacimiento_{i}"))
+        if not sexo and nacimiento is None:
+            continue
+        if not sexo or nacimiento is None:
+            return None
+        comun_raw = str(raw.get(f"hijo_comun_{i}") or "").strip().casefold()
+        hijos.append(
+            Hijo(
+                sexo=cast(Literal["H", "M"], _sexo_desde_genero(sexo) or sexo),
+                nacimiento=nacimiento,
+                comun=comun_raw in {"1", "true", "on", "si", "sí", "yes"},
+                invalidez=cast(
+                    Literal["no", "parcial", "total"],
+                    str(raw.get(f"hijo_invalidez_{i}") or "no").strip() or "no",
+                ),
+            )
+        )
+    return datos_fijos_desde(
+        saldo_uf=saldo_uf,
+        valor_uf=valor_uf,
+        causante=causante,
+        conyuge=conyuge,
+        hijos=tuple(hijos),
+    )
+
+
+def _crear_lead_error_render(request: Request, form: Mapping[str, Any], errores: list[str]):
+    """Reabre el modal «Crear lead» con 422 y los datos ingresados conservados."""
+    raw = str(form.get("estudio") or "").strip()
+    estudio: dict[str, Any] = {
+        "estudio_json": raw or "[]",
+        "estudio_huella": str(form.get("estudio_huella") or "").strip(),
+        "estudio_id": str(form.get("estudio_id") or "").strip(),
+        "estudio_filas": [],
+        "estudio_aviso": None,
+        "estudio_no_vacio": raw not in ("", "[]"),
+        "estudio_no_guardado": raw not in ("", "[]")
+        and not str(form.get("estudio_id") or "").strip(),
+        "estudio_abierto_editable": False,
+    }
+    return _render_simulador(
+        request,
+        "",
+        None,
+        form,
+        fecha_simulacion=datetime.now(CRM_TZ).date(),
+        status_code=422,
+        sin_lead=True,
+        estudio=estudio,
+        crear_lead_errores=errores,
+        crear_lead_abierto=True,
+    )
+
+
+@router.post("/simulador/crear-lead")
+async def simulador_crear_lead(request: Request):
+    user = _require_web_user(request)
+    if user is None:
+        return RedirectResponse(url="/login", status_code=307)
+    if not SimuladorService.can_simulate_sin_lead(user):
+        return PlainTextResponse(_NO_AUTORIZADO, status_code=403)
+
+    form = await request.form()
+    if not _validate_csrf_token(request, str(form.get("csrf_token") or "")):
+        return PlainTextResponse(
+            "La sesion de seguridad ha expirado. Recarga la pagina e intenta nuevamente.",
+            status_code=403,
+        )
+
+    try:
+        lead_request = _parse_crear_lead_request(form)
+        condiciones = parse_estudio(form.get("estudio"))
+    except ValidationError as exc:
+        return _crear_lead_error_render(request, form, _validation_error_messages(exc))
+    except EstudioInvalidoError:
+        return _crear_lead_error_render(request, form, [_ESTUDIO_INVALIDO])
+    except ValueError as exc:
+        return _crear_lead_error_render(request, form, [str(exc)])
+
+    estudio_id = _estudio_id_desde(form)
+    datos_fijos = _datos_fijos_desde_crear_lead(form)
+    simulaciones = _condiciones_a_dicts(condiciones) if condiciones else None
+
+    service = _resolve_service(request)
+    try:
+        response = await run_in_threadpool(
+            service.registrar_lead_referido_desde_estudio,
+            lead_request,
+            actor=user,
+            estudio_id=estudio_id,
+            datos_fijos=datos_fijos,
+            simulaciones=simulaciones,
+        )
+    except ValueError as exc:
+        return _crear_lead_error_render(request, form, [str(exc)])
+    except Exception:
+        return _crear_lead_error_render(
+            request, form, ["No fue posible crear el lead. Intenta nuevamente."]
+        )
+
+    _set_flash(request, "Lead creado correctamente.")
+    return RedirectResponse(url=f"/leads/{response.id_lead}", status_code=303)

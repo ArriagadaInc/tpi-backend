@@ -23,6 +23,30 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
 
+### 2026-12-29 - CRM-PROD-AJUSTES-A-1: dashboard sin aviso de corte 008 y creacion de lead referido desde Estudio de pension (en desarrollo)
+
+- Qué se hace: (1) eliminar del Dashboard Ejecutivo las referencias tecnicas al corte de la migracion 008
+  (`coverage-banner` en `executive_dashboard.html`, subtitulo del funnel y mensajes `_FUNNEL_REASONS` en
+  `dashboard_presentation.py`) y propagar `LEAD_STATE_HISTORY_CUTOVER: ${LEAD_STATE_HISTORY_CUTOVER:-}` al
+  servicio `backoffice` de `deployment/aws/docker-compose.prod.yml`. (2) agregar en el Estudio de pension sin lead
+  (`/simulador`, solo `sin_lead=True`) el boton y modal accesible «Crear lead» con todos los campos de
+  `RegistrarSolicitudRequest`, precarga desde el estudio y consentimientos. (3) crear `POST /simulador/crear-lead`
+  que en una sola transaccion crea el lead referido en estado `nuevo` sin asignar
+  (`origen_lead="referido"`, `fuente_actual="estudio_pension"`) y vincula o guarda el estudio en curso con
+  `nombre_cliente=NULL` y su evento de auditoria, respondiendo 303 a `/leads/{id_lead}`.
+- Por qué: Bloque A (puntos 3 y 5) de la hoja de ruta post-produccion aprobada por el operador el 2026-12-29:
+  quitar la jerga de migracion del dashboard y permitir crear un lead referido desde la calculadora sin lead.
+- Clase C: solo `app/web/**`, `app/services/solicitud_service.py`, `app/repositories/solicitud_repository.py`,
+  `app/repositories/estudio_pension_repository.py`, `app/services/simulador_auditoria.py`,
+  `deployment/aws/docker-compose.prod.yml`, `tests/**`, `docs/**` y `CHANGELOG.md`. No se crean ni alteran
+  migraciones SQL, no se muta AWS, y no se tocan `docker-compose.yml`, `docker-compose.domainlocked.yml`,
+  `docker-compose.ecr.yml`, `Dockerfile`, `.github/**`, `requirements/**` ni `pyproject.toml`.
+- Pruebas: `tests/unit/test_crear_lead_referido.py` (RBAC, CSRF, 422 con preservacion, 303, origen/fuente y
+  vinculacion), `tests/unit/test_prod_config_compose.py` (cutover solo al backoffice) y actualizaciones en
+  `tests/unit/test_executive_dashboard_presentation.py` y `test_executive_dashboard_render.py` (ausencia de «008»
+  en el HTML del dashboard).
+
+
 ### 2026-12-28 - CRM-PROD-CONFIG-1: configuracion de produccion, bundle CA de RDS, compose PROD y vista SQL 016 (en desarrollo)
 
 - Qué se hace: (1) habilitar la autenticacion de base de datos en produccion: `validate_auth_configuration()`

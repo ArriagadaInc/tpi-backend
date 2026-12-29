@@ -783,6 +783,23 @@ class SolicitudRepository:
         )
 
     @staticmethod
+    def marcar_lead_referido(cur: Any, id_lead: UUID) -> None:
+        """Fija ``origen_lead``/``fuente_actual`` del lead referido dentro de la transacción.
+
+        El alta reutiliza ``_create_solicitud_in_cursor`` (que conserva los defaults del alta
+        pública); este UPDATE parametrizado distingue el lead creado desde el Estudio de
+        pensión sin alterar los defaults de otros flujos.
+        """
+        cur.execute(
+            """
+            UPDATE tpi.leads
+            SET origen_lead = %s, fuente_actual = %s
+            WHERE id_lead = %s
+            """,
+            ("referido", "estudio_pension", str(id_lead)),
+        )
+
+    @staticmethod
     def get_solicitud_by_id(id_lead: UUID) -> dict[str, Any] | None:
         """
         Obtiene una solicitud completa (con datos relacionados) por ID.
