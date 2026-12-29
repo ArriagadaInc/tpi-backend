@@ -208,7 +208,7 @@ def test_vincula_estudio_guardado_sin_lead() -> None:
 
     estudio = _estudio(id_estudio)
     assert estudio is not None
-    assert estudio["id_lead"] == str(response.id_lead)
+    assert str(estudio["id_lead"]) == str(response.id_lead)
     assert estudio["nombre_cliente"] is None
     assert _n_eventos("estudio_pension_vinculado", id_estudio) == 1
 
@@ -234,7 +234,7 @@ def test_guarda_simulaciones_en_curso_con_nombre_nulo() -> None:
             (str(response.id_lead),),
         ).fetchone()
     assert row is not None
-    assert row["id_lead"] == str(response.id_lead)
+    assert str(row["id_lead"]) == str(response.id_lead)
     assert row["nombre_cliente"] is None  # nombre_cliente NULL
     assert int(row["n"]) == 1
     assert _n_eventos("estudio_pension_guardado", row["id_estudio"]) == 1
