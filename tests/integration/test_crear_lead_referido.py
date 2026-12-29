@@ -17,6 +17,7 @@ from uuid import UUID
 
 import pytest
 from psycopg import connect
+from psycopg.rows import dict_row
 
 from app.auth.models import AuthenticatedUser, UserRole
 from app.config import Settings, get_settings
@@ -104,23 +105,32 @@ def _simulaciones() -> list[dict[str, Any]]:
     ]
 
 
-def _limpiar(lead_id: Any | None = None) -> None:
+def _limpiar() -> None:
+    """Deja limpia la base de referidos, estudios y su auditoría (orden de FKs).
+
+    Las hijas que referencian ``tpi.leads`` (auditoria, consentimientos, asignaciones) se
+    borran antes que el propio lead; el estudio y sus eventos se borran aparte (los eventos
+    de «guardar» de un estudio sin lead llevan ``id_lead=NULL`` y se cubren por ``accion``).
+    """
     with connect(get_settings().get_database_url(), autocommit=True) as conn:
-        if lead_id is not None:
-            conn.execute("DELETE FROM tpi.consentimientos WHERE id_lead = %s", (str(lead_id),))
-            conn.execute("DELETE FROM tpi.leads WHERE id_lead = %s", (str(lead_id),))
-        # Limpia también cualquier lead referido residual de corridas previas fallidas.
+        conn.execute(
+            "DELETE FROM tpi.auditoria WHERE accion LIKE 'estudio_pension_%' "
+            "OR id_lead IN (SELECT id_lead FROM tpi.leads WHERE origen_lead = 'referido')"
+        )
         conn.execute(
             "DELETE FROM tpi.consentimientos WHERE id_lead IN "
             "(SELECT id_lead FROM tpi.leads WHERE origen_lead = 'referido')"
         )
-        conn.execute("DELETE FROM tpi.leads WHERE origen_lead = 'referido'")
-        conn.execute(f"DELETE FROM tpi.auditoria WHERE accion IN {_ACCIONES_ESTUDIO}")
+        conn.execute(
+            "DELETE FROM tpi.asignaciones WHERE id_lead IN "
+            "(SELECT id_lead FROM tpi.leads WHERE origen_lead = 'referido')"
+        )
         conn.execute("DELETE FROM tpi.estudios_pension")
+        conn.execute("DELETE FROM tpi.leads WHERE origen_lead = 'referido'")
 
 
 def _lead(lead_id: Any) -> dict[str, Any] | None:
-    with connect(get_settings().get_database_url()) as conn:
+    with connect(get_settings().get_database_url(), row_factory=dict_row) as conn:
         row = conn.execute(
             "SELECT estado_lead, origen_lead, fuente_actual FROM tpi.leads " "WHERE id_lead = %s",
             (str(lead_id),),
@@ -129,16 +139,16 @@ def _lead(lead_id: Any) -> dict[str, Any] | None:
 
 
 def _n_asignaciones(lead_id: Any) -> int:
-    with connect(get_settings().get_database_url()) as conn:
+    with connect(get_settings().get_database_url(), row_factory=dict_row) as conn:
         row = conn.execute(
             "SELECT count(*) AS n FROM tpi.asignaciones WHERE id_lead = %s",
             (str(lead_id),),
         ).fetchone()
-        return int(row[0])
+        return int(row["n"])
 
 
 def _estudio(id_estudio: Any) -> dict[str, Any] | None:
-    with connect(get_settings().get_database_url()) as conn:
+    with connect(get_settings().get_database_url(), row_factory=dict_row) as conn:
         row = conn.execute(
             "SELECT id_lead, nombre_cliente, jsonb_array_length(simulaciones) AS n "
             "FROM tpi.estudios_pension WHERE id_estudio = %s",
@@ -148,7 +158,7 @@ def _estudio(id_estudio: Any) -> dict[str, Any] | None:
 
 
 def _n_eventos(accion: str, id_estudio: Any | None = None) -> int:
-    with connect(get_settings().get_database_url()) as conn:
+    with connect(get_settings().get_database_url(), row_factory=dict_row) as conn:
         if id_estudio is None:
             row = conn.execute(
                 "SELECT count(*) AS n FROM tpi.auditoria WHERE accion = %s", (accion,)
@@ -159,7 +169,7 @@ def _n_eventos(accion: str, id_estudio: Any | None = None) -> int:
                 "WHERE accion = %s AND detalle->>'id_estudio' = %s",
                 (accion, str(id_estudio)),
             ).fetchone()
-        return int(row[0])
+        return int(row["n"])
 
 
 def test_persiste_lead_referido_sin_asignacion() -> None:
@@ -175,7 +185,7 @@ def test_persiste_lead_referido_sin_asignacion() -> None:
     assert lead["fuente_actual"] == "estudio_pension"
     assert _n_asignaciones(response.id_lead) == 0
 
-    _limpiar(response.id_lead)
+    _limpiar()
 
 
 def test_vincula_estudio_guardado_sin_lead() -> None:
@@ -202,7 +212,7 @@ def test_vincula_estudio_guardado_sin_lead() -> None:
     assert estudio["nombre_cliente"] is None
     assert _n_eventos("estudio_pension_vinculado", id_estudio) == 1
 
-    _limpiar(response.id_lead)
+    _limpiar()
 
 
 def test_guarda_simulaciones_en_curso_con_nombre_nulo() -> None:
@@ -216,7 +226,7 @@ def test_guarda_simulaciones_en_curso_con_nombre_nulo() -> None:
         simulaciones=_simulaciones(),
     )
 
-    with connect(get_settings().get_database_url()) as conn:
+    with connect(get_settings().get_database_url(), row_factory=dict_row) as conn:
         row = conn.execute(
             "SELECT id_estudio, id_lead, nombre_cliente, "
             "jsonb_array_length(simulaciones) AS n "
@@ -224,12 +234,12 @@ def test_guarda_simulaciones_en_curso_con_nombre_nulo() -> None:
             (str(response.id_lead),),
         ).fetchone()
     assert row is not None
-    assert row[1] == str(response.id_lead)
-    assert row[2] is None  # nombre_cliente NULL
-    assert int(row[3]) == 1
-    assert _n_eventos("estudio_pension_guardado", row[0]) == 1
+    assert row["id_lead"] == str(response.id_lead)
+    assert row["nombre_cliente"] is None  # nombre_cliente NULL
+    assert int(row["n"]) == 1
+    assert _n_eventos("estudio_pension_guardado", row["id_estudio"]) == 1
 
-    _limpiar(response.id_lead)
+    _limpiar()
 
 
 def test_rollback_completo_si_falla_la_vinculacion() -> None:
@@ -249,7 +259,7 @@ def test_rollback_completo_si_falla_la_vinculacion() -> None:
             )
 
     # Nada quedó a medias: ni lead, ni estudio, ni evento de auditoría.
-    with connect(get_settings().get_database_url()) as conn:
+    with connect(get_settings().get_database_url(), row_factory=dict_row) as conn:
         lead_row = conn.execute(
             "SELECT count(*) AS n FROM tpi.leads WHERE origen_lead = 'referido'"
         ).fetchone()
@@ -257,6 +267,6 @@ def test_rollback_completo_si_falla_la_vinculacion() -> None:
         audit_row = conn.execute(
             f"SELECT count(*) AS n FROM tpi.auditoria WHERE accion IN {_ACCIONES_ESTUDIO}"
         ).fetchone()
-    assert int(lead_row[0]) == 0
-    assert int(estudio_row[0]) == 0
-    assert int(audit_row[0]) == 0
+    assert int(lead_row["n"]) == 0
+    assert int(estudio_row["n"]) == 0
+    assert int(audit_row["n"]) == 0
