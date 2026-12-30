@@ -5,7 +5,7 @@ Usa repositorios falsos para ejercitar la logica de negocio sin base de datos.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, cast
 from uuid import UUID
 
@@ -74,6 +74,7 @@ class FakeAgendaRepo:
         self.ownership = ownership if ownership is not None else {LEAD: RUNNER}
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.agenda_events: list[dict[str, Any]] = []
+        self.ocupados: list[dict[str, Any]] = []
 
     def get_responsables(self) -> list[dict[str, Any]]:
         return list(self.responsables)
@@ -92,6 +93,9 @@ class FakeAgendaRepo:
 
     def list_citas(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
         return []
+
+    def list_ocupados(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
+        return list(self.ocupados)
 
     def get_lead_agenda_events(self, id_lead: UUID) -> list[dict[str, Any]]:
         return list(self.agenda_events)
@@ -143,16 +147,14 @@ def test_permisos_matriz():
 # ------------------------------------------------------------------ responsables
 
 
-def test_runner_solo_elige_socio():
+def test_runner_elige_socio_o_coordinador():
     service, _ = _service()
     runner = _user("advisor", advisor_id=RUNNER)
     assert service.can_agendar(runner)
     # Runner elige Socio: ok
-    responsable = service._resolve_responsable(SOCIO_A, runner, LEAD)
-    assert responsable["rol"] == "socio"
-    # Runner elige Coordinador: rechazo
-    with pytest.raises(AgendaPermissionError):
-        service._resolve_responsable(COORD, runner, LEAD)
+    assert service._resolve_responsable(SOCIO_A, runner, LEAD)["rol"] == "socio"
+    # Runner elige Coordinador: ok (CRM-PROD-AJUSTES-B-1 AC-2)
+    assert service._resolve_responsable(COORD, runner, LEAD)["rol"] == "asesor"
 
 
 def test_coordinador_elige_self_o_socio():
@@ -165,12 +167,12 @@ def test_coordinador_elige_self_o_socio():
     assert service._resolve_responsable(SOCIO_A, coordinador, LEAD)["rol"] == "socio"
 
 
-def test_coordinador_responsable_solo_de_su_cartera():
+def test_socio_elige_coordinador_de_cartera_ajena():
     service, repo = _service()
-    repo.ownership = {LEAD: RUNNER}  # el lead es de otro runner
+    repo.ownership = {LEAD: RUNNER}  # el lead es de un Runner
     socio = _user("ceo")
-    with pytest.raises(AgendaValidationError):
-        service._resolve_responsable(COORD, socio, LEAD)
+    # Un Socio puede elegir a un Coordinador aunque el lead no sea de su cartera
+    assert service._resolve_responsable(COORD, socio, LEAD)["rol"] == "asesor"
 
 
 def test_socio_elige_socio_o_coordinador_dueno():
@@ -188,13 +190,12 @@ def test_responsable_inexistente_rechazado():
         service._resolve_responsable(UUID("ffffffff-ffff-ffff-ffff-ffffffffffff"), socio, LEAD)
 
 
-def test_responsables_para_agendar_filtrados_por_actor():
+def test_responsables_para_agendar_todos_los_activos():
     service, repo = _service()
     repo.ownership = {LEAD: RUNNER}
     runner_opts = service.get_responsables_para_agendar(LEAD, _user("advisor", advisor_id=RUNNER))
-    assert {r["rol"] for r in runner_opts} == {"socio"}
+    assert {UUID(r["id_asesor"]) for r in runner_opts} == {SOCIO_A, SOCIO_B, COORD}
 
-    repo.ownership = {LEAD: COORD}
     coord_opts = service.get_responsables_para_agendar(LEAD, _user("coordinator", advisor_id=COORD))
     assert {UUID(r["id_asesor"]) for r in coord_opts} == {SOCIO_A, SOCIO_B, COORD}
 
@@ -406,3 +407,94 @@ def test_identity_sin_asesor_activo_falla_cerrado():
             nota=None,
             actor=runner,
         )
+
+
+# ------------------------------------------------------------------ AC-2: responsable de cita
+
+
+def test_coordinador_responsable_ve_nombre_en_calendario():
+    service, repo = _service()
+    fila = _cita_row(LEAD, RUNNER, cita_id=UUID("33333333-3333-3333-3333-333333333333"))
+    fila["id_asesor"] = str(COORD)  # el responsable es el Coordinador
+    repo.citas_rows = [fila]
+    repo.list_citas = lambda *a, **k: list(repo.citas_rows)  # type: ignore[method-assign]
+    views = service.get_agenda(
+        desde=datetime(2026, 1, 1, tzinfo=AGENDA_TZ),
+        hasta=datetime(2026, 2, 1, tzinfo=AGENDA_TZ),
+        user=_user("coordinator", advisor_id=COORD),
+    )
+    assert views[0]["lead_fuera_de_alcance"] is False
+    assert views[0]["lead_nombre"] == "Juan Perez"
+    assert views[0]["id_lead"] == str(LEAD)
+
+
+def test_coordinador_no_responsable_no_ve_lead_ajeno():
+    service, repo = _service()
+    fila = _cita_row(LEAD, RUNNER, cita_id=UUID("33333333-3333-3333-3333-333333333333"))
+    fila["id_asesor"] = str(SOCIO_A)  # el responsable es un Socio, no el Coordinador
+    repo.citas_rows = [fila]
+    repo.list_citas = lambda *a, **k: list(repo.citas_rows)  # type: ignore[method-assign]
+    views = service.get_agenda(
+        desde=datetime(2026, 1, 1, tzinfo=AGENDA_TZ),
+        hasta=datetime(2026, 2, 1, tzinfo=AGENDA_TZ),
+        user=_user("coordinator", advisor_id=COORD),
+    )
+    assert views[0]["lead_fuera_de_alcance"] is True
+    assert views[0]["lead_nombre"] is None
+
+
+def test_coordinador_responsable_puede_marcar_asistencia():
+    service, repo = _service()
+    repo.citas = {
+        CITA: {
+            "id_cita": str(CITA),
+            "id_lead": str(LEAD),
+            "id_asesor": str(COORD),
+            "estado_cita": "agendada",
+            "fecha_hora": datetime(2099, 1, 15, 10, 0, tzinfo=AGENDA_TZ),
+        }
+    }
+    coordinador = _user("coordinator", advisor_id=COORD)
+    service.marcar_realizada(cita_id=CITA, actor=coordinador)
+    assert repo.calls and repo.calls[0][0] == "complete_cita"
+
+
+def test_coordinador_responsable_puede_reagendar():
+    service, repo = _service()
+    repo.citas = {
+        CITA: {
+            "id_cita": str(CITA),
+            "id_lead": str(LEAD),
+            "id_asesor": str(COORD),
+            "estado_cita": "agendada",
+            "fecha_hora": datetime(2099, 1, 15, 10, 0, tzinfo=AGENDA_TZ),
+        }
+    }
+    coordinador = _user("coordinator", advisor_id=COORD)
+    service.reagendar(
+        cita_id=CITA,
+        responsable_id=COORD,
+        fecha="2099-02-16",
+        hora="10:00",
+        duracion=30,
+        modalidad="Google Meet",
+        link=None,
+        nota=None,
+        actor=coordinador,
+    )
+    assert repo.calls and repo.calls[0][0] == "update_cita"
+
+
+# ------------------------------------------------------------------ AC-3: disponibilidad
+
+
+def test_get_disponibilidad_devuelve_solo_horas():
+    service, repo = _service()
+    repo.ocupados = [
+        {
+            "fecha_hora": datetime(2026, 3, 9, 13, 0, tzinfo=AGENDA_TZ),
+            "fecha_hora_fin": datetime(2026, 3, 9, 13, 30, tzinfo=AGENDA_TZ),
+        },
+    ]
+    bloques = service.get_disponibilidad(responsable_id=COORD, fecha=date(2026, 3, 9))
+    assert bloques == [{"inicio": "13:00", "fin": "13:30"}]

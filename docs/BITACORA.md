@@ -23,6 +23,49 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
 
+### 2026-12-29 - CRM-PROD-AJUSTES-B-1: calendarios personales por Socio y Coordinador y disponibilidad al agendar para Runners (en desarrollo)
+
+- Qué se hace: (1) hacer que cada Socio (`ceo`/`cto`) y cada Coordinador (`coordinator`) abra `GET /agenda` por
+  defecto en su propio calendario personal: sin parametro `responsable`, el servidor resuelve su `advisor_id` (si
+  esta entre los responsables activos de `agenda.list_responsables()`; sin `advisor_id` activo, fallback seguro a
+  «Todos») y filtra semana y lista de proximas citas a ese responsable, conservando los chips/selector para cambiar a
+  otro Socio, otro Coordinador o «Todos» (`responsable=todos` explicito, preservado al cambiar de semana o entre
+  Semana/Lista); el subtitulo refleja la vista actual. Los Runners siguen abriendo «Todos» por defecto y viendo «De
+  otra cartera» (sin PII) para leads ajenos. (2) habilitar que los Runners agenden y reagenden reuniones con Socios y
+  Coordinadores: `AgendaService.get_responsables_para_agendar()` y `_resolve_responsable()` permiten cualquier asesor
+  activo con `atiende_reuniones = true` (eliminando la restriccion que limitaba al Runner solo a Socios o al
+  Coordinador solo a su cartera), sin reasignar el lead (sigue en la cartera del Runner). El Coordinador responsable
+  (`id_asesor`) de una cita: ve el nombre y el enlace en `/agenda` (`_lead_visible_to`); abre la ficha
+  `GET /leads/{id_lead}` y el estudio `/leads/{id_lead}/simulador` con PII enmascarada
+  (`SolicitudRepository.lead_active_cita_responsable`, solo cita en estado `agendada`, fail-closed 404 sin cartera ni
+  cita); y marca Realizada/No asistio y reagenda/cancela sin fallar por `_lead_owned`/`advisor_scope`
+  (`AgendaRepository._cita_actionable` + `_status_scope`, actualizando estado del lead y auditoria en la misma
+  transaccion). (3) agregar `GET /agenda/disponibilidad` (autenticado, RBAC `can_agendar`, con `excluir_cita_id`
+  opcional) que devuelve solo las franjas horarias ocupadas del responsable sin ningun dato del lead/cliente, y un
+  panel en vivo en `agenda_form_fields.html` + `app/web/static/js/agenda_disponibilidad.js` (defer, versioned_static,
+  sin scripts ni estilos inline) que muestra bloques ocupados/libres y copia un horario libre al campo de hora.
+- Por qué: Bloque B (punto 4) de la hoja de ruta post-produccion aprobada por el operador el 2026-12-29: cada Socio y
+  Coordinador debe entrar a su propio calendario, los Runners deben poder agendar con Socios y Coordinadores viendo
+  su disponibilidad sin exponer PII, y el Coordinador responsable de una cita debe poder abrir la ficha y marcar la
+  asistencia manteniendo el lead asignado al Runner.
+- Clase A: solo `app/repositories/agenda_repository.py`, `app/repositories/solicitud_repository.py`,
+  `app/services/agenda_service.py`, `app/services/solicitud_service.py`, `app/web/routes/agenda.py`,
+  `app/web/static/css/app.css`, `app/web/static/js/agenda_disponibilidad.js`, `app/web/templates/agenda.html`,
+  `app/web/templates/agenda_form_fields.html`, `app/web/templates/base.html`, `tests/**`, `CHANGELOG.md` y
+  `docs/BITACORA.md`. No se crean ni alteran migraciones SQL, no se muta AWS y no se tocan `deployment/**`,
+  `Dockerfile`, `docker-compose*.yml`, `.github/**`, `requirements/**` ni `pyproject.toml`. `scripts/ui_css_audit.py`
+  no empeora ninguna metrica (colores sueltos 64, tamanos 13, radios 11, sombras 6, espaciados 65, cortes responsive
+  sin cambios, 0 `!important` nuevos, 0 estilos inline nuevos).
+- Pruebas: `tests/unit/test_agenda_web.py` (calendario personal por defecto para Socio y Coordinador, cambio explicito
+  a otro responsable y a Todos, Coordinador responsable abriendo ficha con PII enmascarada y marcando realizada,
+  aislamiento 404 para otro Coordinador sin cita, disponibilidad con RBAC/parametros/cero PII y exclusion al
+  reagendar), `tests/unit/test_agenda_service.py` (Runner eligiendo Socio o Coordinador, responsable actuando sin ser
+  dueno, `get_disponibilidad` solo horas) y `tests/integration/test_agenda_repository.py` (PostgreSQL: `list_ocupados`
+  sin PII y con `excluir_cita_id`, `lead_active_cita_responsable`, no-reasignado al agendar con responsable distinto,
+  Coordinador responsable marcando realizada/no asistio y reagendando/cancelando sin ser dueno, y 404 para un
+  Coordinador no responsable ni dueno).
+
+
 ### 2026-12-29 - CRM-PROD-AJUSTES-A-1: dashboard sin aviso de corte 008 y creacion de lead referido desde Estudio de pension (en desarrollo)
 
 - Qué se hace: (1) eliminar del Dashboard Ejecutivo las referencias tecnicas al corte de la migracion 008

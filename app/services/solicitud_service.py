@@ -404,9 +404,17 @@ class SolicitudService:
             if advisor_id is None:
                 return None
             lead_id = self._normalize_uuid(id_lead, "lead")
-            if not self.repository.lead_active_assignment_belongs_to(lead_id, advisor_id):
-                return None
-            return solicitud
+            if self.repository.lead_active_assignment_belongs_to(lead_id, advisor_id):
+                return solicitud
+            # CRM-PROD-AJUSTES-B-1 (AC-2): el Coordinador responsable de la cita agendada
+            # del lead abre la ficha y el simulador con PII enmascarada (sin ver leads
+            # ajenos donde no sea dueno de cartera ni responsable de cita).
+            if self.repository.lead_active_cita_responsable(lead_id, advisor_id):
+                return mask_row_for_display(
+                    solicitud,
+                    sensitive_fields=["rut", "email", "telefono"],
+                )
+            return None
 
         return mask_row_for_display(
             solicitud,

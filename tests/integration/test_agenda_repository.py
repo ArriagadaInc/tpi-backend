@@ -23,6 +23,7 @@ from app.models.agenda import (
     AgendaValidationError,
 )
 from app.repositories.agenda_repository import AgendaRepository
+from app.repositories.solicitud_repository import SolicitudRepository
 
 pytestmark = pytest.mark.integration
 
@@ -616,3 +617,239 @@ def test_get_lead_agenda_events_devuelve_cinco_acciones_con_responsable(world: A
     # Orden estable: fecha_hora DESC, id_auditoria DESC.
     fechas = [e["fecha_hora"] for e in eventos]
     assert fechas == sorted(fechas, reverse=True)
+
+
+# ------------------------------------------------------------------ CRM-PROD-AJUSTES-B-1 (AC-2/AC-3)
+
+
+def test_list_ocupados_devuelve_solo_horas_sin_pii(world: Any) -> None:
+    repo = AgendaRepository()
+    repo.create_cita(
+        lead_id=world["lead"],
+        responsable_id=world["coordinador"],
+        inicio=_inicio(10, 0),
+        fin=_inicio(10, 30),
+        modalidad="Google Meet",
+        link=None,
+        nota=None,
+        actor=_actor("ceo"),
+    )
+    ocupados = repo.list_ocupados(
+        UUID(world["coordinador"]),
+        _inicio(0, 0),
+        _inicio(23, 59),
+    )
+    assert len(ocupados) == 1
+    # Cero datos del lead o del cliente: solo las dos horas.
+    assert set(ocupados[0].keys()) == {"fecha_hora", "fecha_hora_fin"}
+    assert all("id_lead" not in r and "nombre" not in r for r in ocupados)
+
+
+def test_list_ocupados_excluye_cita_al_reagendar(world: Any) -> None:
+    repo = AgendaRepository()
+    repo.create_cita(
+        lead_id=world["lead"],
+        responsable_id=world["coordinador"],
+        inicio=_inicio(10, 0),
+        fin=_inicio(10, 30),
+        modalidad="Google Meet",
+        link=None,
+        nota=None,
+        actor=_actor("ceo"),
+    )
+    cita_id = _cita_id(world["lead"])
+    ocupados = repo.list_ocupados(
+        UUID(world["coordinador"]),
+        _inicio(0, 0),
+        _inicio(23, 59),
+        excluir_cita_id=UUID(cita_id),
+    )
+    assert ocupados == []
+
+
+def test_lead_active_cita_responsable(world: Any) -> None:
+    repo = AgendaRepository()
+    repo.create_cita(
+        lead_id=world["lead"],
+        responsable_id=world["coordinador"],
+        inicio=_inicio(10, 0),
+        fin=_inicio(10, 30),
+        modalidad="Google Meet",
+        link=None,
+        nota=None,
+        actor=_actor("ceo"),
+    )
+    assert (
+        SolicitudRepository.lead_active_cita_responsable(
+            UUID(world["lead"]), UUID(world["coordinador"])
+        )
+        is True
+    )
+    assert (
+        SolicitudRepository.lead_active_cita_responsable(UUID(world["lead"]), UUID(world["socio"]))
+        is False
+    )
+
+
+def test_agendar_con_responsable_distinto_no_reasigna_lead(world: Any) -> None:
+    repo = AgendaRepository()
+    repo.create_cita(
+        lead_id=world["lead"],
+        responsable_id=world["coordinador"],
+        inicio=_inicio(10, 0),
+        fin=_inicio(10, 30),
+        modalidad="Google Meet",
+        link=None,
+        nota=None,
+        actor=_actor("advisor"),
+        advisor_scope=UUID(world["socio"]),
+    )
+    cita_id = _cita_id(world["lead"])
+    with get_db_connection(operation="agenda.integration.verify_no_reasignacion") as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id_asesor FROM tpi.citas WHERE id_cita = %s", (cita_id,))
+            assert str(cur.fetchone()["id_asesor"]) == world["coordinador"]
+    # El lead NO se reasigna: sigue en la cartera del dueno original.
+    assert str(repo.lead_active_assignment_owner(UUID(world["lead"]))) == world["socio"]
+
+
+def test_coordinador_responsable_marca_realizada_sin_ser_dueno(world: Any) -> None:
+    repo = AgendaRepository()
+    repo.create_cita(
+        lead_id=world["lead"],
+        responsable_id=world["coordinador"],
+        inicio=_inicio(10, 0),
+        fin=_inicio(10, 30),
+        modalidad="Google Meet",
+        link=None,
+        nota=None,
+        actor=_actor("ceo"),
+    )
+    cita_id = _cita_id(world["lead"])
+    # El lead esta asignado al socio; el coordinador actua solo como responsable.
+    repo.complete_cita(
+        cita_id=cita_id,
+        actor=_actor("coordinator"),
+        advisor_scope=UUID(world["coordinador"]),
+    )
+    with get_db_connection(operation="agenda.integration.verify_responsable_realizada") as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT estado_cita FROM tpi.citas WHERE id_cita = %s", (cita_id,))
+            assert cur.fetchone()["estado_cita"] == "realizada"
+            cur.execute("SELECT estado_lead FROM tpi.leads WHERE id_lead = %s", (world["lead"],))
+            assert cur.fetchone()["estado_lead"] == "reunion_realizada"
+    assert str(repo.lead_active_assignment_owner(UUID(world["lead"]))) == world["socio"]
+    acciones = {r["accion"] for r in _audit_rows(world["lead"])}
+    assert {"cita_realizada", "cambio_estado_lead"} <= acciones
+
+
+def test_coordinador_responsable_no_asiste_sin_ser_dueno(world: Any) -> None:
+    repo = AgendaRepository()
+    repo.create_cita(
+        lead_id=world["lead"],
+        responsable_id=world["coordinador"],
+        inicio=_inicio(10, 0),
+        fin=_inicio(10, 30),
+        modalidad="Google Meet",
+        link=None,
+        nota=None,
+        actor=_actor("ceo"),
+    )
+    cita_id = _cita_id(world["lead"])
+    repo.no_show_cita(
+        cita_id=cita_id,
+        actor=_actor("coordinator"),
+        advisor_scope=UUID(world["coordinador"]),
+    )
+    with get_db_connection(operation="agenda.integration.verify_responsable_no_asistio") as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT estado_cita FROM tpi.citas WHERE id_cita = %s", (cita_id,))
+            assert cur.fetchone()["estado_cita"] == "no_asistio"
+            cur.execute("SELECT estado_lead FROM tpi.leads WHERE id_lead = %s", (world["lead"],))
+            assert cur.fetchone()["estado_lead"] == "en_seguimiento"
+    assert str(repo.lead_active_assignment_owner(UUID(world["lead"]))) == world["socio"]
+
+
+def test_coordinador_responsable_reagenda_sin_ser_dueno(world: Any) -> None:
+    repo = AgendaRepository()
+    repo.create_cita(
+        lead_id=world["lead"],
+        responsable_id=world["coordinador"],
+        inicio=_inicio(10, 0),
+        fin=_inicio(10, 30),
+        modalidad="Google Meet",
+        link=None,
+        nota=None,
+        actor=_actor("ceo"),
+    )
+    cita_id = _cita_id(world["lead"])
+    repo.update_cita(
+        cita_id=cita_id,
+        responsable_id=world["coordinador"],
+        inicio=_inicio(15, 0),
+        fin=_inicio(15, 45),
+        modalidad="Presencial",
+        link=None,
+        nota=None,
+        actor=_actor("coordinator"),
+        advisor_scope=UUID(world["coordinador"]),
+    )
+    with get_db_connection(operation="agenda.integration.verify_responsable_reagendar") as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT estado_cita, fecha_hora, id_asesor FROM tpi.citas WHERE id_cita = %s",
+                (cita_id,),
+            )
+            row = cur.fetchone()
+            assert row["estado_cita"] == "agendada"
+            assert row["fecha_hora"] == _inicio(15, 0)
+            assert str(row["id_asesor"]) == world["coordinador"]
+
+
+def test_coordinador_responsable_cancela_sin_ser_dueno(world: Any) -> None:
+    repo = AgendaRepository()
+    repo.create_cita(
+        lead_id=world["lead"],
+        responsable_id=world["coordinador"],
+        inicio=_inicio(10, 0),
+        fin=_inicio(10, 30),
+        modalidad="Google Meet",
+        link=None,
+        nota=None,
+        actor=_actor("ceo"),
+    )
+    cita_id = _cita_id(world["lead"])
+    repo.cancel_cita(
+        cita_id=cita_id,
+        motivo="El cliente no pudo asistir",
+        actor=_actor("coordinator"),
+        advisor_scope=UUID(world["coordinador"]),
+    )
+    with get_db_connection(operation="agenda.integration.verify_responsable_cancelar") as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT estado_cita FROM tpi.citas WHERE id_cita = %s", (cita_id,))
+            assert cur.fetchone()["estado_cita"] == "cancelada"
+            cur.execute("SELECT estado_lead FROM tpi.leads WHERE id_lead = %s", (world["lead"],))
+            assert cur.fetchone()["estado_lead"] == "en_seguimiento"
+
+
+def test_coordinador_no_responsable_ni_dueno_no_puede_actuar(world: Any) -> None:
+    repo = AgendaRepository()
+    repo.create_cita(
+        lead_id=world["lead"],
+        responsable_id=world["socio"],
+        inicio=_inicio(10, 0),
+        fin=_inicio(10, 30),
+        modalidad="Google Meet",
+        link=None,
+        nota=None,
+        actor=_actor("ceo"),
+    )
+    cita_id = _cita_id(world["lead"])
+    # El coordinador no es responsable de la cita ni dueno de la cartera: 404.
+    with pytest.raises(AgendaNotFoundError):
+        repo.complete_cita(
+            cita_id=cita_id,
+            actor=_actor("coordinator"),
+            advisor_scope=UUID(world["coordinador"]),
+        )

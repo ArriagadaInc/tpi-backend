@@ -80,8 +80,13 @@ def _lead(
 
 
 class FakeSolicitudRepo:
-    def __init__(self, ownership: dict[UUID, UUID] | None = None) -> None:
+    def __init__(
+        self,
+        ownership: dict[UUID, UUID] | None = None,
+        citas_responsable: dict[UUID, UUID] | None = None,
+    ) -> None:
         self.ownership = ownership if ownership is not None else dict(DEFAULT_OWNERSHIP)
+        self.citas_responsable = citas_responsable if citas_responsable is not None else {}
         self.leads: dict[str, dict[str, Any]] = {
             str(LEAD): _lead(LEAD, RUNNER, "Juan Perez"),
             str(LEAD_RUNNER_B): _lead(LEAD_RUNNER_B, RUNNER_B, "Maria Gomez"),
@@ -102,6 +107,9 @@ class FakeSolicitudRepo:
 
     def lead_active_assignment_belongs_to(self, id_lead: UUID, id_asesor: UUID) -> bool:
         return self.ownership.get(id_lead) == id_asesor
+
+    def lead_active_cita_responsable(self, id_lead: UUID, id_asesor: UUID) -> bool:
+        return self.citas_responsable.get(id_lead) == id_asesor
 
     def get_asesores_disponibles_para_asignacion(self) -> list[dict[str, Any]]:
         return []
@@ -132,6 +140,8 @@ class FakeAgendaRepo:
         ]
         self.citas: dict[UUID, dict[str, Any]] = citas if citas is not None else {}
         self.citas_rows: list[dict[str, Any]] = []
+        self.ocupados: list[dict[str, Any]] = []
+        self.ocupados_call: tuple[Any, ...] | None = None
 
     def get_responsables(self) -> list[dict[str, Any]]:
         return list(self.responsables)
@@ -150,6 +160,10 @@ class FakeAgendaRepo:
 
     def list_citas(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
         return list(self.citas_rows)
+
+    def list_ocupados(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
+        self.ocupados_call = (args, kwargs)
+        return list(self.ocupados)
 
     def get_lead_agenda_events(self, id_lead: UUID) -> list[dict[str, Any]]:
         return []
@@ -197,9 +211,14 @@ def _client(
     advisor_id: UUID | None = None,
     agenda_repo: FakeAgendaRepo | None = None,
     ownership: dict[UUID, UUID] | None = None,
+    citas_responsable: dict[UUID, UUID] | None = None,
 ) -> tuple[TestClient, FakeAgendaRepo]:
     client, repo, _app = _client_full(
-        role, advisor_id=advisor_id, agenda_repo=agenda_repo, ownership=ownership
+        role,
+        advisor_id=advisor_id,
+        agenda_repo=agenda_repo,
+        ownership=ownership,
+        citas_responsable=citas_responsable,
     )
     return client, repo
 
@@ -210,10 +229,11 @@ def _client_full(
     advisor_id: UUID | None = None,
     agenda_repo: FakeAgendaRepo | None = None,
     ownership: dict[UUID, UUID] | None = None,
+    citas_responsable: dict[UUID, UUID] | None = None,
 ) -> tuple[TestClient, FakeAgendaRepo, Any]:
     ownership = ownership if ownership is not None else dict(DEFAULT_OWNERSHIP)
     repo = agenda_repo or FakeAgendaRepo(ownership=ownership)
-    solicitud_repo = FakeSolicitudRepo(ownership=ownership)
+    solicitud_repo = FakeSolicitudRepo(ownership=ownership, citas_responsable=citas_responsable)
     web_service = SolicitudService(repository=cast(Any, solicitud_repo))
     agenda_service = AgendaService(
         repository=cast(Any, repo),
@@ -428,8 +448,8 @@ def test_agenda_conserva_parametros_en_los_enlaces():
     # La navegacion por semanas conserva responsable y vista.
     assert f"/agenda?fecha=2026-10-19&amp;responsable={SOCIO_A}&amp;vista=lista" in text
     assert f"/agenda?fecha=2026-11-02&amp;responsable={SOCIO_A}&amp;vista=lista" in text
-    # El chip "Todos" conserva fecha y vista (sin responsable).
-    assert "/agenda?fecha=2026-10-26&amp;vista=lista" in text
+    # El chip "Todos" conserva fecha y vista con la seleccion explicita (responsable=todos).
+    assert "/agenda?fecha=2026-10-26&amp;responsable=todos&amp;vista=lista" in text
 
 
 # ------------------------------------------------------------------ CSS del historial
@@ -754,3 +774,145 @@ def test_agendar_lead_ajeno_resuelve_alcance_antes_del_responsable():
     )
     assert response.status_code == 404
     assert not repo.calls
+
+
+# ------------------------------------------------------------------ AC-1: calendario personal por defecto
+
+
+def test_agenda_coordinador_abre_su_calendario_por_defecto():
+    client, _ = _client("coordinator", advisor_id=COORD)
+    response = client.get("/agenda")
+    assert response.status_code == 200
+    assert "Tu calendario personal de asesoría." in response.text
+
+
+def test_agenda_socio_abre_su_calendario_por_defecto():
+    client, _ = _client("ceo", advisor_id=SOCIO_A)
+    response = client.get("/agenda")
+    assert response.status_code == 200
+    assert "Tu calendario personal de asesoría." in response.text
+
+
+def test_agenda_todos_explicito_para_socio():
+    client, _ = _client("ceo", advisor_id=SOCIO_A)
+    response = client.get("/agenda?responsable=todos")
+    assert response.status_code == 200
+    assert "Calendario común de reuniones de asesoría." in response.text
+
+
+def test_agenda_runner_abre_todos_por_defecto():
+    client, _ = _client("advisor", advisor_id=RUNNER)
+    response = client.get("/agenda")
+    assert response.status_code == 200
+    assert "Calendario común de reuniones de asesoría." in response.text
+
+
+def test_agenda_socio_sin_advisor_activo_abre_todos():
+    # Un Socio sin advisor_id activo en responsables hace fallback seguro a «Todos».
+    client, _ = _client("ceo", advisor_id=UUID("99999999-9999-9999-9999-999999999999"))
+    response = client.get("/agenda")
+    assert response.status_code == 200
+    assert "Calendario común de reuniones de asesoría." in response.text
+
+
+# ------------------------------------------------------------------ AC-2: Coordinador responsable de una cita
+
+
+def test_coordinador_responsable_abre_ficha_de_lead_ajeno():
+    client, _ = _client("coordinator", advisor_id=COORD, citas_responsable={LEAD: COORD})
+    response = client.get(f"/leads/{LEAD}")
+    assert response.status_code == 200
+    # Nombre visible y PII sensible enmascarada (RUT no aparece completo).
+    assert "Juan Perez" in response.text
+    assert "12.345.678-5" not in response.text
+
+
+def test_coordinador_sin_cita_ni_cartera_sigue_404():
+    client, _ = _client("coordinator", advisor_id=COORD)
+    response = client.get(f"/leads/{LEAD}")
+    assert response.status_code == 404
+
+
+def test_coordinador_responsable_ve_nombre_en_agenda():
+    client, repo = _client("coordinator", advisor_id=COORD, citas_responsable={LEAD: COORD})
+    fila = _agenda_row(LEAD, RUNNER, "Juan Perez", CITA)
+    fila["id_asesor"] = str(COORD)
+    repo.citas_rows = [fila]
+    response = client.get("/agenda?vista=lista")
+    assert response.status_code == 200
+    assert "Juan Perez" in response.text
+    assert f"/leads/{LEAD}" in response.text
+
+
+def test_coordinador_responsable_marca_realizada():
+    client, repo = _client("coordinator", advisor_id=COORD, citas_responsable={LEAD: COORD})
+    repo.citas = {
+        CITA: {
+            "id_cita": str(CITA),
+            "id_lead": str(LEAD),
+            "id_asesor": str(COORD),
+            "estado_cita": "agendada",
+            "fecha_hora": datetime(2099, 1, 15, 10, 0, tzinfo=AGENDA_TZ),
+            "fecha_hora_fin": datetime(2099, 1, 15, 10, 30, tzinfo=AGENDA_TZ),
+        }
+    }
+    csrf = _csrf(client)
+    response = client.post(
+        f"/leads/{LEAD}/agenda/realizada",
+        data={"csrf_token": csrf, "return_to": "/leads", "cita_id": str(CITA)},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert repo.calls and repo.calls[0][0] == "complete_cita"
+
+
+# ------------------------------------------------------------------ AC-3: disponibilidad
+
+
+def test_disponibilidad_requiere_login():
+    app = create_web_app()
+    client = TestClient(app)
+    response = client.get("/agenda/disponibilidad", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/login"
+
+
+def test_disponibilidad_rol_sin_permiso_403():
+    client, _ = _client("executive")
+    response = client.get(f"/agenda/disponibilidad?responsable_id={SOCIO_A}&fecha=2099-01-15")
+    assert response.status_code == 403
+
+
+def test_disponibilidad_parametros_invalidos_400():
+    client, _ = _client("advisor", advisor_id=RUNNER)
+    response = client.get("/agenda/disponibilidad?responsable_id=no-uuid&fecha=2099-01-15")
+    assert response.status_code == 400
+
+
+def test_disponibilidad_devuelve_solo_horas_sin_pii():
+    client, repo = _client("advisor", advisor_id=RUNNER)
+    repo.ocupados = [
+        {
+            "fecha_hora": datetime(2099, 1, 15, 10, 0, tzinfo=AGENDA_TZ),
+            "fecha_hora_fin": datetime(2099, 1, 15, 10, 30, tzinfo=AGENDA_TZ),
+        }
+    ]
+    response = client.get(f"/agenda/disponibilidad?responsable_id={SOCIO_A}&fecha=2099-01-15")
+    assert response.status_code == 200
+    assert response.json() == {"ocupados": [{"inicio": "10:00", "fin": "10:30"}]}
+
+
+def test_disponibilidad_excluye_cita_al_reagendar():
+    client, repo = _client("advisor", advisor_id=RUNNER)
+    repo.ocupados = [
+        {
+            "fecha_hora": datetime(2099, 1, 15, 10, 0, tzinfo=AGENDA_TZ),
+            "fecha_hora_fin": datetime(2099, 1, 15, 10, 30, tzinfo=AGENDA_TZ),
+        }
+    ]
+    response = client.get(
+        f"/agenda/disponibilidad?responsable_id={SOCIO_A}&fecha=2099-01-15&excluir_cita_id={CITA}"
+    )
+    assert response.status_code == 200
+    assert repo.ocupados_call is not None
+    assert repo.ocupados_call[1].get("excluir_cita_id") == CITA

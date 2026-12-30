@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.auth.models import AuthenticatedUser
@@ -88,6 +88,75 @@ def _monday_of(fecha: date) -> date:
     return fecha - timedelta(days=fecha.weekday())
 
 
+def _resolve_responsable_filter(
+    raw: str | None, user: AuthenticatedUser, responsables: list[dict[str, Any]]
+) -> UUID | None:
+    """Resuelve el filtro de responsable de GET /agenda (CRM-PROD-AJUSTES-B-1, AC-1).
+
+    ``responsable=todos`` es explicito y deliberado; sin parametro, el Socio y el
+    Coordinador abren su propio calendario personal (si su ``advisor_id`` es un
+    responsable activo); cualquier otro perfil abre «Todos».
+    """
+    if raw is None:
+        if user.role not in {"ceo", "cto", "coordinator"}:
+            return None
+        advisor_id = getattr(user, "advisor_id", None)
+        if advisor_id is None:
+            return None
+        ids = {UUID(str(r["id_asesor"])) for r in responsables}
+        return advisor_id if advisor_id in ids else None
+    if str(raw).strip() == "todos":
+        return None
+    return _parse_uuid(raw)
+
+
+def _agenda_subline(
+    responsable_id: UUID | None,
+    responsables: list[dict[str, Any]],
+    user: AuthenticatedUser,
+) -> str:
+    """Subtitulo de /agenda en lenguaje de negocio para la vista actual (AC-1)."""
+    if responsable_id is None:
+        return "Calendario común de reuniones de asesoría."
+    nombre = next(
+        (r.get("nombre") for r in responsables if str(r.get("id_asesor")) == str(responsable_id)),
+        None,
+    )
+    if nombre is None:
+        return "Calendario común de reuniones de asesoría."
+    advisor_id = getattr(user, "advisor_id", None)
+    if advisor_id is not None and str(advisor_id) == str(responsable_id):
+        return "Tu calendario personal de asesoría."
+    return f"Calendario de asesoría de {nombre}."
+
+
+def _build_chips_responsable(
+    responsables: list[dict[str, Any]],
+    responsable_id: UUID | None,
+    colores: dict[str, str],
+    base: dict[str, Any],
+    vista_actual: str,
+) -> list[dict[str, Any]]:
+    todos = {
+        "label": "Todos",
+        "color": None,
+        "activo": responsable_id is None,
+        "url": _build_query_url("/agenda", {**base, "responsable": "todos", "vista": vista_actual}),
+    }
+    resto = [
+        {
+            "label": r.get("nombre"),
+            "color": colores.get(str(r.get("nombre")), "slate"),
+            "activo": responsable_id is not None and str(r.get("id_asesor")) == str(responsable_id),
+            "url": _build_query_url(
+                "/agenda", {**base, "responsable": str(r.get("id_asesor")), "vista": vista_actual}
+            ),
+        }
+        for r in responsables
+    ]
+    return [todos, *resto]
+
+
 @router.get("/agenda", response_class=HTMLResponse)
 def agenda_page(request: Request):
     user = _require_web_user(request)
@@ -101,11 +170,13 @@ def agenda_page(request: Request):
     monday = _monday_of(fecha_ref)
     desde = datetime.combine(monday, time(0, 0), tzinfo=AGENDA_TZ)
     hasta = desde + timedelta(days=7)
-    responsable_id = _parse_uuid(request.query_params.get("responsable"))
     vista = request.query_params.get("vista") or "semana"
 
     try:
         responsables = agenda.list_responsables()
+        responsable_id = _resolve_responsable_filter(
+            request.query_params.get("responsable"), user, responsables
+        )
         citas_semana = agenda.get_agenda(
             desde=desde, hasta=hasta, responsable_id=responsable_id, user=user
         )
@@ -113,6 +184,7 @@ def agenda_page(request: Request):
         unavailable = False
     except (DatabaseAppError, ValueError, TypeError):
         responsables = []
+        responsable_id = None
         citas_semana = []
         proximas = []
         unavailable = True
@@ -123,28 +195,11 @@ def agenda_page(request: Request):
     vista_actual = "lista" if vista == "lista" else "semana"
     base = {
         "fecha": monday.isoformat(),
-        "responsable": str(responsable_id) if responsable_id else None,
+        "responsable": "todos" if responsable_id is None else str(responsable_id),
     }
-    chips_responsable = [
-        {
-            "label": "Todos",
-            "color": None,
-            "activo": responsable_id is None,
-            "url": _build_query_url(
-                "/agenda", {**base, "responsable": None, "vista": vista_actual}
-            ),
-        }
-    ] + [
-        {
-            "label": r.get("nombre"),
-            "color": colores.get(str(r.get("nombre")), "slate"),
-            "activo": responsable_id is not None and str(r.get("id_asesor")) == str(responsable_id),
-            "url": _build_query_url(
-                "/agenda", {**base, "responsable": str(r.get("id_asesor")), "vista": vista_actual}
-            ),
-        }
-        for r in responsables
-    ]
+    chips_responsable = _build_chips_responsable(
+        responsables, responsable_id, colores, base, vista_actual
+    )
 
     context: dict[str, Any] = {
         "request": request,
@@ -155,6 +210,7 @@ def agenda_page(request: Request):
         "public_site_url": getattr(request.app.state, "web_public_site_url", None),
         "csrf_token": _get_csrf_token(request),
         "page_title": "Agenda",
+        "subline": _agenda_subline(responsable_id, responsables, user),
         "vista": vista,
         "dias_semana": dias_semana,
         "proximas": proximas,
@@ -187,6 +243,28 @@ def agenda_page(request: Request):
         "flash_message": _pop_flash(request),
     }
     return request.app.state.templates.TemplateResponse(request, "agenda.html", context)
+
+
+@router.get("/agenda/disponibilidad", response_class=JSONResponse)
+def agenda_disponibilidad(request: Request):
+    user = _require_web_user(request)
+    if not user:
+        return RedirectResponse(url="/login", status_code=307)
+    agenda = resolve_agenda_service(request)
+    if not agenda.can_agendar(user):
+        return JSONResponse({"detail": "Esta acción no está disponible para este perfil"}, 403)
+    responsable_id = _parse_uuid(request.query_params.get("responsable_id"))
+    fecha = _parse_date(request.query_params.get("fecha"))
+    if responsable_id is None or fecha is None:
+        return JSONResponse({"detail": "Faltan responsable y fecha"}, 400)
+    excluir_cita_id = _parse_uuid(request.query_params.get("excluir_cita_id"))
+    try:
+        ocupados = agenda.get_disponibilidad(
+            responsable_id=responsable_id, fecha=fecha, excluir_cita_id=excluir_cita_id
+        )
+    except (DatabaseAppError, ValueError, TypeError):
+        return JSONResponse({"detail": "No disponible"}, 503)
+    return JSONResponse({"ocupados": ocupados})
 
 
 def _parse_duracion(value: str | None) -> int:
