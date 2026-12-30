@@ -1137,3 +1137,12 @@ def test_reagendar_precarga_cita_actual():
     assert 'name="modalidad" value="Llamada" checked' in text
     assert "Nota de prueba" in text
     assert 'name="responsable_id" value="' + str(SOCIO_A) + '" required checked' in text
+
+
+def test_disponibilidad_js_inicializa_panel_y_restaura_aviso_fin_de_semana():
+    # F-1/F-2: al cargar el panel se ejecuta refrescar() una vez para pintar la grilla
+    # (y marcar activa la hora precargada en Reagendar), y la rama de fin de semana
+    # fija el texto del aviso en lugar de reutilizar el de «envio sin horario».
+    js = _js_agenda()
+    assert "refrescar();" in js
+    assert 'aviso.textContent = "Solo de lunes a viernes"' in js

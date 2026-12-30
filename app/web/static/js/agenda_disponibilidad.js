@@ -171,6 +171,10 @@
           controlador = null;
         }
         panel.hidden = false;
+        // Fija el texto en cada rama: un envio bloqueado antes pudo haber dejado
+        // aqui "Elige un horario antes de guardar." y hay que restaurar el aviso
+        // que exige AC-1 para fines de semana (F-2).
+        aviso.textContent = "Solo de lunes a viernes";
         aviso.hidden = false;
         vaciar();
         campoHora.value = "";
@@ -251,5 +255,12 @@
         }
       }
     });
+
+    // Inicializa el panel una vez al cargar (F-1). En «Reagendar» responsable,
+    // duracion, fecha y hora ya vienen precargados desde el servidor y no se dispara
+    // ningun evento change/input, de modo que sin esta llamada la grilla quedaria
+    // oculta y la hora actual no se marcaria activa con excluir_cita_id. En «Agendar»
+    // sin precarga, refrescar() deja el panel oculto tal como viene en la plantilla.
+    refrescar();
   });
 })();
