@@ -1,0 +1,373 @@
+name: Nightly Security Audit (Centinela TPI)
+
+on:
+  schedule:
+    # 06:00 UTC = 03:00 AM CLT (verano) / 02:00 AM CLT (invierno)
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      allow_dev_awake:
+        description: Permitir DEV encendido durante ejecucion manual diurna
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-security-audit
+  cancel-in-progress: false
+
+jobs:
+  code-and-deps:
+    name: Dependencias, Bandit y Secretos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install audit tools
+        run: |
+          python -m pip install --requirement requirements/dev.lock
+          python -m pip install --no-deps -e .
+
+      - name: Check pip-audit exception expiration
+        run: |
+          python - <<'PY'
+          from datetime import date
+          import sys
+
+          # Excepcion temporal documentada en ci.yml y docs/SEGURIDAD.md (Pillow 13.0.0)
+          expiry = date(2027, 1, 31)
+          today = date.today()
+          if today > expiry:
+              print(f"ERROR: La excepcion temporal de CVE-2026-137940 vencio el {expiry.isoformat()}.")
+              sys.exit(1)
+          print(f"Excepcion CVE-2026-137940 vigente hasta {expiry.isoformat()} (restan {(expiry - today).days} dias).")
+          PY
+
+      - name: Run pip-audit (runtime dependencies)
+        run: >-
+          pip-audit --requirement requirements/runtime.lock
+          --ignore-vuln CVE-2026-137940
+
+      - name: Run Bandit (static security analysis)
+        run: bandit -r app/ --severity-level medium --confidence-level medium
+
+      - name: Scan for new secrets
+        run: |
+          detect-secrets scan --no-verify --exclude-files '^(evidence|tasks|progress)|secrets\.baseline$' > /tmp/secrets.current.json
+          python - <<'PY'
+          import json
+          import sys
+
+          with open('.github/secrets.baseline', encoding='utf-8') as handle:
+              baseline = json.load(handle)
+          with open('/tmp/secrets.current.json', encoding='utf-8') as handle:
+              current = json.load(handle)
+
+          known = {
+              item['hashed_secret']
+              for findings in baseline['results'].values()
+              for item in findings
+          }
+          new_findings = [
+              (item['filename'], item['line_number'], item['type'])
+              for findings in current['results'].values()
+              for item in findings
+              if item['hashed_secret'] not in known
+          ]
+          if new_findings:
+              for filename, line, secret_type in sorted(new_findings):
+                  print(f'Nuevo secreto no auditado: {filename}:{line} ({secret_type})')
+              sys.exit(1)
+          print('Secret scan: sin hallazgos nuevos.')
+          PY
+
+  docker-trivy:
+    name: Imagenes Docker y SO (Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build app and Caddy images
+        run: |
+          docker build --tag tpi-nightly-app:local .
+          docker build --tag tpi-nightly-caddy:local --file deployment/caddy/Dockerfile .
+
+      - name: Scan app image OS packages with Trivy (HIGH/CRITICAL with fix)
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image \
+            --pkg-types os \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            tpi-nightly-app:local
+
+      - name: Scan Caddy image with Trivy (HIGH/CRITICAL with fix)
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image \
+            --pkg-types os,library \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            tpi-nightly-caddy:local
+
+  prod-passive-check:
+    name: Chequeo externo PROD y DEV dormido
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify PROD TLS/headers/routes and confirm DEV is asleep
+        env:
+          ALLOW_DEV_AWAKE: ${{ inputs.allow_dev_awake == true }}
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import os
+          import socket
+          import ssl
+          import sys
+          import urllib.error
+          import urllib.request
+
+          MIN_CERT_DAYS = 21
+          HOSTS = [
+              "crm.tupensioninteligente.cl",
+              "api.crm.tupensioninteligente.cl",
+          ]
+
+          errors = []
+
+          # 1. Vigencia de certificados TLS
+          ctx = ssl.create_default_context()
+          now = datetime.datetime.now(datetime.timezone.utc)
+          for host in HOSTS:
+              try:
+                  with socket.create_connection((host, 443), timeout=15) as sock:
+                      with ctx.wrap_socket(sock, server_hostname=host) as ssock:
+                          cert = ssock.getpeercert()
+                  not_after = datetime.datetime.strptime(
+                      cert["notAfter"], "%b %d %H:%M:%S %Y %Z"
+                  ).replace(tzinfo=datetime.timezone.utc)
+                  days_left = (not_after - now).days
+                  print(f"[TLS] {host}: valido, vence en {days_left} dias ({not_after.date().isoformat()})")
+                  if days_left < MIN_CERT_DAYS:
+                      errors.append(f"Certificado TLS de {host} vence en {days_left} dias (< {MIN_CERT_DAYS}).")
+              except Exception as exc:
+                  errors.append(f"Error verificando TLS en {host}: {exc}")
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          opener = urllib.request.build_opener(NoRedirect())
+
+          def fetch(url: str):
+              req = urllib.request.Request(
+                  url,
+                  method="GET",
+                  headers={"User-Agent": "TPI-Nightly-Security-Check/1.0"},
+              )
+              try:
+                  with opener.open(req, timeout=15) as resp:
+                      return resp.getcode(), dict(resp.headers)
+              except urllib.error.HTTPError as err:
+                  return err.code, dict(err.headers)
+
+          # 2. /login 200 + headers de seguridad obligatorios
+          code, headers = fetch("https://crm.tupensioninteligente.cl/login")
+          h_lower = {k.lower(): v for k, v in headers.items()}
+          print(f"[HTTP] /login -> {code}")
+          if code != 200:
+              errors.append(f"/login devolvio HTTP {code} (esperaba 200).")
+          for required_header in ("strict-transport-security", "content-security-policy", "x-content-type-options"):
+              if not h_lower.get(required_header):
+                  errors.append(f"Falta header de seguridad '{required_header}' en /login.")
+              else:
+                  print(f"[HEADER] {required_header}: presente")
+
+          # 3. API publica /api/v1/catalogs -> 200
+          code, _ = fetch("https://api.crm.tupensioninteligente.cl/api/v1/catalogs")
+          print(f"[HTTP] /api/v1/catalogs -> {code}")
+          if code != 200:
+              errors.append(f"/api/v1/catalogs devolvio HTTP {code} (esperaba 200).")
+
+          # 4. /internal/mcp-demo siempre bloqueado 404
+          code, _ = fetch("https://crm.tupensioninteligente.cl/internal/mcp-demo")
+          print(f"[HTTP] /internal/mcp-demo -> {code}")
+          if code != 404:
+              errors.append(f"/internal/mcp-demo devolvio HTTP {code} (debia ser 404).")
+
+          # 5. Rutas protegidas nunca accesibles sin sesion
+          for path in ("/leads", "/agenda", "/usuarios", "/simulador", "/agenda/disponibilidad"):
+              code, hdrs = fetch(f"https://crm.tupensioninteligente.cl{path}")
+              loc = {k.lower(): v for k, v in hdrs.items()}.get("location", "")
+              print(f"[AUTH] {path} -> HTTP {code} Location={loc}")
+              if code not in (302, 303, 307) or "/login" not in loc:
+                  errors.append(f"Ruta protegida {path} devolvio HTTP {code} Location='{loc}' (esperaba redirect a /login).")
+
+          code, _ = fetch("https://crm.tupensioninteligente.cl/dashboard")
+          print(f"[AUTH] /dashboard -> HTTP {code}")
+          if code not in (302, 303, 307, 401, 403):
+              errors.append(f"/dashboard sin sesion devolvio HTTP {code} (esperaba 403 o redirect).")
+
+          # 6. Control de costos: verificar que el ambiente DEV este dormido
+          dev_url = "https://backoffice.dev.tupensioninteligente.cl/login"
+          allow_dev = os.environ.get("ALLOW_DEV_AWAKE", "false").lower() == "true"
+          try:
+              dev_req = urllib.request.Request(
+                  dev_url,
+                  method="GET",
+                  headers={"User-Agent": "TPI-Nightly-Security-Check/1.0"},
+              )
+              with opener.open(dev_req, timeout=8) as dev_resp:
+                  dev_code = dev_resp.getcode()
+              dev_awake = True
+          except urllib.error.HTTPError as err:
+              dev_code = err.code
+              dev_awake = True
+          except (urllib.error.URLError, OSError, TimeoutError):
+              dev_code = None
+              dev_awake = False
+
+          if dev_awake:
+              msg = (
+                  f"ALERTA DE COSTOS: El ambiente DEV ({dev_url}) respondio HTTP {dev_code}. "
+                  "Si no se esta usando, ejecutar Dormir-DEV.cmd para evitar cobros innecesarios."
+              )
+              if allow_dev:
+                  print(f"[COSTO] AVISO (permitido en corrida manual): {msg}")
+              else:
+                  print(f"[COSTO] {msg}")
+                  errors.append(msg)
+          else:
+              print("[COSTO] DEV dormido (backoffice.dev.tupensioninteligente.cl sin respuesta, esperado).")
+
+          if errors:
+              print("\nHALLAZGOS EN CHEQUEO EXTERNO:")
+              for err in errors:
+                  print(f" - {err}")
+              sys.exit(1)
+
+          print("\nChequeo externo pasivo de Produccion y control DEV dormido: TODO OK.")
+          PY
+
+  report-status:
+    name: Reportar hallazgos en Issue (solo si falla)
+    needs: [code-and-deps, docker-trivy, prod-passive-check]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open, update, or auto-close nightly security issue
+        uses: actions/github-script@v7
+        env:
+          RES_CODE: ${{ needs.code-and-deps.result }}
+          RES_DOCKER: ${{ needs.docker-trivy.result }}
+          RES_PROD: ${{ needs.prod-passive-check.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const label = 'security-nightly';
+            const results = {
+              'Dependencias, Bandit y Analisis de Codigo': process.env.RES_CODE,
+              'Imagenes Docker y SO (Trivy)': process.env.RES_DOCKER,
+              'Chequeo externo PROD y DEV dormido': process.env.RES_PROD,
+            };
+            const failed = Object.entries(results).filter(([, st]) => st !== 'success');
+            const runUrl = process.env.RUN_URL;
+            const today = new Date().toISOString().slice(0, 10);
+
+            const existing = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: label,
+              per_page: 5,
+            });
+            const openIssue = existing.data[0];
+
+            if (failed.length === 0) {
+              if (openIssue) {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: openIssue.number,
+                  body: `Todos los chequeos nocturnos de seguridad volvieron a **VERDE** el ${today}.\n\nEjecucion: ${runUrl}\n\nCerrando automaticamente este aviso.`,
+                });
+                await github.rest.issues.update({
+                  owner,
+                  repo,
+                  issue_number: openIssue.number,
+                  state: 'closed',
+                });
+              }
+              core.info('Auditoria nocturna 100% en verde.');
+              return;
+            }
+
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: label });
+            } catch (err) {
+              if (err.status === 404) {
+                await github.rest.issues.createLabel({
+                  owner,
+                  repo,
+                  name: label,
+                  color: 'd93f0b',
+                  description: 'Alertas automaticas de la auditoria nocturna de seguridad',
+                });
+              }
+            }
+
+            const rows = Object.entries(results)
+              .map(([name, st]) => `| ${name} | ${st === 'success' ? 'OK' : `**${st.toUpperCase()}**`} |`)
+              .join('\n');
+
+            const body = [
+              `La auditoria nocturna de seguridad detecto hallazgos el **${today}**.`,
+              '',
+              '| Chequeo | Resultado |',
+              '|---|---|',
+              rows,
+              '',
+              `Revisar detalle completo en GitHub Actions: ${runUrl}`,
+              '',
+              '> Nota: este proceso es solo de lectura y no modifica codigo ni despliega a Produccion.',
+            ].join('\n');
+
+            if (openIssue) {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: openIssue.number,
+                body,
+              });
+              core.info(`Actualizado Issue existente #${openIssue.number}.`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner,
+                repo,
+                title: '[Seguridad Nocturna] Hallazgos detectados en auditoria automatica',
+                body,
+                labels: [label],
+              });
+              core.info(`Creado Issue #${created.data.number}.`);
+            }
+            core.setFailed('Uno o mas chequeos de seguridad nocturna fallaron.');
