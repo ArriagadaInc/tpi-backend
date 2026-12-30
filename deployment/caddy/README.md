@@ -4,7 +4,7 @@ This directory defines the custom Caddy image used for DEV GREEN.
 
 ## Purpose
 
-The image is built from Caddy 2.11.4 with the `caddy-dns/route53` module enabled so ACME DNS-01 challenges can be completed against Route53 before any DNS cutover.
+The image is built from Caddy 2.11.9 with the `caddy-dns/route53` module enabled so ACME DNS-01 challenges can be completed against Route53 before any DNS cutover.
 
 ## Operational model
 
