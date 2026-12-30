@@ -140,6 +140,7 @@ class FakeAgendaRepo:
         ]
         self.citas: dict[UUID, dict[str, Any]] = citas if citas is not None else {}
         self.citas_rows: list[dict[str, Any]] = []
+        self.list_citas_calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
         self.ocupados: list[dict[str, Any]] = []
         self.ocupados_call: tuple[Any, ...] | None = None
 
@@ -159,6 +160,7 @@ class FakeAgendaRepo:
         return None
 
     def list_citas(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
+        self.list_citas_calls.append((args, kwargs))
         return list(self.citas_rows)
 
     def list_ocupados(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
@@ -815,6 +817,43 @@ def test_agenda_socio_sin_advisor_activo_abre_todos():
     assert "Calendario común de reuniones de asesoría." in response.text
 
 
+def test_agenda_coordinador_filtra_por_su_propio_advisor_id():
+    # AC-1: sin parametro "responsable", el filtro que recibe get_agenda es el propio
+    # advisor_id del Coordinador (no solo cambia el subtitulo).
+    client, repo = _client("coordinator", advisor_id=COORD)
+    response = client.get("/agenda")
+    assert response.status_code == 200
+    assert repo.list_citas_calls
+    for _, kwargs in repo.list_citas_calls:
+        assert kwargs["responsable_id"] == COORD
+
+
+def test_agenda_todos_no_filtra_por_responsable():
+    # AC-1: responsable=todos es explicito y deliberado; el filtro llega como None.
+    client, repo = _client("ceo", advisor_id=SOCIO_A)
+    response = client.get("/agenda?responsable=todos")
+    assert response.status_code == 200
+    assert repo.list_citas_calls
+    for _, kwargs in repo.list_citas_calls:
+        assert kwargs["responsable_id"] is None
+
+
+def test_agenda_todos_se_conserva_en_navegacion_y_selector():
+    # AC-1: responsable=todos se conserva al cambiar de semana y entre Semana/Lista.
+    client, _ = _client("ceo", advisor_id=SOCIO_A)
+    response = client.get("/agenda?responsable=todos&fecha=2026-10-26&vista=lista")
+    assert response.status_code == 200
+    text = response.text
+    # El selector Semana/Lista conserva responsable=todos.
+    assert "/agenda?fecha=2026-10-26&amp;responsable=todos&amp;vista=semana" in text
+    assert "/agenda?fecha=2026-10-26&amp;responsable=todos&amp;vista=lista" in text
+    # La navegacion por semanas conserva responsable=todos.
+    assert "/agenda?fecha=2026-10-19&amp;responsable=todos&amp;vista=lista" in text
+    assert "/agenda?fecha=2026-11-02&amp;responsable=todos&amp;vista=lista" in text
+    # El enlace "Hoy" (semana_hoy) conserva responsable=todos.
+    assert "responsable=todos" in text
+
+
 # ------------------------------------------------------------------ AC-2: Coordinador responsable de una cita
 
 
@@ -916,3 +955,36 @@ def test_disponibilidad_excluye_cita_al_reagendar():
     assert response.status_code == 200
     assert repo.ocupados_call is not None
     assert repo.ocupados_call[1].get("excluir_cita_id") == CITA
+
+
+# ------------------------------------------------------------------ AC-3: panel de disponibilidad (CSS/JS)
+
+
+def _css_agenda() -> str:
+    return Path("app/web/static/css/app.css").read_text(encoding="utf-8")
+
+
+def _js_agenda() -> str:
+    return Path("app/web/static/js/agenda_disponibilidad.js").read_text(encoding="utf-8")
+
+
+def test_disponibilidad_hidden_oculta_el_panel():
+    # F-1: display:grid no debe anular el atributo hidden del panel.
+    css = _css_agenda()
+    assert ".disponibilidad[hidden]" in css
+    bloques = re.findall(r"\.disponibilidad\[hidden\]\s*\{([^}]*)\}", css)
+    assert bloques, "falta la regla .disponibilidad[hidden]"
+    assert "display: none" in bloques[0]
+    # La regla no usa !important (tokens canonicos, sin refuerzos).
+    assert "!important" not in bloques[0]
+
+
+def test_disponibilidad_js_vacia_rejilla_y_descarta_respuestas_obsoletas():
+    # F-1/F-2: al iniciar cada consulta y ante error se vacia la rejilla, y una
+    # consulta nueva aborta la anterior para no pintar disponibilidad obsoleta.
+    js = _js_agenda()
+    assert 'rejilla.textContent = ""' in js
+    assert "new AbortController()" in js
+    assert "controlador.abort()" in js
+    assert "signal: controlador.signal" in js
+    assert 'error.name === "AbortError"' in js

@@ -64,6 +64,14 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
   sin PII y con `excluir_cita_id`, `lead_active_cita_responsable`, no-reasignado al agendar con responsable distinto,
   Coordinador responsable marcando realizada/no asistio y reagendando/cancelando sin ser dueno, y 404 para un
   Coordinador no responsable ni dueno).
+- Revisión (rework ronda 1, 2026-12-30): se corrigen F-1 (el `display: grid` de `.disponibilidad` anulaba el
+  atributo `hidden` del navegador; se agrega `.disponibilidad[hidden] { display: none; }` y el JS vacía la rejilla al
+  iniciar cada consulta y ante error), F-2 (las respuestas fuera de orden se descartan con `AbortController`), F-3
+  (prueba web de que `responsable=todos` se conserva en la navegación de semanas y en el selector Semana/Lista, y de
+  que el filtro aplicado a `get_agenda` es el propio `advisor_id` por defecto) y F-4 (se deja explícito en
+  CHANGELOG/BITACORA que el Coordinador responsable de una cita `agendada` hereda vista/descarga de adjuntos y las
+  acciones POST del simulador del lead con PII enmascarada, mismo criterio que el resto de perfiles con PII
+  enmascarada, limitado a citas en estado `agendada`).
 
 
 ### 2026-12-29 - CRM-PROD-AJUSTES-A-1: dashboard sin aviso de corte 008 y creacion de lead referido desde Estudio de pension (en desarrollo)

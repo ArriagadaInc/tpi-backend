@@ -67,12 +67,31 @@
       return;
     }
 
+    // Vacía la rejilla para no dejar visible la disponibilidad de un responsable o
+    // fecha anterior mientras se consulta o cuando la consulta falla (F-1).
+    const vaciar = () => {
+      rejilla.textContent = "";
+    };
+
+    let controlador = null;
+
     const refrescar = () => {
       const elegido = Array.from(responsables).find((radio) => radio.checked);
       if (!elegido || !campoFecha.value) {
+        if (controlador) {
+          controlador.abort();
+          controlador = null;
+        }
         panel.hidden = true;
+        vaciar();
         return;
       }
+      // Descarta la consulta anterior: evita que una respuesta obsoleta pinte la
+      // disponibilidad de otro responsable/fecha cuando el usuario cambia rápido (F-2).
+      if (controlador) {
+        controlador.abort();
+      }
+      controlador = new AbortController();
       const parametros = new URLSearchParams({
         responsable_id: elegido.value,
         fecha: campoFecha.value,
@@ -80,8 +99,11 @@
       if (campoCita && campoCita.value) {
         parametros.set("excluir_cita_id", campoCita.value);
       }
+      vaciar();
+      panel.hidden = true;
       fetch(`/agenda/disponibilidad?${parametros.toString()}`, {
         headers: { Accept: "application/json" },
+        signal: controlador.signal,
       })
         .then((respuesta) => {
           if (!respuesta.ok) {
@@ -90,11 +112,17 @@
           return respuesta.json();
         })
         .then((datos) => {
+          controlador = null;
           pintar(rejilla, marcarOcupadas(franjasDelDia(), datos.ocupados), campoHora);
           panel.hidden = false;
         })
-        .catch(() => {
+        .catch((error) => {
+          if (error && error.name === "AbortError") {
+            return;
+          }
+          controlador = null;
           panel.hidden = true;
+          vaciar();
         });
     };
 

@@ -4087,6 +4087,9 @@ a.ev:focus-visible {
   border-radius: var(--radius-control);
   background: var(--surface-muted);
 }
+.disponibilidad[hidden] {
+  display: none;
+}
 .disponibilidad-title {
   margin: 0;
   font-size: var(--text-sm);
