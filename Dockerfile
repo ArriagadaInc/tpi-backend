@@ -15,9 +15,10 @@ WORKDIR /app
 # krb5-libs 1.22.3-r0 became 1.22.4-r0 on 2026-12-15 and 1.22.5-r0 on 2026-12-19 and the old pin stopped resolving.
 # sqlite-libs 3.54.1-r0 became 3.54.1-r1 on 2026-12-16, same upstream version.
 # busybox 1.37.0-r32 became 1.37.0-r35 on 2026-12-16 and 1.37.0-r35 on 2026-12-17, same upstream version.
+# musl/musl-utils 1.2.6-r3 became 1.2.6-r5 on 2026-12-30, same upstream version.
 RUN apk add --no-cache libuuid=2.42.3-r1 zlib=1.4-r0 \
     libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 krb5-libs=1.22.5-r0 \
-    musl=1.2.6-r3 musl-utils=1.2.6-r3 \
+    musl=1.2.6-r5 musl-utils=1.2.6-r5 \
     busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
     sqlite-libs=3.54.1-r1
 
