@@ -88,26 +88,56 @@ def _monday_of(fecha: date) -> date:
     return fecha - timedelta(days=fecha.weekday())
 
 
+def _resolve_responsable_por_identidad(
+    user: AuthenticatedUser, responsables: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """Responsable del propio calendario del usuario, o ``None`` si no lo tiene.
+
+    CRM-PROD-AJUSTES-B-2 (AC-2): el Coordinador y el Socio se resuelven por su
+    ``advisor_id`` si es un responsable activo. Un Socio antiguo o en simple-dev sin
+    ``advisor_id`` cae a una coincidencia exacta normalizada (strip + casefold) de
+    ``display_name`` contra responsables con ``rol == "socio"``, solo si el match es
+    unico. Fuera de esos casos no hay calendario personal.
+    """
+    advisor_id = getattr(user, "advisor_id", None)
+    for responsable in responsables:
+        if advisor_id is not None and str(responsable.get("id_asesor")) == str(advisor_id):
+            return responsable
+
+    if user.role != "ceo":
+        return None
+    nombre = (user.display_name or "").strip().casefold()
+    if not nombre:
+        return None
+    coincidencias = [
+        r
+        for r in responsables
+        if str(r.get("rol")) == "socio" and str(r.get("nombre") or "").strip().casefold() == nombre
+    ]
+    return coincidencias[0] if len(coincidencias) == 1 else None
+
+
 def _resolve_responsable_filter(
     raw: str | None, user: AuthenticatedUser, responsables: list[dict[str, Any]]
 ) -> UUID | None:
     """Resuelve el filtro de responsable de GET /agenda (CRM-PROD-AJUSTES-B-1, AC-1).
 
-    ``responsable=todos`` es explicito y deliberado; sin parametro, el Socio y el
-    Coordinador abren su propio calendario personal (si su ``advisor_id`` es un
-    responsable activo); cualquier otro perfil abre «Todos».
+    ``responsable=todos`` es explicito y deliberado; sin parametro, el Coordinador y
+    el Socio abren su propio calendario personal y la Cuenta tecnica (cto) abre
+    siempre «Todos» (no tiene calendario comercial); cualquier otro perfil abre
+    «Todos».
     """
-    if raw is None:
-        if user.role not in {"ceo", "cto", "coordinator"}:
+    if raw is not None:
+        if str(raw).strip() == "todos":
             return None
-        advisor_id = getattr(user, "advisor_id", None)
-        if advisor_id is None:
-            return None
-        ids = {UUID(str(r["id_asesor"])) for r in responsables}
-        return advisor_id if advisor_id in ids else None
-    if str(raw).strip() == "todos":
+        return _parse_uuid(raw)
+
+    if user.role == "cto":
         return None
-    return _parse_uuid(raw)
+    if user.role in {"ceo", "coordinator"}:
+        responsable = _resolve_responsable_por_identidad(user, responsables)
+        return UUID(str(responsable["id_asesor"])) if responsable is not None else None
+    return None
 
 
 def _agenda_subline(
@@ -124,8 +154,8 @@ def _agenda_subline(
     )
     if nombre is None:
         return "Calendario común de reuniones de asesoría."
-    advisor_id = getattr(user, "advisor_id", None)
-    if advisor_id is not None and str(advisor_id) == str(responsable_id):
+    propio = _resolve_responsable_por_identidad(user, responsables)
+    if propio is not None and str(propio.get("id_asesor")) == str(responsable_id):
         return "Tu calendario personal de asesoría."
     return f"Calendario de asesoría de {nombre}."
 

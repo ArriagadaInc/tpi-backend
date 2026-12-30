@@ -154,15 +154,20 @@ def test_create_user_solo_socio() -> None:
 
 
 @pytest.mark.parametrize(
-    ("perfil", "rol", "asesor_rol", "atiende_reuniones"),
+    ("perfil", "rol", "asesor_rol", "atiende_reuniones", "link_asesor"),
     [
-        ("socio", "ceo", "socio", True),
-        ("coordinador", "coordinator", "asesor", True),
-        ("runner", "advisor", "asesor", False),
+        ("socio", "ceo", "socio", True, True),
+        ("coordinador", "coordinator", "asesor", True, True),
+        ("runner", "advisor", "asesor", False, True),
+        ("cuenta_tecnica", "cto", None, False, False),
     ],
 )
 def test_create_user_mapea_perfil_a_rol_y_asesor(
-    perfil: str, rol: str, asesor_rol: str, atiende_reuniones: bool
+    perfil: str,
+    rol: str,
+    asesor_rol: str | None,
+    atiende_reuniones: bool,
+    link_asesor: bool,
 ) -> None:
     repo = FakeRepo()
     result = _service(repo).create_user(
@@ -180,7 +185,7 @@ def test_create_user_mapea_perfil_a_rol_y_asesor(
     assert kwargs["rol"] == rol
     assert kwargs["asesor_rol"] == asesor_rol
     assert kwargs["atiende_reuniones"] is atiende_reuniones
-    assert kwargs["link_asesor"] is True
+    assert kwargs["link_asesor"] is link_asesor
     assert kwargs["password_hash"] == "hash:clave-larga-123"  # pragma: allowlist secret
 
 
@@ -266,6 +271,20 @@ def test_change_profile_mapea_perfil() -> None:
     assert call[1]["asesor_rol"] == "asesor"
     assert call[1]["atiende_reuniones"] is True
     assert call[1]["link_asesor"] is True
+
+
+def test_change_profile_a_cuenta_tecnica_sin_asesor() -> None:
+    # La Cuenta tecnica no tiene cartera: al cambiar de perfil se envia asesor_rol
+    # None y link_asesor False para que el repositorio desactive el asesor previo.
+    repo = FakeRepo(rows=[_row(ID_RUNNER, usuario="runner", rol="advisor")])
+    _service(repo).change_profile(_actor("ceo"), ID_RUNNER, "cuenta_tecnica")
+
+    call = repo.calls[-1]
+    assert call[0] == "change_profile"
+    assert call[1]["rol"] == "cto"
+    assert call[1]["asesor_rol"] is None
+    assert call[1]["atiende_reuniones"] is False
+    assert call[1]["link_asesor"] is False
 
 
 def test_change_profile_ultimo_socio_se_valida_en_el_repositorio() -> None:

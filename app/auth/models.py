@@ -26,13 +26,13 @@ SUPERUSER_ROLES: frozenset[str] = frozenset({"ceo", "cto"})
 # protocol; both share the exact same portfolio scope.
 PORTFOLIO_ROLES: frozenset[str] = frozenset({"advisor", "coordinator"})
 
-# Display-only labels for the top bar profile chip. Only the three business
-# profiles are renamed; the technical roles keep their technical value.
+# Display-only labels for the top bar profile chip. Only the business profiles are
+# renamed; the technical roles keep their technical value.
 PROFILE_LABELS: dict[str, str] = {
     "advisor": "Runner",
     "coordinator": "Coordinador",
     "ceo": "Socio",
-    "cto": "Socio",
+    "cto": "Cuenta técnica",
 }
 
 
@@ -56,10 +56,11 @@ def has_portfolio_scope(role: UserRole) -> bool:
 
 
 def profile_label(role: UserRole) -> str:
-    """Return the display-only profile label for a role (Runner/Coordinador/Socio).
+    """Return the display-only profile label for a role.
 
-    The technical roles keep their own value unchanged; this never affects
-    authorization, only the top-bar presentation.
+    Business profiles get their label (Runner/Coordinador/Socio/Cuenta técnica); the
+    technical roles keep their own value unchanged. This never affects authorization,
+    only the top-bar presentation.
     """
     return PROFILE_LABELS.get(role, role)
 

@@ -232,10 +232,17 @@ def build_lead_agenda_context(
     except (DatabaseAppError, ValueError, TypeError):
         colores = {}
     if cita is not None:
+        fecha_hora = _local(cita.get("fecha_hora"))
+        fecha_hora_fin = _local(cita.get("fecha_hora_fin"))
+        duracion: int | None = None
+        if isinstance(fecha_hora, datetime) and isinstance(fecha_hora_fin, datetime):
+            duracion = max(int((fecha_hora_fin - fecha_hora).total_seconds() // 60), 30)
         cita_view = {
             "id_cita": str(cita["id_cita"]),
-            "fecha_hora": _local(cita.get("fecha_hora")),
-            "fecha_hora_fin": _local(cita.get("fecha_hora_fin")),
+            "id_asesor": str(cita["id_asesor"]) if cita.get("id_asesor") else None,
+            "fecha_hora": fecha_hora,
+            "fecha_hora_fin": fecha_hora_fin,
+            "duracion": duracion,
             "agendada_por_nombre": cita.get("agendada_por_nombre"),
             "canal": cita.get("canal"),
             "estado_cita": cita.get("estado_cita"),

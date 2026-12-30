@@ -4,32 +4,39 @@ Contratos puros, sin acceso a base de datos: el mapa perfil -> rol de aplicacion
 el mapa perfil -> ``tpi.asesores`` (rol y ``atiende_reuniones``) y los errores de
 dominio que usan el servicio y las rutas web.
 
-Los Socios administran tres perfiles de negocio:
+Los Socios administran cuatro perfiles de negocio:
 
-- ``socio``       -> rol de aplicacion ``ceo`` (superusuario; ``cto`` es el otro rol
-  Socio tecnico que sigue entrando pero que la pantalla no crea ni cambia).
-- ``coordinador`` -> rol de aplicacion ``coordinator`` (cartera: asesor ``rol='asesor'``
+- ``socio``           -> rol de aplicacion ``ceo`` (superusuario con asesor comercial).
+- ``cuenta_tecnica``  -> rol de aplicacion ``cto`` (superusuario tecnico sin asesor
+  comercial: no aparece en el selector de responsables ni recibe leads).
+- ``coordinador``     -> rol de aplicacion ``coordinator`` (cartera: asesor ``rol='asesor'``
   con ``atiende_reuniones=true``).
-- ``runner``      -> rol de aplicacion ``advisor`` (cartera: asesor ``rol='asesor'``
+- ``runner``          -> rol de aplicacion ``advisor`` (cartera: asesor ``rol='asesor'``
   con ``atiende_reuniones=false``).
 """
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Final, TypedDict
 
-BUSINESS_PROFILES: Final[tuple[str, ...]] = ("socio", "coordinador", "runner")
+BUSINESS_PROFILES: Final[tuple[str, ...]] = (
+    "socio",
+    "coordinador",
+    "runner",
+    "cuenta_tecnica",
+)
 
 PROFILE_TO_ROLE: Final[dict[str, str]] = {
     "socio": "ceo",
     "coordinador": "coordinator",
     "runner": "advisor",
+    "cuenta_tecnica": "cto",
 }
 
-# Roles de aplicacion que la pantalla puede crear/cambiar (los Socios).
+# Roles de aplicacion que la pantalla puede crear/cambiar (los Socios y la Cuenta tecnica).
 ROLE_TO_PROFILE: Final[dict[str, str]] = {
     "ceo": "socio",
-    "cto": "socio",
+    "cto": "cuenta_tecnica",
     "coordinator": "coordinador",
     "advisor": "runner",
 }
@@ -38,13 +45,23 @@ PROFILE_LABELS: Final[dict[str, str]] = {
     "socio": "Socio",
     "coordinador": "Coordinador",
     "runner": "Runner",
+    "cuenta_tecnica": "Cuenta técnica",
 }
 
-# Especificacion de ``tpi.asesores`` para cada perfil de negocio.
-PROFILE_ASESOR: Final[dict[str, dict[str, object]]] = {
+class AsesorProfile(TypedDict):
+    """Especificacion de ``tpi.asesores`` para un perfil de negocio."""
+
+    rol: str | None
+    atiende_reuniones: bool
+
+
+# ``rol`` en ``None`` marca perfiles sin cartera: no se crea ni se enlaza asesor
+# (``id_asesor`` queda NULL).
+PROFILE_ASESOR: Final[dict[str, AsesorProfile]] = {
     "runner": {"rol": "asesor", "atiende_reuniones": False},
     "coordinador": {"rol": "asesor", "atiende_reuniones": True},
     "socio": {"rol": "socio", "atiende_reuniones": True},
+    "cuenta_tecnica": {"rol": None, "atiende_reuniones": False},
 }
 
 # Roles de aplicacion de cartera (su identidad se resuelve contra tpi.asesores).

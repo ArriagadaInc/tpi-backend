@@ -190,9 +190,12 @@ class FakeAgendaRepo:
 
 
 class _AuthProvider:
-    def __init__(self, role: str, advisor_id: UUID | None = None) -> None:
+    def __init__(
+        self, role: str, advisor_id: UUID | None = None, display_name: str | None = None
+    ) -> None:
         self._role = role
         self._advisor_id = advisor_id
+        self._display_name = display_name or f"User {role}"
 
     def authenticate(self, username: str, password: str) -> AuthenticationResult:
         return AuthenticationResult(
@@ -200,7 +203,7 @@ class _AuthProvider:
             user=AuthenticatedUser(
                 subject=f"subject-{self._role}",
                 username=username,
-                display_name=f"User {self._role}",
+                display_name=self._display_name,
                 role=cast(UserRole, self._role),
                 advisor_id=self._advisor_id,
             ),
@@ -211,6 +214,7 @@ def _client(
     role: str,
     *,
     advisor_id: UUID | None = None,
+    display_name: str | None = None,
     agenda_repo: FakeAgendaRepo | None = None,
     ownership: dict[UUID, UUID] | None = None,
     citas_responsable: dict[UUID, UUID] | None = None,
@@ -218,6 +222,7 @@ def _client(
     client, repo, _app = _client_full(
         role,
         advisor_id=advisor_id,
+        display_name=display_name,
         agenda_repo=agenda_repo,
         ownership=ownership,
         citas_responsable=citas_responsable,
@@ -229,6 +234,7 @@ def _client_full(
     role: str,
     *,
     advisor_id: UUID | None = None,
+    display_name: str | None = None,
     agenda_repo: FakeAgendaRepo | None = None,
     ownership: dict[UUID, UUID] | None = None,
     citas_responsable: dict[UUID, UUID] | None = None,
@@ -244,7 +250,7 @@ def _client_full(
     app = create_web_app()
     app.state.web_service = web_service
     app.state.agenda_service = agenda_service
-    app.state.auth_provider = _AuthProvider(role, advisor_id)
+    app.state.auth_provider = _AuthProvider(role, advisor_id, display_name)
     app.state.settings = Settings(
         APP_ENV="local",
         AUTH_ENABLED=True,
@@ -857,6 +863,54 @@ def test_agenda_todos_se_conserva_en_navegacion_y_selector():
 # ------------------------------------------------------------------ AC-2: Coordinador responsable de una cita
 
 
+def test_agenda_cuenta_tecnica_abre_todos_por_defecto():
+    # CRM-PROD-AJUSTES-B-2 (AC-2): la Cuenta tecnica (cto) no tiene calendario
+    # comercial; aunque tuviera advisor_id, /agenda abre siempre «Todos».
+    client, _ = _client("cto", advisor_id=SOCIO_A)
+    response = client.get("/agenda")
+    assert response.status_code == 200
+    assert "Calendario común de reuniones de asesoría." in response.text
+
+
+def test_agenda_socio_sin_advisor_resuelve_por_display_name():
+    # Un Socio antiguo o en simple-dev sin advisor_id abre su calendario personal por
+    # coincidencia exacta normalizada de display_name contra responsables rol=socio.
+    client, repo = _client("ceo", advisor_id=None, display_name="Socio A")
+    response = client.get("/agenda")
+    assert response.status_code == 200
+    assert "Tu calendario personal de asesoría." in response.text
+    assert repo.list_citas_calls
+    for _, kwargs in repo.list_citas_calls:
+        assert kwargs["responsable_id"] == SOCIO_A
+
+
+def test_agenda_socio_display_name_ambiguo_abre_todos():
+    # Si el nombre coincide con mas de un Socio, el respaldo falla cerrado a «Todos».
+    repo = FakeAgendaRepo(
+        responsables=[
+            {"id_asesor": str(SOCIO_A), "nombre": "Socio Duplicado", "rol": "socio"},
+            {"id_asesor": str(SOCIO_B), "nombre": "Socio Duplicado", "rol": "socio"},
+        ]
+    )
+    client, repo = _client("ceo", advisor_id=None, display_name="Socio Duplicado", agenda_repo=repo)
+    response = client.get("/agenda")
+    assert response.status_code == 200
+    assert "Calendario común de reuniones de asesoría." in response.text
+    assert repo.list_citas_calls
+    for _, kwargs in repo.list_citas_calls:
+        assert kwargs["responsable_id"] is None
+
+
+def test_agenda_socio_display_name_sin_match_abre_todos():
+    # display_name que no coincide con ningun Socio activo: fallback a «Todos».
+    client, repo = _client("ceo", advisor_id=None, display_name="Nombre Sin Match")
+    response = client.get("/agenda")
+    assert response.status_code == 200
+    assert "Calendario común de reuniones de asesoría." in response.text
+    for _, kwargs in repo.list_citas_calls:
+        assert kwargs["responsable_id"] is None
+
+
 def test_coordinador_responsable_abre_ficha_de_lead_ajeno():
     client, _ = _client("coordinator", advisor_id=COORD, citas_responsable={LEAD: COORD})
     response = client.get(f"/leads/{LEAD}")
@@ -988,3 +1042,98 @@ def test_disponibilidad_js_vacia_rejilla_y_descarta_respuestas_obsoletas():
     assert "controlador.abort()" in js
     assert "signal: controlador.signal" in js
     assert 'error.name === "AbortError"' in js
+
+
+# ------------------------------------------------------------------ AC-1: flujo guiado tipo Calendly (plantilla/JS/CSS)
+
+
+def test_agenda_form_orden_calendly_y_hora_oculta():
+    # AC-1: el formulario se ordena Responsable -> Duracion -> Fecha y la hora se
+    # alimenta desde un campo oculto (no se digita manualmente).
+    client, _ = _client("advisor", advisor_id=RUNNER)
+    response = client.get(f"/leads/{LEAD}")
+    assert response.status_code == 200
+    text = response.text
+    assert 'name="hora"' in text
+    assert 'type="time"' not in text
+    assert (
+        text.index("<legend>Responsable de la asesoría</legend>")
+        < text.index("<legend>Duración</legend>")
+        < text.index('name="fecha"')
+        < text.index("<legend>Modalidad</legend>")
+    )
+
+
+def test_agenda_form_panel_tiene_resumen_y_aviso():
+    client, _ = _client("advisor", advisor_id=RUNNER)
+    response = client.get(f"/leads/{LEAD}")
+    text = response.text
+    assert "data-disponibilidad-resumen" in text
+    assert "data-disponibilidad-aviso" in text
+    assert "Solo de lunes a viernes" in text
+
+
+def test_disponibilidad_js_franjas_por_duracion_y_seleccion():
+    # AC-1: franjas de inicio cada 30 min con rango real de la duracion, aviso de fin
+    # de semana, seleccion persistente y bloqueo de envio sin horario.
+    js = _js_agenda()
+    assert "const franjasDelDia = (duracion)" in js
+    assert "minuto + duracion <= HORA_FIN * 60" in js
+    assert "const esFinDeSemana = (fechaISO)" in js
+    assert "slot-seleccionado" in js
+    assert "aria-pressed" in js
+    assert "duracionElegida" in js
+    assert "Elige un horario antes de guardar." in js
+    assert "excluir_cita_id" in js
+
+
+def test_disponibilidad_slot_seleccionado_usa_tokens():
+    # La hora elegida se marca con los tonos de exito (verde) ya existentes, sin
+    # colores sueltos ni reglas de tema oscuro por componente.
+    css = _css_agenda()
+    assert ".slot-libre.slot-seleccionado" in css
+    bloque = re.search(
+        r"\.slot-libre\.slot-seleccionado,\s*\.slot-libre\[aria-pressed=\"true\"\]\s*\{(.*?)\}",
+        css,
+        re.S,
+    )
+    assert bloque is not None
+    assert "var(--tone-success-bg)" in bloque.group(1)
+    assert "var(--tone-success-fg)" in bloque.group(1)
+
+
+def test_disponibilidad_movil_dos_columnas_sin_nuevo_corte():
+    # AC-1: en movil la rejilla pasa a 2 columnas compactas reutilizando el corte
+    # responsive 640 px existente (sin agregar un corte nuevo).
+    css = _css_agenda()
+    assert "@media (max-width: 640px)" in css
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in css
+
+
+def test_reagendar_precarga_cita_actual():
+    # AC-1: al abrir «Reagendar» se precarga responsable, duracion, fecha, hora,
+    # modalidad y nota actuales.
+    cita = {
+        "id_cita": str(CITA),
+        "id_lead": str(LEAD),
+        "id_asesor": str(SOCIO_A),
+        "estado_cita": "agendada",
+        "fecha_hora": datetime(2099, 1, 15, 10, 0, tzinfo=AGENDA_TZ),
+        "fecha_hora_fin": datetime(2099, 1, 15, 10, 45, tzinfo=AGENDA_TZ),
+        "agendada_por_nombre": "Quien agendo",
+        "canal": "Llamada",
+        "link_reunion": "https://meet.example/abc",
+        "nota": "Nota de prueba",
+        "motivo_cancelacion": None,
+        "asesor_nombre": "Socio A",
+    }
+    client, _ = _client("ceo", agenda_repo=FakeAgendaRepo(citas={CITA: cita}))
+    response = client.get(f"/leads/{LEAD}")
+    assert response.status_code == 200
+    text = response.text
+    assert 'name="fecha"' in text and 'value="2099-01-15"' in text
+    assert 'name="hora"' in text and 'value="10:00"' in text
+    assert 'name="duracion" value="45" checked' in text
+    assert 'name="modalidad" value="Llamada" checked' in text
+    assert "Nota de prueba" in text
+    assert 'name="responsable_id" value="' + str(SOCIO_A) + '" required checked' in text

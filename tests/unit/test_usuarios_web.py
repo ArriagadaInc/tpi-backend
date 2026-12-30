@@ -605,3 +605,97 @@ def test_lista_usuarios_muestra_gestionar_y_alta_plegada() -> None:
     assert "Nuevo usuario" in resp.text
     assert "Gestionar" in resp.text
     assert "Elige un perfil" in resp.text
+
+
+# ------------------------------------------------------------------ CRM-PROD-AJUSTES-B-2 (AC-3): perfil Cuenta tecnica
+
+
+def test_usuarios_pagina_ofrece_cuenta_tecnica() -> None:
+    client, _ = _client(role="ceo")
+    _login(client)
+    resp = client.get("/usuarios")
+    assert resp.status_code == 200
+    assert 'value="cuenta_tecnica"' in resp.text
+    assert "Cuenta técnica" in resp.text
+
+
+def test_create_usuario_cuenta_tecnica() -> None:
+    client, fake = _client(role="ceo")
+    _login(client)
+    page = client.get("/usuarios")
+    token = _csrf(page.text)
+
+    resp = client.post(
+        "/usuarios",
+        data={
+            "csrf_token": token,
+            "nombre": "Cuenta Tecnica",
+            "usuario": "ct.nuevo",
+            "perfil": "cuenta_tecnica",
+            "clave": "1234567890",
+        },
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert fake.calls[0][0] == "create_user"
+    assert fake.calls[0][1]["perfil"] == "cuenta_tecnica"
+
+
+def test_usuarios_lista_muestra_cto_como_cuenta_tecnica() -> None:
+    # Un usuario con rol cto se rotula «Cuenta técnica» (no «Socio») en la lista.
+    client, fake = _client(role="ceo")
+    _login(client)
+    fake.users = [
+        {
+            "id_usuario": str(ID_RUNNER),
+            "usuario": "cto.uno",
+            "nombre": "Cuenta Uno",
+            "rol": "cto",
+            "activo": True,
+            "debe_cambiar_clave": False,
+        }
+    ]
+    resp = client.get("/usuarios")
+    assert resp.status_code == 200
+    assert "Cuenta técnica" in resp.text
+    assert "<td>Socio</td>" not in resp.text
+
+
+class _CtoFichaRepo:
+    """Repositorio minimo: la ficha de un usuario con rol cto."""
+
+    def find_by_id(self, id_usuario: UUID | str) -> dict[str, Any] | None:
+        return {
+            "id_usuario": str(id_usuario),
+            "usuario": "cto.uno",
+            "nombre": "Cuenta Uno",
+            "rol": "cto",
+            "activo": True,
+            "id_asesor": None,
+            "debe_cambiar_clave": False,
+        }
+
+    def session_state(self, username: str) -> dict[str, Any] | None:
+        return {
+            "activo": True,
+            "rol": "ceo",
+            "debe_cambiar_clave": False,
+            "nombre": "Socio Uno",
+            "id_asesor": None,
+            "updated_at": "v1",
+        }
+
+    def list_all(self) -> list[dict[str, Any]]:
+        return []
+
+    def portfolio_counts(self, id_asesor: UUID | str | None) -> dict[str, int]:
+        return {"leads": 0, "reuniones": 0}
+
+
+def test_ficha_cto_muestra_cuenta_tecnica() -> None:
+    # La ficha de un usuario con rol cto rotula su perfil como «Cuenta técnica».
+    client = _client_real_service(_CtoFichaRepo())
+    _login(client)
+    resp = client.get(f"/usuarios/{ID_RUNNER}")
+    assert resp.status_code == 200
+    assert "Cuenta técnica" in resp.text

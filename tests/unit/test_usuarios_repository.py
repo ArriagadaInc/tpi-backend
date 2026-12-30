@@ -462,3 +462,67 @@ def test_change_profile_usuario_inactivo_conserva_asesor_inactivo() -> None:
     asesor_update = cur.execute.call_args_list[1]
     assert "estado_disponibilidad = %s" in asesor_update.args[0]
     assert asesor_update.args[1][2] == "inactivo"
+
+
+def test_create_user_cuenta_tecnica_sin_asesor() -> None:
+    # CRM-PROD-AJUSTES-B-2 (AC-3): al crear una Cuenta tecnica no se crea asesor y
+    # ``id_asesor`` queda NULL (no aparece en responsables ni recibe leads).
+    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
+        conn = gdb.return_value.__enter__.return_value
+        cur = _cursor(conn)
+        cur.fetchone.side_effect = [
+            {"existe": False},  # _ensure_username_available
+            {
+                "id_usuario": ID_USUARIO,
+                "usuario": "cto.uno",
+                "nombre": "Cuenta Uno",
+                "rol": "cto",
+                "id_asesor": None,
+                "activo": True,
+                "debe_cambiar_clave": True,
+                "created_at": None,
+            },  # INSERT RETURNING
+        ]
+
+        result = UsuarioRepository.create_user(
+            usuario="cto.uno",
+            nombre="Cuenta Uno",
+            rol="cto",
+            password_hash="hash",  # pragma: allowlist secret
+            asesor_rol=None,
+            atiende_reuniones=False,
+            link_asesor=False,
+            actor=_actor(),
+        )
+
+    assert result["id_asesor"] is None
+    # check de usuario + alta de usuario + auditoria (sin alta de asesor).
+    assert cur.execute.call_count == 3
+    insert = cur.execute.call_args_list[1]
+    assert insert.args[1][4] is None  # id_asesor NULL en tpi.usuarios
+
+
+def test_change_profile_a_cuenta_tecnica_desactiva_asesor() -> None:
+    # CRM-PROD-AJUSTES-B-2 (AC-3): al pasar a Cuenta tecnica se desactiva el asesor
+    # previo y ``id_asesor`` queda NULL en tpi.usuarios.
+    with patch("app.repositories.usuario_repository.get_db_connection") as gdb:
+        conn = gdb.return_value.__enter__.return_value
+        cur = _cursor(conn)
+        cur.fetchone.return_value = _row()
+
+        result = UsuarioRepository.change_profile(
+            ID_USUARIO,
+            rol="cto",
+            asesor_rol=None,
+            atiende_reuniones=False,
+            link_asesor=False,
+            actor=_actor(),
+        )
+
+    assert result["rol"] == "cto"
+    # FOR UPDATE + UPDATE asesor (inactivo) + UPDATE usuario + auditoria.
+    assert cur.execute.call_count == 4
+    asesor_update = cur.execute.call_args_list[1]
+    assert "estado_disponibilidad = 'inactivo'" in asesor_update.args[0]
+    usuario_update = cur.execute.call_args_list[2]
+    assert usuario_update.args[1][1] is None  # id_asesor NULL en tpi.usuarios
