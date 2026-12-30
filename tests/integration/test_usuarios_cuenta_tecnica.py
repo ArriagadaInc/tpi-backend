@@ -43,15 +43,15 @@ def _actor() -> AuthenticatedUser:
 
 
 def _usuario_con_asesor(nombre: str) -> tuple[str, str]:
-    """Crea un usuario Runner (con asesor) y devuelve (id_usuario, id_asesor)."""
-    username = f"runner.{uuid4().hex[:8]}"
+    """Crea un Coordinador (con asesor que atiende reuniones) y devuelve (id_usuario, id_asesor)."""
+    username = f"coord.{uuid4().hex[:8]}"
     row = UsuarioRepository.create_user(
         usuario=username,
         nombre=nombre,
-        rol="advisor",
+        rol="coordinator",
         password_hash="huella-ficticia",  # pragma: allowlist secret
         asesor_rol="asesor",
-        atiende_reuniones=False,
+        atiende_reuniones=True,
         link_asesor=True,
         actor=_actor(),
     )
@@ -105,7 +105,7 @@ def test_create_cuenta_tecnica_no_crea_asesor() -> None:
 
 
 def test_change_profile_a_cuenta_tecnica_desactiva_asesor() -> None:
-    nombre = f"Runner CT {uuid4().hex[:6]}"
+    nombre = f"Coord CT {uuid4().hex[:6]}"
     id_usuario, id_asesor = _usuario_con_asesor(nombre)
     try:
         # El asesor empieza activo y aparece como responsable.
