@@ -48,6 +48,7 @@ PROFILE_LABELS: Final[dict[str, str]] = {
     "cuenta_tecnica": "Cuenta técnica",
 }
 
+
 class AsesorProfile(TypedDict):
     """Especificacion de ``tpi.asesores`` para un perfil de negocio."""
 
