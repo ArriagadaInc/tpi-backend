@@ -1,9 +1,9 @@
-FROM caddy:2.11.4-builder AS builder
+FROM caddy:2.11.9-builder AS builder
 
 RUN xcaddy build \
-	--with github.com/caddy-dns/route53@v1.6.2
+	--with github.com/caddy-dns/route53@v1.6.3
 
-FROM caddy:2.11.4-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 
