@@ -19,6 +19,7 @@ from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from app.auth.models import AuthenticatedUser
 from app.database.connection import get_db_connection
 from app.database.errors import DevLeadCleanupBlockedError
+from app.models.agenda import CITA_ESTADO_AGENDADA
 from app.models.crm_states import (
     CRM_STATE_CONTRACT,
     crm_state_filter_terms,
@@ -1454,6 +1455,28 @@ class SolicitudRepository:
                     query,
                     (str(id_lead), ASSIGNMENT_ACTIVE_STATE, str(id_asesor)),
                 )
+                return cur.fetchone() is not None
+
+    @staticmethod
+    def lead_active_cita_responsable(id_lead: UUID, id_asesor: UUID) -> bool:
+        """True si ``id_asesor`` es el responsable de la cita agendada del lead.
+
+        CRM-PROD-AJUSTES-B-1 (AC-2): habilita el acceso contextual del Coordinador
+        responsable de una cita a la ficha del lead (con PII enmascarada) aunque el
+        lead este asignado a un Runner. Solo cuenta la cita en estado ``agendada``:
+        una cita realizada/cancelada/no asistida no conserva el acceso.
+        """
+        query = """
+            SELECT 1
+            FROM tpi.citas
+            WHERE id_lead = %s
+              AND id_asesor = %s
+              AND estado_cita = %s
+            LIMIT 1
+        """
+        with get_db_connection(operation="lead_active_cita_responsable") as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, (str(id_lead), str(id_asesor), CITA_ESTADO_AGENDADA))
                 return cur.fetchone() is not None
 
     @staticmethod

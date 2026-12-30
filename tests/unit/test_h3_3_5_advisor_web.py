@@ -58,6 +58,9 @@ class _Repo:
     def lead_active_assignment_belongs_to(self, id_lead: UUID, id_asesor: UUID) -> bool:
         return str(id_asesor) == str(ADVISOR_ID) and str(id_lead) in self.owned
 
+    def lead_active_cita_responsable(self, id_lead: UUID, id_asesor: UUID) -> bool:
+        return False
+
     def get_solicitud_by_id(self, id_lead: UUID) -> dict[str, Any] | None:
         return dict(self.leads[str(id_lead)]) if str(id_lead) in self.leads else None
 

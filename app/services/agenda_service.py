@@ -9,7 +9,7 @@ amplia: toda accion se deniega si el actor no cumple la regla (fail-closed).
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from typing import Any, cast
 from uuid import UUID
 
@@ -80,7 +80,12 @@ class AgendaService:
             if advisor_id is None:
                 return False
             owner = row.get("lead_asesor_id")
-            return owner is not None and UUID(str(owner)) == advisor_id
+            if owner is not None and UUID(str(owner)) == advisor_id:
+                return True
+            # CRM-PROD-AJUSTES-B-1 (AC-2): el Coordinador responsable de una cita ve el
+            # nombre del cliente y el enlace a su ficha, aunque el lead sea de un Runner.
+            responsable = row.get("id_asesor")
+            return responsable is not None and UUID(str(responsable)) == advisor_id
         # Roles sin cartera (executive, readonly, tester, operations, admin): regla actual.
         return True
 
@@ -156,27 +161,42 @@ class AgendaService:
         """Todos los responsables validos (para el filtro del calendario)."""
         return self.repository.get_responsables()
 
+    def get_disponibilidad(
+        self,
+        *,
+        responsable_id: UUID,
+        fecha: date,
+        excluir_cita_id: UUID | None = None,
+    ) -> list[dict[str, str]]:
+        """Franjas ocupadas del responsable en ``fecha`` (solo hora de inicio/fin).
+
+        CRM-PROD-AJUSTES-B-1 (AC-3): devuelve unicamente los bloques horarios ocupados
+        por citas en estado agendada, sin ningun dato del lead ni del cliente.
+        """
+        inicio = datetime.combine(fecha, time(0, 0), tzinfo=AGENDA_TZ)
+        fin = inicio + timedelta(days=1)
+        rows = self.repository.list_ocupados(
+            responsable_id, inicio, fin, excluir_cita_id=excluir_cita_id
+        )
+        return [
+            {
+                "inicio": self._local(r["fecha_hora"]).strftime("%H:%M"),
+                "fin": self._local(r["fecha_hora_fin"]).strftime("%H:%M"),
+            }
+            for r in rows
+        ]
+
     def get_responsables_para_agendar(
         self, lead_id: UUID, actor: AuthenticatedUser
     ) -> list[dict[str, Any]]:
-        """Opciones validas de responsable para el actor (el formulario solo las ofrece)."""
-        responsables = self.repository.get_responsables()
-        if actor.role == "advisor":
-            return [r for r in responsables if r["rol"] == "socio"]
-        if actor.role == "coordinator":
-            advisor_id = self.solicitudes.resolve_advisor_identity(actor)
-            return [
-                r
-                for r in responsables
-                if r["rol"] == "socio"
-                or (advisor_id is not None and UUID(str(r["id_asesor"])) == advisor_id)
-            ]
-        owner = self.repository.lead_active_assignment_owner(lead_id)
-        return [
-            r
-            for r in responsables
-            if r["rol"] == "socio" or (owner is not None and UUID(str(r["id_asesor"])) == owner)
-        ]
+        """Opciones validas de responsable para el actor (el formulario solo las ofrece).
+
+        Desde CRM-PROD-AJUSTES-B-1 (AC-2) cualquier asesor activo con
+        ``atiende_reuniones = true`` (Socios y Coordinadores) puede ser responsable de
+        una reunion, sin importar la cartera del lead: al agendar/reagendar el lead no
+        se reasigna, sigue asignado a quien lo tenia.
+        """
+        return list(self.repository.get_responsables())
 
     # ------------------------------------------------------------------ escritura
 
@@ -341,20 +361,39 @@ class AgendaService:
         responsable = self.repository.get_responsable_by_id(responsable_id)
         if responsable is None:
             raise AgendaValidationError("El responsable seleccionado no es válido")
-        if actor.role == "advisor" and responsable["rol"] != "socio":
-            raise AgendaPermissionError("El Runner solo puede elegir a un Socio como responsable")
-        if responsable["rol"] == "asesor":
-            owner = self.repository.lead_active_assignment_owner(lead_id)
-            if owner is None or owner != responsable_id:
-                raise AgendaValidationError(
-                    "Un Coordinador solo es responsable de leads de su propia cartera"
-                )
         return responsable
+
+    def _lead_es_de_cartera(self, lead_id: UUID, actor: AuthenticatedUser) -> bool:
+        """True si el lead esta dentro del alcance de cartera del actor (o sin restriccion)."""
+        scope = self._mutation_scope(actor)
+        if scope is False:
+            return False
+        if scope is None:
+            return True
+        return self.solicitudes.repository.lead_active_assignment_belongs_to(
+            lead_id, cast(UUID, scope)
+        )
+
+    def _es_responsable_de_cita(self, cita: dict[str, Any], actor: AuthenticatedUser) -> bool:
+        """True si el actor es el responsable (``id_asesor``) de la cita dada.
+
+        CRM-PROD-AJUSTES-B-1 (AC-2): el Coordinador responsable de una cita puede
+        reagendar, cancelar y marcar asistencia de esa cita aunque el lead sea de un
+        Runner; el lead no se reasigna y sigue en la cartera del Runner.
+        """
+        advisor_id = self.solicitudes.resolve_advisor_identity(actor)
+        if advisor_id is None:
+            return False
+        responsable = cita.get("id_asesor")
+        return responsable is not None and UUID(str(responsable)) == advisor_id
 
     def _require_cita(self, cita_id: UUID, actor: AuthenticatedUser) -> dict[str, Any]:
         cita = self.repository.get_cita_by_id(cita_id)
         if cita is None:
             raise AgendaNotFoundError("No encontramos la reunión solicitada")
         lead_id = UUID(str(cita["id_lead"]))
-        self._require_lead_scope(lead_id, actor)
+        if not self._lead_es_de_cartera(lead_id, actor) and not self._es_responsable_de_cita(
+            cita, actor
+        ):
+            raise AgendaNotFoundError("No encontramos el lead solicitado")
         return cita

@@ -113,6 +113,9 @@ class _FakeRepo:
     def lead_active_assignment_belongs_to(self, id_lead: UUID, id_asesor: UUID) -> bool:
         return self.owned
 
+    def lead_active_cita_responsable(self, id_lead: UUID, id_asesor: UUID) -> bool:
+        return False
+
     def get_active_advisor_by_id(self, id_asesor: UUID) -> dict[str, Any] | None:
         return {"id_asesor": str(id_asesor), "rol": "asesor", "estado_disponibilidad": "activo"}
 

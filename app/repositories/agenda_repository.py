@@ -245,6 +245,42 @@ class AgendaRepository:
                 return [dict(row) for row in cur.fetchall()]
 
     @staticmethod
+    def list_ocupados(
+        responsable_id: UUID,
+        desde: datetime,
+        hasta: datetime,
+        *,
+        excluir_cita_id: UUID | None = None,
+    ) -> list[dict[str, Any]]:
+        """Bloques ocupados (citas agendadas) del responsable en ``[desde, hasta)``.
+
+        Devuelve unicamente ``fecha_hora`` y ``fecha_hora_fin``: cero datos del lead
+        ni del cliente (CRM-PROD-AJUSTES-B-1, AC-3).
+        """
+        clauses: list[Any] = [
+            sql.SQL("c.id_asesor = %s"),
+            sql.SQL("c.estado_cita = %s"),
+            sql.SQL("c.fecha_hora >= %s"),
+            sql.SQL("c.fecha_hora < %s"),
+        ]
+        params: list[Any] = [str(responsable_id), CITA_ESTADO_AGENDADA, desde, hasta]
+        if excluir_cita_id is not None:
+            clauses.append(sql.SQL("c.id_cita <> %s"))
+            params.append(str(excluir_cita_id))
+
+        where = sql.SQL(" AND ").join(clauses)
+        query = sql.SQL("""
+            SELECT c.fecha_hora, c.fecha_hora_fin
+            FROM tpi.citas c
+            WHERE {where}
+            ORDER BY c.fecha_hora, c.id_cita
+        """).format(where=where)
+        with get_db_connection(operation="agenda.disponibilidad") as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, params)
+                return [dict(row) for row in cur.fetchall()]
+
+    @staticmethod
     def lead_active_assignment_owner(id_lead: UUID) -> UUID | None:
         """Id del asesor dueno de la asignacion activa del lead (o ``None``)."""
         query = """
@@ -303,6 +339,41 @@ class AgendaRepository:
             (str(id_lead), ASSIGNMENT_ACTIVE_STATE, str(advisor_scope)),
         )
         return cur.fetchone() is not None
+
+    @staticmethod
+    def _cita_actionable(
+        cur: Any, cita: dict[str, Any], id_lead: UUID, advisor_scope: UUID | None
+    ) -> bool:
+        """True si el actor puede actuar sobre la cita: sin restriccion de cartera,
+        dueno de la cartera del lead, o responsable de la cita.
+
+        CRM-PROD-AJUSTES-B-1 (AC-2): el Coordinador responsable de una cita puede
+        reagendar/cancelar/marcar asistencia aunque el lead sea de un Runner.
+        """
+        if advisor_scope is None:
+            return True
+        responsable = cita.get("id_asesor")
+        if responsable is not None and UUID(str(responsable)) == advisor_scope:
+            return True
+        return AgendaRepository._lead_owned(cur, id_lead, advisor_scope)
+
+    @staticmethod
+    def _status_scope(cita: dict[str, Any], advisor_scope: UUID | None) -> UUID | None:
+        """Alcance para el cambio de estado del lead tras autorizar con ``_cita_actionable``.
+
+        ``SolicitudRepository._update_lead_status_tx`` re-verifica la propiedad del lead
+        con ``advisor_scope``; cuando el actor actua como responsable de la cita (su
+        ``id_asesor`` coincide con ``advisor_scope``) sin ser dueno de la cartera
+        (Coordinador responsable de una cita de un Runner), el cambio de estado ya fue
+        autorizado por ``_cita_actionable``, por lo que aqui se devuelve ``None`` para no
+        re-denegar por propiedad (CRM-PROD-AJUSTES-B-1, AC-2).
+        """
+        if advisor_scope is None:
+            return None
+        responsable = cita.get("id_asesor")
+        if responsable is not None and UUID(str(responsable)) == advisor_scope:
+            return None
+        return advisor_scope
 
     @staticmethod
     def _lock_cita(cur: Any, id_cita: UUID) -> dict[str, Any] | None:
@@ -493,7 +564,7 @@ class AgendaRepository:
 
             lead_id = UUID(str(cita["id_lead"]))
             lead = self._lock_lead(cur, lead_id)
-            if lead is None or not self._lead_owned(cur, lead_id, advisor_scope):
+            if lead is None or not self._cita_actionable(cur, cita, lead_id, advisor_scope):
                 raise AgendaNotFoundError("No encontramos el lead solicitado")
             if not lead_admite_agenda(lead.get("estado_lead")):
                 raise AgendaValidationError(
@@ -528,7 +599,11 @@ class AgendaRepository:
 
             estado_lead = self._lead_estado_tras_agenda(lead.get("estado_lead"), "reunion_agendada")
             ok, _ = SolicitudRepository._update_lead_status_tx(
-                cur, lead_id, estado_lead, actor=actor, advisor_scope=advisor_scope
+                cur,
+                lead_id,
+                estado_lead,
+                actor=actor,
+                advisor_scope=self._status_scope(cita, advisor_scope),
             )
             if not ok:
                 raise AgendaNotFoundError("No encontramos el lead solicitado")
@@ -565,7 +640,7 @@ class AgendaRepository:
 
             lead_id = UUID(str(cita["id_lead"]))
             lead = self._lock_lead(cur, lead_id)
-            if lead is None or not self._lead_owned(cur, lead_id, advisor_scope):
+            if lead is None or not self._cita_actionable(cur, cita, lead_id, advisor_scope):
                 raise AgendaNotFoundError("No encontramos el lead solicitado")
 
             cur.execute(
@@ -583,7 +658,11 @@ class AgendaRepository:
 
             estado_lead = self._lead_estado_tras_agenda(lead.get("estado_lead"), "en_seguimiento")
             ok, _ = SolicitudRepository._update_lead_status_tx(
-                cur, lead_id, estado_lead, actor=actor, advisor_scope=advisor_scope
+                cur,
+                lead_id,
+                estado_lead,
+                actor=actor,
+                advisor_scope=self._status_scope(cita, advisor_scope),
             )
             if not ok:
                 raise AgendaNotFoundError("No encontramos el lead solicitado")
@@ -657,7 +736,7 @@ class AgendaRepository:
 
             lead_id = UUID(str(cita["id_lead"]))
             lead = self._lock_lead(cur, lead_id)
-            if lead is None or not self._lead_owned(cur, lead_id, advisor_scope):
+            if lead is None or not self._cita_actionable(cur, cita, lead_id, advisor_scope):
                 raise AgendaNotFoundError("No encontramos el lead solicitado")
 
             cur.execute(
@@ -674,7 +753,11 @@ class AgendaRepository:
 
             estado_lead_obj = self._lead_estado_tras_agenda(lead.get("estado_lead"), estado_lead)
             ok, _ = SolicitudRepository._update_lead_status_tx(
-                cur, lead_id, estado_lead_obj, actor=actor, advisor_scope=advisor_scope
+                cur,
+                lead_id,
+                estado_lead_obj,
+                actor=actor,
+                advisor_scope=self._status_scope(cita, advisor_scope),
             )
             if not ok:
                 raise AgendaNotFoundError("No encontramos el lead solicitado")

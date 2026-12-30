@@ -99,6 +99,9 @@ class FakeSolicitudRepo:
     def lead_active_assignment_belongs_to(self, id_lead: UUID, id_asesor: UUID) -> bool:
         return True
 
+    def lead_active_cita_responsable(self, id_lead: UUID, id_asesor: UUID) -> bool:
+        return False
+
 
 class FakeAgendaRepo:
     def get_responsables(self) -> list[dict[str, Any]]:
