@@ -73,8 +73,8 @@ def _provider(row: dict[str, object] | None, hasher: _FakeHasher) -> DatabaseAut
 # ---------------------------------------------------------------- modelo puro
 
 
-def test_profiles_son_los_tres_de_negocio() -> None:
-    assert BUSINESS_PROFILES == ("socio", "coordinador", "runner")
+def test_profiles_son_los_cuatro_de_negocio() -> None:
+    assert BUSINESS_PROFILES == ("socio", "coordinador", "runner", "cuenta_tecnica")
 
 
 def test_min_password_length_es_diez() -> None:
@@ -86,13 +86,15 @@ def test_normalize_profile_acepta_mayusculas_y_etiquetas() -> None:
     assert normalize_profile("  Socio ") == "socio"
     assert normalize_profile("Coordinador") == "coordinador"
     assert normalize_profile("Runner") == "runner"
+    assert normalize_profile("cuenta_tecnica") == "cuenta_tecnica"
+    assert normalize_profile("Cuenta técnica") == "cuenta_tecnica"
     assert normalize_profile("admin") is None
     assert normalize_profile(None) is None
 
 
 def test_profile_for_role_y_is_business_role() -> None:
     assert profile_for_role("ceo") == "socio"
-    assert profile_for_role("cto") == "socio"
+    assert profile_for_role("cto") == "cuenta_tecnica"
     assert profile_for_role("coordinator") == "coordinador"
     assert profile_for_role("advisor") == "runner"
     assert profile_for_role("tester") is None
@@ -106,6 +108,7 @@ def test_profile_to_role_mapa() -> None:
     assert PROFILE_TO_ROLE["socio"] == "ceo"
     assert PROFILE_TO_ROLE["coordinador"] == "coordinator"
     assert PROFILE_TO_ROLE["runner"] == "advisor"
+    assert PROFILE_TO_ROLE["cuenta_tecnica"] == "cto"
 
 
 def test_errores_de_dominio_llevan_http() -> None:

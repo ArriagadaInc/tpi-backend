@@ -128,16 +128,18 @@ def _parse_user(entry: Any) -> _ConfiguredUser:
 
 
 def _parse_advisor_id(entry: dict[str, Any], role: str, subject: str) -> UUID | None:
-    """Parse ``advisor_id`` only for portfolio roles (advisor, coordinator).
+    """Parse ``advisor_id`` only for portfolio roles (advisor, coordinator) and ceo.
 
     The raw ``advisor_id`` value and any secret are never logged. A malformed or
     absent ``advisor_id`` for a portfolio role yields ``None`` so the identity
     authenticates but resolves to an empty portfolio at the service layer (D1/D4
-    fail-closed). Non-portfolio roles ignore the field entirely for backward
-    compatibility. The warning identifies the entry by its stable ``subject``
-    (technical identifier, not the secret payload).
+    fail-closed). ``ceo`` parses it too para que un Socio en simple-dev pueda abrir
+    su calendario personal en /agenda (CRM-PROD-AJUSTES-B-2, AC-2). El resto de los
+    roles ignora el campo para mantener compatibilidad hacia atras. The warning
+    identifies the entry by its stable ``subject`` (technical identifier, not the
+    secret payload).
     """
-    if role not in {"advisor", "coordinator"}:
+    if role not in {"advisor", "coordinator", "ceo"}:
         return None
 
     raw = entry.get("advisor_id")

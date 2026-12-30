@@ -23,6 +23,37 @@ La idea es que cualquier desarrollador pueda abrir este archivo y entender:
 - En lo posible, enlazar archivos y documentos relevantes del repo.
 
 
+### 2026-12-30 - CRM-PROD-AJUSTES-B-2: agendamiento estilo Calendly por duracion, calendario personal de Socios y perfil Cuenta tecnica (CTO) (en desarrollo)
+
+- Qué se hace: (1) rediseñar el formulario de Agendar/Reagendar a un flujo guiado tipo Calendly
+  (`app/web/templates/agenda_form_fields.html` + `app/web/static/js/agenda_disponibilidad.js`): orden Responsable ->
+  Duracion -> Fecha, sin digitar hora manualmente (campo oculto `name="hora"` alimentado por el panel de
+  disponibilidad), bloques de inicio cada 30 minutos dentro de 09:00..19:00 etiquetados con el rango real de la
+  duracion (30/45/60 min), omitiendo los que excedan las 19:00 y deshabilitando los que se solapen con citas ocupadas;
+  seleccion persistente (clase seleccionada + `aria-pressed="true"`) con resumen legible, recálculo y limpieza al
+  cambiar Responsable/Duracion/Fecha, aviso «Solo de lunes a viernes» y bloqueo del envio sin horario; «Reagendar»
+  precarga responsable, duracion, fecha, hora (usando `excluir_cita_id`), modalidad, enlace y nota; en movil 360 px la
+  rejilla usa 2 columnas compactas. (2) corregir el calendario personal por defecto en `/agenda`: `simple_dev.py`
+  resuelve `advisor_id` tambien para `ceo`, y `agenda.py` abre el calendario personal del Coordinador (`advisor_id`) y
+  del Socio (`advisor_id` o respaldo por coincidencia exacta normalizada de `display_name` contra responsables
+  `rol="socio"` solo si es unica), mientras la Cuenta tecnica (`cto`) abre siempre «Todos»; se conserva
+  `responsable=todos`/`responsable=<uuid>` al navegar. (3) habilitar el perfil administrable «Cuenta tecnica» (rol
+  `cto`) en `/usuarios` y en toda la UI: `app/models/usuario.py` incorpora `cuenta_tecnica` (etiqueta «Cuenta técnica»)
+  y `PROFILE_ASESOR` sin asesor; crear/cambiar a `cuenta_tecnica` guarda `id_asesor=NULL` sin crear asesor y
+  desactiva el asesor previo, manteniendo el ultimo superusuario (ceo/cto) activo.
+- Por qué: pulido de UX de la Agenda y perfil Cuenta tecnica (CTO) aprobado por el operador el 2026-12-30.
+- Clase A: solo `app/**`, `tests/**`, `CHANGELOG.md` y `docs/BITACORA.md`. Sin migraciones SQL, sin tocar
+  `deployment/**`, `Dockerfile`, `docker-compose*.yml`, `.github/**`, `requirements/**` ni `pyproject.toml`.
+  `scripts/ui_css_audit.py` no empeora ninguna metrica (colores sueltos 64, tamanos 13, radios 11, sombras 6,
+  espaciados 65, cortes responsive sin cambios, 0 `!important` nuevos, 0 estilos inline nuevos).
+- Pruebas: `tests/unit/test_agenda_web.py` (orden/estructura Calendly, franjas por duracion, seleccion persistente,
+  fin de semana, precarga de Reagendar; default de `/agenda` para Socio por `advisor_id` y por `display_name`,
+  Coordinador y Cuenta tecnica), `tests/unit/test_usuarios_domain.py`/`test_usuarios_service.py`/
+  `test_usuarios_repository.py`/`test_usuarios_web.py` (alta y cambio a Cuenta tecnica), `test_simple_dev_auth.py`/
+  `test_h3_3_5_advisor_auth.py` (advisor_id para ceo) y `tests/integration/test_usuarios_cuenta_tecnica.py`
+  (PostgreSQL).
+
+
 ### 2026-12-29 - CRM-PROD-AJUSTES-B-1: calendarios personales por Socio y Coordinador y disponibilidad al agendar para Runners (en desarrollo)
 
 - Qué se hace: (1) hacer que cada Socio (`ceo`/`cto`) y cada Coordinador (`coordinator`) abra `GET /agenda` por

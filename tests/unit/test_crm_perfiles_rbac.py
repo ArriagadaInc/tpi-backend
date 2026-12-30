@@ -343,11 +343,11 @@ def _client_full(
 # ---------------------------------------------------------------------------
 
 
-def test_profile_labels_map_the_three_business_profiles_only() -> None:
+def test_profile_labels_map_the_business_profiles_only() -> None:
     assert profile_label(cast(UserRole, "advisor")) == "Runner"
     assert profile_label(cast(UserRole, "coordinator")) == "Coordinador"
     assert profile_label(cast(UserRole, "ceo")) == "Socio"
-    assert profile_label(cast(UserRole, "cto")) == "Socio"
+    assert profile_label(cast(UserRole, "cto")) == "Cuenta técnica"
     # Technical roles keep their own value (solo etiqueta de pantalla).
     for role in ("tester", "admin", "executive", "operations", "readonly"):
         assert profile_label(cast(UserRole, role)) == role
@@ -648,7 +648,7 @@ def test_own_portfolio_pii_stays_unmasked_for_runner_and_coordinator() -> None:
         ("advisor", ADVISOR_ID, "Runner"),
         ("coordinator", COORDINATOR_ID, "Coordinador"),
         ("ceo", None, "Socio"),
-        ("cto", None, "Socio"),
+        ("cto", None, "Cuenta técnica"),
         ("admin", None, "admin"),
     ],
 )

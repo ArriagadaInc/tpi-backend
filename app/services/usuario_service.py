@@ -89,7 +89,9 @@ class UsuarioService:
         usuario = _require_text(usuario, "usuario", 150)
         perfil = normalize_profile(perfil)
         if perfil is None:
-            raise UsuarioValidationError("El perfil debe ser Socio, Coordinador o Runner.")
+            raise UsuarioValidationError(
+                "El perfil debe ser Socio, Coordinador, Runner o Cuenta técnica."
+            )
         clave = _validate_password(clave)
 
         rol = PROFILE_TO_ROLE[perfil]
@@ -99,9 +101,9 @@ class UsuarioService:
             nombre=nombre,
             rol=rol,
             password_hash=self._hasher.hash(clave),
-            asesor_rol=str(asesor["rol"]),
+            asesor_rol=asesor["rol"],
             atiende_reuniones=bool(asesor["atiende_reuniones"]),
-            link_asesor=True,
+            link_asesor=asesor["rol"] is not None,
             actor=actor,
         )
 
@@ -128,7 +130,9 @@ class UsuarioService:
         self._ensure_socio(actor)
         perfil = normalize_profile(perfil)
         if perfil is None:
-            raise UsuarioValidationError("El perfil debe ser Socio, Coordinador o Runner.")
+            raise UsuarioValidationError(
+                "El perfil debe ser Socio, Coordinador, Runner o Cuenta técnica."
+            )
 
         row = self._repository.find_by_id(id_usuario)
         if row is None:
@@ -156,9 +160,9 @@ class UsuarioService:
         return self._repository.change_profile(
             id_usuario,
             rol=rol,
-            asesor_rol=str(asesor["rol"]),
+            asesor_rol=asesor["rol"],
             atiende_reuniones=bool(asesor["atiende_reuniones"]),
-            link_asesor=True,
+            link_asesor=asesor["rol"] is not None,
             actor=actor,
         )
 

@@ -171,12 +171,15 @@ def test_parse_advisor_id_for_coordinator(advisor_id: object, expected: UUID | N
     assert _parse_advisor_id(entry, "coordinator", "subject-coord") == expected
 
 
-def test_parse_advisor_id_only_applies_to_portfolio_roles() -> None:
+def test_parse_advisor_id_only_applies_to_portfolio_roles_and_ceo() -> None:
     entry = {"advisor_id": _VALID_ADVISOR_ID}
     assert _parse_advisor_id(entry, "advisor", "subject-1") == UUID(_VALID_ADVISOR_ID)
     assert _parse_advisor_id(entry, "coordinator", "subject-1") == UUID(_VALID_ADVISOR_ID)
-    # Los roles sin cartera ignoran el campo (compatibilidad hacia atrás).
-    for role in ("ceo", "cto", "admin", "executive", "operations", "readonly", "tester"):
+    # ceo (Socio) tambien resuelve advisor_id para abrir su calendario personal en
+    # /agenda (CRM-PROD-AJUSTES-B-2, AC-2).
+    assert _parse_advisor_id(entry, "ceo", "subject-1") == UUID(_VALID_ADVISOR_ID)
+    # Los demas roles sin cartera ignoran el campo (compatibilidad hacia atrás).
+    for role in ("cto", "admin", "executive", "operations", "readonly", "tester"):
         assert _parse_advisor_id(entry, role, "subject-1") is None
 
 

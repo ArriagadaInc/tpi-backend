@@ -41,6 +41,7 @@ _PROFILES = [
     ("socio", PROFILE_LABELS["socio"]),
     ("coordinador", PROFILE_LABELS["coordinador"]),
     ("runner", PROFILE_LABELS["runner"]),
+    ("cuenta_tecnica", PROFILE_LABELS["cuenta_tecnica"]),
 ]
 
 

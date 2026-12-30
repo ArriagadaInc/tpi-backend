@@ -56,9 +56,17 @@ def _advisor_id(secret: str, username: str) -> UUID | None:
 
 def test_non_advisor_roles_ignore_advisor_id() -> None:
     # Backward compatible: a non-advisor entry carrying advisor_id ignores it.
-    for role in ("tester", "admin", "executive", "operations", "readonly", "ceo", "cto"):
+    # ceo (Socio) se excluye: desde CRM-PROD-AJUSTES-B-2 (AC-2) tambien resuelve
+    # advisor_id para abrir su calendario personal en /agenda.
+    for role in ("tester", "admin", "executive", "operations", "readonly", "cto"):
         user_id = _advisor_id(_secret(role, advisor_id=str(ADVISOR_ID)), f"user-{role}")
         assert user_id is None
+
+
+def test_ceo_with_advisor_id_is_parsed() -> None:
+    # CRM-PROD-AJUSTES-B-2 (AC-2): un Socio en simple-dev con advisor_id lo resuelve.
+    user_id = _advisor_id(_secret("ceo", advisor_id=str(ADVISOR_ID)), "user-ceo")
+    assert user_id == ADVISOR_ID
 
 
 def test_advisor_with_valid_advisor_id_is_parsed() -> None:

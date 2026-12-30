@@ -125,7 +125,7 @@ def test_sin_javascript_el_input_de_archivos_sigue_siendo_nativo() -> None:
     # Los campos de fecha y hora siguen siendo inputs nativos.
     agenda = _template("agenda_form_fields.html")
     assert 'type="date"' in agenda
-    assert 'type="time"' in agenda
+    assert 'name="hora"' in agenda
 
 
 def test_adjuntos_deshabilitados_no_renderean_la_zona() -> None:
@@ -199,8 +199,10 @@ def test_calendario_de_reunion_deshabilita_sabados_y_domingos() -> None:
 def test_campo_de_fecha_de_la_agenda_marca_dias_habiles() -> None:
     agenda = _template("agenda_form_fields.html")
     assert 'type="date" data-dias-habiles' in agenda
-    # La hora sigue con su ventana de lunes a viernes.
-    assert 'type="time" min="09:00" max="19:00"' in agenda
+    # La hora ya no se digita manualmente: el panel de disponibilidad alimenta un
+    # campo oculto name="hora" (CRM-PROD-AJUSTES-B-2, AC-1).
+    assert 'name="hora"' in agenda
+    assert 'type="time"' not in agenda
 
 
 def test_base_carga_adjuntos_y_selector_despues_de_menu() -> None:

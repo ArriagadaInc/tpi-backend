@@ -75,7 +75,7 @@
                 <tr>
                   <td><a class="lead-link" href="/usuarios/{{ u.id_usuario }}">{{ u.nombre }}</a></td>
                   <td>{{ u.usuario }}</td>
-                  <td>{{ u.profile_label if u.profile_key else 'Cuenta técnica' }}</td>
+                  <td>{{ u.profile_label }}</td>
                   <td>{{ estado_chips(u) }}</td>
                   <td><a class="row-link" href="/usuarios/{{ u.id_usuario }}">Gestionar</a></td>
                 </tr>
