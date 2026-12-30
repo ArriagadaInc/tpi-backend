@@ -245,7 +245,7 @@ jobs:
             const { owner, repo } = context.repo;
             const label = 'security-nightly';
             const results = {
-              'Dependencias, Bandit y Secretos': process.env.RES_CODE,
+              'Dependencias, Bandit y Analisis de Codigo': process.env.RES_CODE,
               'Imagenes Docker y SO (Trivy)': process.env.RES_DOCKER,
               'Chequeo externo pasivo de Produccion': process.env.RES_PROD,
             };
