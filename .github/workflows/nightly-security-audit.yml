@@ -4,7 +4,13 @@ on:
   schedule:
     # 06:00 UTC = 03:00 AM CLT (verano) / 02:00 AM CLT (invierno)
     - cron: '0 6 * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      allow_dev_awake:
+        description: Permitir DEV encendido durante ejecucion manual diurna
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -120,14 +126,17 @@ jobs:
             tpi-nightly-caddy:local
 
   prod-passive-check:
-    name: Chequeo externo pasivo de Produccion
+    name: Chequeo externo PROD y DEV dormido
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Verify TLS certificates, security headers and fail-closed routes
+      - name: Verify PROD TLS/headers/routes and confirm DEV is asleep
+        env:
+          ALLOW_DEV_AWAKE: ${{ inputs.allow_dev_awake == true }}
         run: |
           python3 - <<'PY'
           import datetime
+          import os
           import socket
           import ssl
           import sys
@@ -215,13 +224,45 @@ jobs:
           if code not in (302, 303, 307, 401, 403):
               errors.append(f"/dashboard sin sesion devolvio HTTP {code} (esperaba 403 o redirect).")
 
+          # 6. Control de costos: verificar que el ambiente DEV este dormido
+          dev_url = "https://backoffice.dev.tupensioninteligente.cl/login"
+          allow_dev = os.environ.get("ALLOW_DEV_AWAKE", "false").lower() == "true"
+          try:
+              dev_req = urllib.request.Request(
+                  dev_url,
+                  method="GET",
+                  headers={"User-Agent": "TPI-Nightly-Security-Check/1.0"},
+              )
+              with opener.open(dev_req, timeout=8) as dev_resp:
+                  dev_code = dev_resp.getcode()
+              dev_awake = True
+          except urllib.error.HTTPError as err:
+              dev_code = err.code
+              dev_awake = True
+          except (urllib.error.URLError, OSError, TimeoutError):
+              dev_code = None
+              dev_awake = False
+
+          if dev_awake:
+              msg = (
+                  f"ALERTA DE COSTOS: El ambiente DEV ({dev_url}) respondio HTTP {dev_code}. "
+                  "Si no se esta usando, ejecutar Dormir-DEV.cmd para evitar cobros innecesarios."
+              )
+              if allow_dev:
+                  print(f"[COSTO] AVISO (permitido en corrida manual): {msg}")
+              else:
+                  print(f"[COSTO] {msg}")
+                  errors.append(msg)
+          else:
+              print("[COSTO] DEV dormido (backoffice.dev.tupensioninteligente.cl sin respuesta, esperado).")
+
           if errors:
               print("\nHALLAZGOS EN CHEQUEO EXTERNO:")
               for err in errors:
                   print(f" - {err}")
               sys.exit(1)
 
-          print("\nChequeo externo pasivo de Produccion: TODO OK.")
+          print("\nChequeo externo pasivo de Produccion y control DEV dormido: TODO OK.")
           PY
 
   report-status:
@@ -247,7 +288,7 @@ jobs:
             const results = {
               'Dependencias, Bandit y Analisis de Codigo': process.env.RES_CODE,
               'Imagenes Docker y SO (Trivy)': process.env.RES_DOCKER,
-              'Chequeo externo pasivo de Produccion': process.env.RES_PROD,
+              'Chequeo externo PROD y DEV dormido': process.env.RES_PROD,
             };
             const failed = Object.entries(results).filter(([, st]) => st !== 'success');
             const runUrl = process.env.RUN_URL;
