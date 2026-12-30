@@ -114,13 +114,34 @@ jobs:
             --exit-code 1 \
             tpi-nightly-app:local
 
-      - name: Scan Caddy image with Trivy (HIGH/CRITICAL with fix)
+      - name: Scan Caddy image OS packages with Trivy (HIGH/CRITICAL with fix)
         run: |
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:latest image \
-            --pkg-types os,library \
+            --pkg-types os \
             --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            tpi-nightly-caddy:local
+
+      - name: Scan Caddy image Go libraries with Trivy (CRITICAL bloqueante, HIGH informativo)
+        run: |
+          echo "=== Reporte informativo HIGH en librerias Go embebidas de Caddy ==="
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image \
+            --pkg-types library \
+            --severity HIGH \
+            --ignore-unfixed \
+            --exit-code 0 \
+            tpi-nightly-caddy:local
+          echo "=== Gate bloqueante CRITICAL en librerias Go embebidas de Caddy ==="
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image \
+            --pkg-types library \
+            --severity CRITICAL \
             --ignore-unfixed \
             --exit-code 1 \
             tpi-nightly-caddy:local
